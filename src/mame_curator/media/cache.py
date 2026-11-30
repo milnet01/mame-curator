@@ -17,6 +17,7 @@ import hashlib
 import ipaddress
 import logging
 import os
+import socket
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
@@ -49,6 +50,22 @@ class MediaFetchError(MediaError):
     """Upstream non-200 (other than 404) or network failure."""
 
 
+def _address_literal(host: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address:
+    """Parse ``host`` as an address, short IPv4 forms included.
+
+    The system resolver reads ``127.1``, ``2130706433`` and ``0x7f.1`` as
+    127.0.0.1, though ``ipaddress`` refuses them (mame-curator-1273).
+    Raises ValueError for a name.
+    """
+    try:
+        return ipaddress.ip_address(host)
+    except ValueError:
+        try:
+            return ipaddress.IPv4Address(socket.inet_aton(host))
+        except OSError as exc:
+            raise ValueError(host) from exc
+
+
 async def refuse_private_hosts(request: httpx.Request) -> None:
     """Refuse a request to a local or private address (an ``httpx`` request hook).
 
@@ -58,12 +75,12 @@ async def refuse_private_hosts(request: httpx.Request) -> None:
     every redirect hop too. Names are not resolved, so a public name that
     resolves to a private address still passes.
     """
-    host = request.url.host
+    host = request.url.host.lower().removesuffix(".")
     if host == "localhost" or host.endswith(".localhost"):
         refused = True
     else:
         try:
-            refused = not ipaddress.ip_address(host).is_global
+            refused = not _address_literal(host).is_global
         except ValueError:
             refused = False  # a name, not an address literal
     if refused:

@@ -96,6 +96,12 @@ def _guarded_client() -> httpx.AsyncClient:
         "http://192.168.1.2/a.png",
         "http://[::1]/a.png",
         "http://0.0.0.0/a.png",
+        # mame-curator-1273 (RC30-04-1): forms the system resolver reads as
+        # loopback though ipaddress does not parse them.
+        "http://127.1/a.png",
+        "http://2130706433/a.png",
+        "http://0x7f.1/a.png",
+        "http://localhost./a.png",
     ],
 )
 async def test_fetch_refuses_a_local_or_private_address(tmp_path: Path, url: str) -> None:
