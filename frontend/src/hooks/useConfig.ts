@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { toastApiError } from "@/lib/apiErrorToast";
 import { strings } from "@/strings";
 import { useApiQuery } from "./useApi";
+import { MEDIA_SOURCES_KEY } from "./useMediaSources";
 
 const KEY = ["config"] as const;
 const SNAPSHOTS_KEY = ["config", "snapshots"] as const;
@@ -100,6 +101,11 @@ export function useConfigPatch({ quiet = false }: { quiet?: boolean } = {}) {
       // A new sort orders the games again (mame-curator-1249).
       if (patch.filters || patch.ui?.default_sort !== undefined) {
         void reloadFilterResults(qc);
+      }
+      // The Media tab reads each source's in_chain from readiness, so a
+      // picture-settings save reloads it (mame-curator-1273).
+      if (patch.media) {
+        void qc.invalidateQueries({ queryKey: MEDIA_SOURCES_KEY });
       }
       // Each PATCH writes a fresh snapshot server-side (R15 contract);
       // invalidate so the Snapshots tab reflects the new entry on next read.

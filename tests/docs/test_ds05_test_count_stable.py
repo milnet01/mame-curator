@@ -675,7 +675,8 @@ EXPECTED_PYTEST_DECLARATIONS = 1433
 # Bumped 2026-11-30 (mame-curator-1249 CR-08-4): the cart's size. 849 → 851.
 # Bumped 2026-11-30 (mame-curator-1249 CR-07-2): the Library's Settings. 851 → 854.
 # Bumped 2026-11-30 (mame-curator-1262): the listxml's MAME version. 854 → 856.
-EXPECTED_VITEST_DECLARATIONS = 856
+# Bumped 2026-11-30 (mame-curator-1273): source readiness after a media save. 856 → 858.
+EXPECTED_VITEST_DECLARATIONS = 858
 
 # Match both ``def test_…`` and ``async def test_…`` so async tests can't
 # be silently dropped by a typo'd import without firing this guard.

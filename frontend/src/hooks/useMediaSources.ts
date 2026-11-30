@@ -7,7 +7,7 @@ import { useApiQuery } from "./useApi";
 // P10 chunk 10 — Settings → Media source readiness + key-paste.
 // Tuple key (house style, matches useFs's ['fs', …]); the mutation invalidates
 // the SAME key so a successful PUT refetches readiness (the dot flips green).
-const MEDIA_SOURCES_KEY = ["media", "sources"] as const;
+export const MEDIA_SOURCES_KEY = ["media", "sources"] as const;
 
 export function useMediaSources(enabled = true) {
   return useApiQuery<SourceReadiness>(
