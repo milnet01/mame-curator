@@ -13,6 +13,7 @@ import { useDryRun } from "@/hooks/useDryRun";
 import { useValidateCart } from "@/hooks/useValidateCart";
 import { toastApiError, toastError } from "@/lib/apiErrorToast";
 import { copyOutcome } from "@/lib/copyOutcome";
+import { copyRequest } from "@/lib/copyRequest";
 import { strings } from "@/strings";
 
 export function useLibraryCopy(
@@ -32,19 +33,11 @@ export function useLibraryCopy(
     copySession.isStarting ||
     copySession.state !== null;
 
-  // mame-curator-1148: add to an existing playlist, as the guide does. CANCEL
-  // made the server refuse every copy once a playlist existed.
-  const conflictStrategy = "APPEND";
-
   // P15: dry-run reads from cart.items (with chosenVariant substitution).
   const handleDryRun = () => {
     if (cart.items.length === 0) return;
     dryRun.mutate(
-      {
-        selected_names: cart.items.map((i) => i.chosenVariant ?? i.shortName),
-        conflict_strategy: conflictStrategy,
-        append_decisions: {},
-      },
+      copyRequest(cart.items.map((i) => i.chosenVariant ?? i.shortName)),
       { onSuccess: setDryRunReport, onError: toastApiError },
     );
   };
@@ -74,14 +67,9 @@ export function useLibraryCopy(
             }
           }
           if (existing.length === 0) return;
-          copySession.start(
-            {
-              selected_names: [...existing],
-              conflict_strategy: conflictStrategy,
-              append_decisions: {},
-            },
-            { onError: toastApiError },
-          );
+          copySession.start(copyRequest([...existing]), {
+            onError: toastApiError,
+          });
         },
         onError: toastApiError,
       },
@@ -92,11 +80,10 @@ export function useLibraryCopy(
   // and whether the modal still has anything to say. A lost stream's outcome is
   // not known, so it does neither. Waits for the config: until it loads, the
   // user may be one who chose `never`.
-  // FP24-T: cart and copySession.reset are stable useCallback refs out of
-  // useCart / useCopySession, so omitting them from the dep array is
-  // intentional — including them would re-run this effect on every cart
-  // mutation (cart.clear changes identity if cart re-renders) and the
-  // policy logic only wants to react to outcome and policy changes.
+  // FP24-T: this must fire only when the copy's outcome or the clear policy
+  // changes. `cart` and `copySession` are left out of the dep array on
+  // purpose: with them in, a game added after a copy would re-run it for the
+  // same outcome and empty the cart again.
   const copyEnd = copySession.state ? copyOutcome(copySession.state) : null;
   const clearPolicy = config.data?.ui.cart_clear_on_copy;
   useEffect(() => {
@@ -119,6 +106,9 @@ export function useLibraryCopy(
     }
     // mame-curator-1164: BIOS warnings stay on screen until the user closes them.
     const warned = (copySession.state?.warnings.length ?? 0) > 0;
+    // Any other end leaves the window open on how the copy ended: what went
+    // wrong (partial, failed), the BIOS warnings, a stopped copy unless the
+    // policy is `always`, or, under `never`, the finished copy.
     if (copyEnd === "complete" && clearPolicy !== "never" && !warned) {
       toast.success(strings.guide.copying.finishedHeading);
       copySession.reset();

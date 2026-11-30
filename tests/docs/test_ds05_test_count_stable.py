@@ -653,7 +653,9 @@ EXPECTED_PYTEST_DECLARATIONS = 1400
 # Bumped 2026-11-26 (mame-curator-1241): the copy screens share one reading,
 # the type step says the server's reason, and the Where picker is the simple
 # one. 828 → 833.
-EXPECTED_VITEST_DECLARATIONS = 833
+# Bumped 2026-11-30 (mame-curator-1243 RR-09-2): a featured tile's count
+# sends the tile's filters. 833 → 834.
+EXPECTED_VITEST_DECLARATIONS = 834
 
 # Match both ``def test_…`` and ``async def test_…`` so async tests can't
 # be silently dropped by a typo'd import without firing this guard.

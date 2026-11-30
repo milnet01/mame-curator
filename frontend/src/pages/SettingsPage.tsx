@@ -2,14 +2,6 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { GuideAction } from "@/components/guide/GuideAction";
 import { AboutTab } from "@/components/settings/AboutTab";
@@ -19,6 +11,7 @@ import { MediaTab } from "@/components/settings/MediaTab";
 import { PathField } from "@/components/settings/PathField";
 import { AllowedRootsList } from "@/components/settings/AllowedRootsList";
 import { PickerTab } from "@/components/settings/PickerTab";
+import { PrefSelect } from "@/components/settings/PrefSelect";
 import { PrefSwitch } from "@/components/settings/PrefSwitch";
 import { SnapshotsTab } from "@/components/settings/SnapshotsTab";
 import {
@@ -40,6 +33,7 @@ type UpdatesCfg = AppConfigResponse["updates"];
 type DefaultSort = UiCfg["default_sort"];
 type CardsPerRowHint = UiCfg["cards_per_row_hint"];
 type CartClearOnCopy = UiCfg["cart_clear_on_copy"];
+type CardsPerRowKey = keyof typeof strings.settings.cardsPerRowOptions;
 
 const DEFAULT_SORT_VALUES: readonly DefaultSort[] = [
   "name",
@@ -357,91 +351,44 @@ export function SettingsPage({
             checked={config.ui.show_alternatives_indicator}
             onChange={(v) => updateUi("show_alternatives_indicator", v)}
           />
-          <div className="flex items-center justify-between">
-            <Label htmlFor="ui-default-sort">
-              {strings.settings.uiLabels.default_sort}
-            </Label>
-            <Select
-              value={config.ui.default_sort}
-              onValueChange={(v) => updateUi("default_sort", v as DefaultSort)}
-            >
-              <SelectTrigger
-                id="ui-default-sort"
-                aria-label={strings.settings.uiLabels.default_sort}
-                className="w-48"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {DEFAULT_SORT_VALUES.map((v) => (
-                  <SelectItem key={v} value={v}>
-                    {strings.settings.defaultSortOptions[v]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex items-center justify-between">
-            <Label htmlFor="ui-cart-clear-on-copy">
-              {strings.settings.uiLabels.cart_clear_on_copy}
-            </Label>
-            <Select
-              value={config.ui.cart_clear_on_copy}
-              onValueChange={(v) =>
-                updateUi("cart_clear_on_copy", v as CartClearOnCopy)
-              }
-            >
-              <SelectTrigger
-                id="ui-cart-clear-on-copy"
-                aria-label={strings.settings.uiLabels.cart_clear_on_copy}
-                className="w-48"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CART_CLEAR_VALUES.map((v) => (
-                  <SelectItem key={v} value={v}>
-                    {strings.settings.uiLabels.cart_clear_on_copy_options[v]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex items-center justify-between">
-            <Label htmlFor="ui-cards-per-row">
-              {strings.settings.uiLabels.cards_per_row_hint}
-            </Label>
-            <Select
-              value={String(config.ui.cards_per_row_hint)}
-              onValueChange={(v) =>
-                updateUi(
-                  "cards_per_row_hint",
-                  v === "auto" ? "auto" : (Number(v) as 4 | 5 | 6 | 8),
-                )
-              }
-            >
-              <SelectTrigger
-                id="ui-cards-per-row"
-                aria-label={strings.settings.uiLabels.cards_per_row_hint}
-                className="w-48"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CARDS_PER_ROW_VALUES.map((v) => (
-                  <SelectItem key={String(v)} value={String(v)}>
-                    {
-                      strings.settings.cardsPerRowOptions[
-                        String(
-                          v,
-                        ) as keyof typeof strings.settings.cardsPerRowOptions
-                      ]
-                    }
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <PrefSelect
+            id="ui-default-sort"
+            label={strings.settings.uiLabels.default_sort}
+            value={config.ui.default_sort}
+            options={DEFAULT_SORT_VALUES.map((v) => ({
+              value: v,
+              label: strings.settings.defaultSortOptions[v],
+            }))}
+            onChange={(v) => updateUi("default_sort", v)}
+          />
+          <PrefSelect
+            id="ui-cart-clear-on-copy"
+            label={strings.settings.uiLabels.cart_clear_on_copy}
+            value={config.ui.cart_clear_on_copy}
+            options={CART_CLEAR_VALUES.map((v) => ({
+              value: v,
+              label: strings.settings.uiLabels.cart_clear_on_copy_options[v],
+            }))}
+            onChange={(v) => updateUi("cart_clear_on_copy", v)}
+          />
+          <PrefSelect
+            id="ui-cards-per-row"
+            label={strings.settings.uiLabels.cards_per_row_hint}
+            value={String(config.ui.cards_per_row_hint) as CardsPerRowKey}
+            options={CARDS_PER_ROW_VALUES.map((v) => ({
+              value: String(v) as CardsPerRowKey,
+              label:
+                strings.settings.cardsPerRowOptions[
+                  String(v) as CardsPerRowKey
+                ],
+            }))}
+            onChange={(v) =>
+              updateUi(
+                "cards_per_row_hint",
+                v === "auto" ? "auto" : (Number(v) as 4 | 5 | 6 | 8),
+              )
+            }
+          />
         </TabsContent>
 
         <TabsContent value="updates" className="flex flex-col gap-2">

@@ -20,6 +20,7 @@ import { WhichGamesStep } from "@/components/guide/steps/WhichGamesStep";
 import { useCopySession } from "@/hooks/useCopySession";
 import { useSetupCheck } from "@/hooks/useSetupCheck";
 import { apiErrorMessage } from "@/lib/apiErrorToast";
+import { copyRequest } from "@/lib/copyRequest";
 import type { GuideSelection } from "@/lib/fetchGameNames";
 import { markGuideSeen } from "@/lib/guideState";
 import { strings } from "@/strings";
@@ -57,14 +58,7 @@ function GuideSteps() {
   const [names, setNames] = useState<string[]>([]);
 
   // Memoised so CheckStep's dry run runs once per list, not once per render.
-  const request = useMemo<CopyJobRequest>(
-    () => ({
-      selected_names: names,
-      conflict_strategy: "APPEND",
-      append_decisions: {},
-    }),
-    [names],
-  );
+  const request = useMemo<CopyJobRequest>(() => copyRequest(names), [names]);
 
   const numbers = stepNumbers(selection);
   const backFromCompilations = () => {

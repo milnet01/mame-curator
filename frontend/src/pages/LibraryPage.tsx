@@ -16,6 +16,7 @@ import { FeaturedTilesRow } from "@/components/library/FeaturedTilesRow";
 import { ErrorBoundary } from "@/components/layout/ErrorBoundary";
 import { type UseCartResult } from "@/hooks/useCart";
 import { toastApiError } from "@/lib/apiErrorToast";
+import { loadFailed } from "@/lib/queryFailure";
 import { cn } from "@/lib/utils";
 import { strings } from "@/strings";
 import { DEFAULT_FILTERS } from "./libraryPageHelpers";
@@ -230,14 +231,8 @@ export function LibraryPage({
             parent={alternatives.data?.parent}
             alternatives={alternatives.data?.items ?? []}
             loading={alternatives.isPending}
-            // mame-curator-1107: same sticky-error rule as the games grid
-            // (FP26-V) so the Retry button stays up through its refetch.
-            error={
-              alternatives.isError ||
-              (alternatives.isFetching &&
-                (alternatives.errorUpdatedAt ?? 0) >
-                  (alternatives.dataUpdatedAt ?? 0))
-            }
+            // mame-curator-1107: the Retry button stays up through its refetch.
+            error={loadFailed(alternatives)}
             onRetry={() => alternatives.refetch()}
             retrying={alternatives.isFetching}
             onOverride={(req) => {

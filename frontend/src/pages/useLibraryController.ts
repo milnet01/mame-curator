@@ -1,8 +1,7 @@
 /**
- * `LibraryPage` controller hook (mame-curator-1077 — split the page
- * under the §2 frontend file-size hard cap of 350 lines). Holds the
- * page's non-render logic so `LibraryPage.tsx` stays a thin view. The
- * games list, Add all, and dry run and copy are their own hooks
+ * `LibraryPage` controller hook (mame-curator-1077). Holds the page's
+ * non-render logic so `LibraryPage.tsx` stays a thin view. The games
+ * list, Add all, and dry run and copy are their own hooks
  * (mame-curator-1234, CR-09-12).
  */
 import { useEffect, useMemo, useState } from "react";

@@ -45,17 +45,11 @@ const HELP_SANITIZE_CONFIG: Config = {
   ADD_ATTR: ["rel"],
 };
 
-// FP20-L: ``target="_blank"`` without ``rel="noopener"`` lets the new
-// tab navigate ``window.opener`` (reverse-tabnabbing). The hook is
-// installed once at module load on the HelpPage-scoped sanitizer
-// (see FP25-I above). Hook reads the attribute (not the property) so
-// server-rendered HTML strings — which never set the DOM property — are
-// caught too.
-// FP20-L: ``target`` is not in DOMPurify's default ALLOWED_ATTR; ADD_ATTR
-// puts it in the set, but ``_isValidAttribute`` then strips it on a
-// later pass. ``forceKeepAttr = true`` in the per-attribute hook
-// bypasses both _isValidAttribute and the keepAttr default, so
-// ``target="_blank"`` survives all the way to afterSanitizeAttributes.
+// FP20-L: ``target`` is not in DOMPurify's default ALLOWED_ATTR, and
+// ``ADD_ATTR`` above does not list it, so ``target="_blank"`` survives
+// only through ``forceKeepAttr = true`` here. That bypasses both
+// ``_isValidAttribute`` and the keepAttr default, so the attribute
+// reaches afterSanitizeAttributes below.
 helpSanitizer.addHook("uponSanitizeAttribute", (node, data) => {
   const el = node as Element;
   if (
@@ -89,16 +83,16 @@ helpSanitizer.addHook("uponSanitizeAttribute", (node, data) => {
   }
 });
 
-// FP20-L: with target preserved, set rel="noopener noreferrer" on
-// every ``target="_blank"`` anchor to close the reverse-tabnabbing
-// vector (the new tab can navigate ``window.opener`` otherwise).
+// FP20-L: ``target="_blank"`` without ``rel="noopener"`` lets the new
+// tab navigate ``window.opener`` (reverse-tabnabbing), so set
+// rel="noopener noreferrer" on every such anchor. Installed once at
+// module load on the HelpPage-scoped sanitizer (see FP25-I above). It
+// reads the attribute, not the property, so server-rendered HTML
+// strings, which never set the DOM property, are caught too.
 // Duck-typed on tagName rather than ``instanceof Element`` so jsdom's
 // separate Element global doesn't skip the hook in vitest.
 helpSanitizer.addHook("afterSanitizeAttributes", (node) => {
   const el = node as Element;
-  // FP25-K(11): `Element.getAttribute` is part of the Element interface in
-  // every DOM/jsdom version we run on, so the optional-chain operator was
-  // dead — `el.getAttribute(...)` is callable unconditionally.
   if (el.tagName === "A" && el.getAttribute("target") === "_blank") {
     el.setAttribute("rel", "noopener noreferrer");
   }

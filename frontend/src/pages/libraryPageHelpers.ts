@@ -1,12 +1,12 @@
 /**
- * Pure, non-React helpers extracted from `LibraryPage.tsx`
- * (mame-curator-1077 — split the page under the §2 frontend file-size
- * hard cap of 350 lines). No component state lives here; the page's
- * stateful logic is in `useLibraryController.ts`.
+ * Pure, non-React helpers for `LibraryPage.tsx` (mame-curator-1077). No
+ * component state lives here; the page's stateful logic is in
+ * `useLibraryController.ts`.
  */
 import type { FilterSidebarState } from "@/components/library/FiltersSidebar";
 import { apiRequest } from "@/api/client";
 import { GamesPageSchema, type GamesPage } from "@/api/types";
+import { toQueryString } from "@/hooks/useGames";
 import type { GuideSelection } from "@/lib/fetchGameNames";
 import { strings } from "@/strings";
 
@@ -110,11 +110,6 @@ export function saveWalkthroughPref(on: boolean): void {
 export async function fetchTileCount(
   tile: (typeof strings.library.featured.tiles)[number],
 ): Promise<GamesPage> {
-  const p = new URLSearchParams({ page: "1", page_size: "1" });
-  if (tile.query.publisher) p.set("publisher", tile.query.publisher);
-  if (tile.query.developer) p.set("developer", tile.query.developer);
-  if (tile.query.genre) p.set("genre", tile.query.genre);
-  if (tile.query.yearFrom) p.set("year_min", String(tile.query.yearFrom));
-  if (tile.query.yearTo) p.set("year_max", String(tile.query.yearTo));
-  return apiRequest<GamesPage>(`/api/games?${p}`, GamesPageSchema);
+  const qs = toQueryString({ ...tile.query, page: 1, pageSize: 1 });
+  return apiRequest<GamesPage>(`/api/games?${qs}`, GamesPageSchema);
 }
