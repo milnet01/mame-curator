@@ -4853,7 +4853,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Kind: review-fix.
   Source: review-code + review-readability 2026-11-11 (tree 401db7a).
 
-- 📋 [mame-curator-1243] **Make the screen code easier to follow (2026-11-11 readability review) (part 3 of 3).**
+- ✅ [mame-curator-1243] **Make the screen code easier to follow (2026-11-11 readability review) (part 3 of 3).**
   Group `rd-fe-pages` of mame-curator-1225. Quotes and premises are in the
   findings ledger, /mnt/Emulators/.claude/Scratchpad/MAME_Curator/
   close-findings-2026-11-11/ledger.json (not in the repo).
@@ -4866,6 +4866,13 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   - RR-09-4 [MEDIUM] fe/pages/useLibraryController.ts:235-237 (`handleDryRun` and `handleCopy` are in fe/pages/useLibraryCopy.ts since 2026-11-21): The copy request (`selected_names`, `conflict_strategy`, `append_decisions: {}`) is built in three places: the dry run here (lines 243-247), the copy here (lines 278-282) and `GuidePage.tsx:60-66`. Fix: one shared constant, or one request-builder, used by both files.
   - RR-09-10 [MEDIUM] fe/pages/useLibraryController.ts:295-299 (the copy-end effect, in fe/pages/useLibraryCopy.ts since 2026-11-21): The comment contradicts itself. Fix: state the real rule (the effect must fire only when the copy outcome or the clear policy changes) and drop the stability claim.
   - RR-09-12 [LOW] fe/pages/useLibraryController.ts:322-327 (the copy-end effect, in fe/pages/useLibraryCopy.ts since 2026-11-21): The progress window closes after a copy only in some cases. Fix: one line naming what the window still shows in each case it stays open.
+  Shipped 2026-11-30 in c6f2057: all nine findings fixed. RR-09-1:
+  loadFailed() in LibraryGamesState.tsx and LibraryPage.tsx. RR-09-2:
+  fetchTileCount uses toQueryString, locked by
+  pages/__tests__/libraryPageHelpers.test.ts (seen red with the tile's
+  filters dropped). RR-09-4: lib/copyRequest.ts. RR-09-8:
+  components/settings/PrefSelect.tsx. RR-09-10/11/12/13/14: comments
+  fixed.
   **Layman:** Tidying so someone new can follow and change the app's pages safely.
   Kind: review-fix.
   Source: review-code + review-readability 2026-11-11 (tree 401db7a).

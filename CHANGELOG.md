@@ -17,6 +17,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-11-30 Changed — Library, Settings and Help screens tidied (mame-curator-1243)
+
+Part 3 of the 2026-11-11 screen-code readability fixes. Nothing you see changes.
+
+- **The Library and the guide build their copy request in one place, so the two cannot drift apart.**
+
+- **A featured tile's game count asks for its filters the same way every other game search does, and a new test checks it.**
+
+- **The three Settings dropdowns are one shared piece. The rest are corrected comments.**
+
 ### 2026-11-26 Changed — Settings and Library screens tidied (mame-curator-1242)
 
 Part 2 of the 2026-11-11 screen-code readability fixes.
