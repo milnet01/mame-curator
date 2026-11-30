@@ -1,12 +1,13 @@
 /**
  * User-facing string catalogue.
  *
- * Single source of truth for every visible label, message, banner, error
- * description, and action button copy. Section-keyed so a future i18n
- * migration is `import strings from './strings.<lang>'` and a single
- * locale switch — P06 ships English only (per spec § "Out of scope").
+ * Holds every visible label, message, banner, error description and
+ * action button copy, except the guide's text, which lives in
+ * `strings_guide.ts` and `strings_guide_settings.ts`. Section-keyed so a
+ * future i18n migration is `import strings from './strings.<lang>'` and a
+ * single locale switch — P06 ships English only (per spec § "Out of scope").
  *
- * `errorByCode` maps the `ApiError.code` values rendered by
+ * `errors.byCode` maps the `ApiError.code` values rendered by
  * `mame_curator.api.errors` to friendly UX strings. Unknown codes fall
  * back to `detail` (the server's prose) per spec § "Error envelope
  * handling".
@@ -517,7 +518,6 @@ export const strings = {
       ini_check_on_startup: "Check for INI updates on startup",
       channel: "Update channel",
     },
-    /** FP12 § E — `updates.channel` dropdown options. */
     /** mame-curator-1010 — the Updates tab's actions and results. */
     updates: {
       checkNow: "Check now",
@@ -556,6 +556,7 @@ export const strings = {
       startupToast: (version: string) => `Update available: ${version}`,
       startupToastAction: "View",
     },
+    /** FP12 § E — `updates.channel` dropdown options. */
     updateChannelOptions: {
       stable: "Stable",
       dev: "Dev",
@@ -878,19 +879,6 @@ export const strings = {
     alternativesFailed: "Alternatives unavailable",
     /** DS02 E2: fallback shown when the copy modal's render tree throws. */
     copyModalFailed: "Copy options unavailable",
-    /** Map of `ApiError.code` → friendly message. Unmapped codes fall back to `detail`.
-     *
-     * Keys MUST exist as `code = "..."` ClassVar values in
-     * `mame_curator.api.errors`, or as an `UpdateError` code the update
-     * routes raise (mame-curator-1010) (FP11 § B1: prior versions carried
-     * dead codes that no backend handler issued — `parent_not_found`,
-     * `winner_must_be_in_family`, `path_outside_allowed_roots` were
-     * spec-aspirational). NOTE (FP33 L3): the `tools/check_error_codes_sync.py`
-     * gate this comment once promised was never built — the FP11 follow-up
-     * was dropped. `strings.test.ts` only verifies these keys are *reachable*
-     * (via the `errors.byCode` dynamic-access allowlist), NOT that they mirror
-     * the backend `ApiException.code` set. Keep this map in sync with
-     * `api/errors.py` by hand until that gate lands. */
     /** A path the server refused, by `FieldError.loc`. */
     rejectedPath: {
       "paths.source_roms": "Your ROM folder could not be found.",
@@ -901,6 +889,22 @@ export const strings = {
       "paths.retroarch": "RetroArch could not be found, or cannot be run.",
       "paths.retroarch_core": "The RetroArch core could not be found.",
     },
+    /** Map of `ApiError.code` → friendly message. Unmapped codes fall back to `detail`.
+     *
+     * Keys MUST exist as `code = "..."` ClassVar values in
+     * `mame_curator.api.errors`, or as an `UpdateError` code the update
+     * routes raise (mame-curator-1010), except `response_shape_invalid`
+     * and `response_not_json`, which `api/client.ts` makes itself. The
+     * client's `network` code is not here: `apiErrorToast.ts` words it from
+     * `networkTitle` / `networkBody` (FP11 § B1: prior versions carried
+     * dead codes that no backend handler issued — `parent_not_found`,
+     * `winner_must_be_in_family`, `path_outside_allowed_roots` were
+     * spec-aspirational). NOTE (FP33 L3): the `tools/check_error_codes_sync.py`
+     * gate this comment once promised was never built — the FP11 follow-up
+     * was dropped. `strings.test.ts` only verifies these keys are *reachable*
+     * (via the `errors.byCode` dynamic-access allowlist), NOT that they mirror
+     * the backend `ApiException.code` set. Keep this map in sync with
+     * `api/errors.py` by hand until that gate lands. */
     byCode: {
       game_not_found: "No game with that short name in the loaded DAT.",
       override_not_found: "No override registered for that parent.",
@@ -945,7 +949,6 @@ export const strings = {
       // FP21-J / FP22-D: typed launch_game errors lifted out of bare HTTPException.
       retroarch_not_configured:
         "RetroArch is not configured. Set paths.retroarch and paths.retroarch_core under Settings → Paths.",
-      // mame-curator-1083: the cross-site guard refused a browser request.
       // mame-curator-1010: codes carried by `updates/app.py::UpdateError`,
       // raised by `api/routes/updates.py` and `updates_ini.py`.
       update_in_progress:
@@ -975,6 +978,7 @@ export const strings = {
       ini_preview_missing: "Preview the INI refresh before applying it.",
       ini_parse_failed:
         "A downloaded INI file could not be read, so nothing was changed.",
+      // mame-curator-1083: the cross-site guard refused a browser request.
       cross_site_blocked:
         "Blocked a request that came from another website. Open MAME Curator from its own address (http://127.0.0.1:8080 by default) and try again.",
       rom_file_not_found:
@@ -985,7 +989,6 @@ export const strings = {
       response_shape_invalid:
         "The server returned an unexpected shape. Refresh and try again.",
       response_not_json: "The server response was not JSON.",
-      network: "Could not reach the backend.",
       internal: "The backend hit an unexpected error.",
     } as Record<string, string>,
   },

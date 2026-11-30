@@ -6,8 +6,8 @@
  * `import { strings, type FeaturedTile, ... } from '@/strings'` call
  * site keeps working unchanged. Leaves `strings.ts` itself as a stable
  * import target for future i18n work: a future `strings.<lang>.ts` swap
- * touches only the catalogue modules, which are `strings_internal.ts` and
- * `strings_guide.ts`.
+ * touches only the catalogue modules, which are `strings_internal.ts`,
+ * `strings_guide.ts` and `strings_guide_settings.ts`.
  */
 import { guideStrings } from "./strings_guide";
 import { strings as catalogue } from "./strings_internal";
