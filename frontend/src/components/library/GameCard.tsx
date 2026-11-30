@@ -38,6 +38,9 @@ interface GameCardProps {
   /** List layout: flyer beside the text rather than above it, so a
    *  short fixed-height row does not squeeze the flyer to a sliver. */
   row?: boolean;
+  /** Settings' "Show alternatives indicator": false hides the mark for a
+   *  game with other versions (mame-curator-1249). */
+  showAlternatives?: boolean;
 }
 
 const BADGE_LABELS: Record<Badge, string> = {
@@ -91,7 +94,11 @@ export function GameCard({
   reviewState,
   tabStop = true,
   row = false,
+  showAlternatives = true,
 }: GameCardProps) {
+  const badges = showAlternatives
+    ? card.badges
+    : card.badges.filter((b) => b !== "contested");
   const flyerSrc = pictureSrc(card, usePictureLook(card.short_name));
   // Failed for this address only: a new address (a fresh look) tries again.
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
@@ -185,9 +192,9 @@ export function GameCard({
               className="h-full w-full object-contain"
             />
           )}
-          {(card.badges.length > 0 || reviewState !== undefined) && (
+          {(badges.length > 0 || reviewState !== undefined) && (
             <ul className="absolute right-1 top-1 flex flex-col gap-1">
-              {card.badges.map((b) => {
+              {badges.map((b) => {
                 const Icon = BADGE_ICONS[b];
                 return (
                   <li

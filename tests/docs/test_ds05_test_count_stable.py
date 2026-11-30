@@ -446,7 +446,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # faults. 1400 → 1416.
 # Bumped 2026-11-30 (mame-curator-1251): the value lists match. 1416 → 1418.
 # Bumped 2026-11-30 (mame-curator-1249 CR-08-4): the cart's size. 1418 → 1420.
-EXPECTED_PYTEST_DECLARATIONS = 1420
+# Bumped 2026-11-30 (mame-curator-1249 CR-07-2): Default sort. 1420 → 1422.
+EXPECTED_PYTEST_DECLARATIONS = 1422
 # Bumped 2026-05-17 (P14 chunk 7): +3 vitest declarations for the new
 # frontend/src/hooks/__tests__/useReviewState.test.tsx (optimistic
 # update + rollback + clear). 289 → 292.
@@ -666,7 +667,8 @@ EXPECTED_PYTEST_DECLARATIONS = 1420
 # Bumped 2026-11-30 (mame-curator-1251): schema parity, the page table. 844 → 846.
 # Bumped 2026-11-30 (mame-curator-1249 CR-09-1): notes and why-picked. 846 → 849.
 # Bumped 2026-11-30 (mame-curator-1249 CR-08-4): the cart's size. 849 → 851.
-EXPECTED_VITEST_DECLARATIONS = 851
+# Bumped 2026-11-30 (mame-curator-1249 CR-07-2): the Library's Settings. 851 → 854.
+EXPECTED_VITEST_DECLARATIONS = 854
 
 # Match both ``def test_…`` and ``async def test_…`` so async tests can't
 # be silently dropped by a typo'd import without firing this guard.

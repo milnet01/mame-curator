@@ -25,6 +25,8 @@ interface LibraryGridProps {
   layout: LayoutName;
   /** UiConfig.cards_per_row_hint — `'auto'` falls back to the layout default. */
   cardsPerRowHint?: CardsPerRowHint;
+  /** Settings' "Show alternatives indicator" (mame-curator-1249). */
+  showAlternatives?: boolean;
   onOpen: (card: GameCardType) => void;
   isInCart: (shortName: string) => boolean;
   onToggleCart: (shortName: string) => void;
@@ -86,6 +88,7 @@ export function LibraryGrid({
   cards,
   layout,
   cardsPerRowHint,
+  showAlternatives,
   onOpen,
   isInCart,
   onToggleCart,
@@ -310,6 +313,7 @@ export function LibraryGrid({
                       onToggleCart={onToggleCart}
                       reviewState={reviewState?.entries[card.short_name]}
                       row={layout === "list"}
+                      showAlternatives={showAlternatives}
                     />
                   </div>
                 );

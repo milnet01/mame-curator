@@ -35,7 +35,7 @@ export type ConfigPatch = {
 /**
  * Reload everything the filters decide: the games, the Library's facets, the
  * stats and every version list (mame-curator-1248 CR-08-1). Run after any save
- * that changes the filters or the session in use.
+ * that changes the filters, the session in use or the games' order.
  */
 export function reloadFilterResults(qc: QueryClient): Promise<unknown> {
   return Promise.all(
@@ -97,7 +97,10 @@ export function useConfigPatch({ quiet = false }: { quiet?: boolean } = {}) {
       }),
     onSuccess: async (next, patch) => {
       await storeReply(qc, next);
-      if (patch.filters) void reloadFilterResults(qc);
+      // A new sort orders the games again (mame-curator-1249).
+      if (patch.filters || patch.ui?.default_sort !== undefined) {
+        void reloadFilterResults(qc);
+      }
       // Each PATCH writes a fresh snapshot server-side (R15 contract);
       // invalidate so the Snapshots tab reflects the new entry on next read.
       qc.invalidateQueries({ queryKey: SNAPSHOTS_KEY });

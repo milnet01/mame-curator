@@ -48,12 +48,12 @@ def _sign(diff: int) -> int:
 
 def _cmp_tier(a: Machine, b: Machine, ctx: FilterContext, _cfg: FilterConfig, _p: str) -> int:
     """Higher bestgames tier wins; absent tier ranks 0."""
-    rank_a = _tier_rank(ctx.bestgames_tier.get(a.name, ""))
-    rank_b = _tier_rank(ctx.bestgames_tier.get(b.name, ""))
+    rank_a = tier_rank(ctx.bestgames_tier.get(a.name, ""))
+    rank_b = tier_rank(ctx.bestgames_tier.get(b.name, ""))
     return -_sign(rank_a - rank_b)  # higher rank → wins → cmp says a < b
 
 
-def _tier_rank(band: str) -> int:
+def tier_rank(band: str) -> int:
     """Rank a band by its lower bound, 1 to 10; unrated or unrecognised is 0."""
     match = _BAND_LOWER_BOUND.match(band)
     return int(match.group(1)) // 10 + 1 if match else 0

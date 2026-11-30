@@ -22,6 +22,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 
 import { http, HttpResponse } from "@/test/handlers";
+import type { GameCard } from "@/api/types";
 import type { UseCartResult } from "@/hooks/useCart";
 import { LIBRARY_VIEW_KEY } from "@/lib/libraryView";
 import { config as appConfig } from "./_settingsPageFixtures";
@@ -108,7 +109,7 @@ export function libraryPageBaseHandlers() {
 }
 
 /** A `GamesPage` envelope wrapping the given items. */
-export function makeGamesPage(items: ReturnType<typeof makeGameCard>[]) {
+export function makeGamesPage(items: GameCard[]) {
   return {
     items,
     page: 1,
@@ -118,10 +119,9 @@ export function makeGamesPage(items: ReturnType<typeof makeGameCard>[]) {
   };
 }
 
-export function makeGameCard(overrides: {
-  short_name: string;
-  description: string;
-}) {
+export function makeGameCard(
+  overrides: Pick<GameCard, "short_name" | "description"> & Partial<GameCard>,
+): GameCard {
   return {
     year: 1980,
     manufacturer: "Namco",

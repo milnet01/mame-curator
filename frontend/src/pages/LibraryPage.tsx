@@ -190,6 +190,7 @@ export function LibraryPage({
               cards={cards}
               layout={simple ? "covers" : layout}
               cardsPerRowHint={config.data?.ui.cards_per_row_hint}
+              showAlternatives={config.data?.ui.show_alternatives_indicator}
               isInCart={(s) => cart.has(s)}
               onToggleCart={handleToggleCart}
               onOpen={(card) => setOpenedShortName(card.short_name)}

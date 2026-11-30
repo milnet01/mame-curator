@@ -31,6 +31,22 @@ export const baseHandlers: Parameters<typeof setupServer> = [
     }),
   ),
   http.get("/api/games/:name/notes", () => HttpResponse.json({ notes: "" })),
+  // mame-curator-1249: the cart bar asks the cart's size; every game exists.
+  http.post("/api/games/validate", async ({ request }) => {
+    const { short_names } = (await request.json()) as { short_names: string[] };
+    return HttpResponse.json({
+      existing: short_names,
+      missing: [],
+      total_bytes: 0,
+    });
+  }),
+  // The Settings page lists folders and snapshots as it opens, and a busy
+  // machine lets those requests out before a test ends; default to none.
+  http.get("/api/fs/allowed-roots", () =>
+    HttpResponse.json({ roots: [], missing: [] }),
+  ),
+  http.get("/api/fs/roots", () => HttpResponse.json({ roots: [] })),
+  http.get("/api/config/snapshots", () => HttpResponse.json({ items: [] })),
   // mame-curator-1158: every useCopySession asks on mount whether a copy is
   // still in flight; default to "none". Reconnect tests override it.
   http.get("/api/copy/current", () => HttpResponse.json(null)),

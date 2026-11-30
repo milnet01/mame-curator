@@ -15,6 +15,7 @@ from mame_curator.api.errors import (
     RetroArchNotConfiguredError,
     RomFileNotFoundError,
 )
+from mame_curator.api.library_order import library_order
 from mame_curator.api.persist import write_json_atomic
 from mame_curator.api.routes._deps import get_world, set_world
 from mame_curator.api.schemas import (
@@ -181,7 +182,12 @@ def list_games(
         # badged games (copy/spec.md, mame-curator-1109).
         return not (only_bios_missing and not _needs_bios(short, world))
 
-    filtered = [s for s in winners if keep(s)]
+    filtered = library_order(
+        (s for s in winners if keep(s)),
+        world.machines,
+        world.ctx.bestgames_tier,
+        world.config.ui.default_sort,
+    )
 
     # P14 INV-10 — review-state visibility filter (per-request, post-keep).
     if review_state != ReviewStateFilter.ALL:

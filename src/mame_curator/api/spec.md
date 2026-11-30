@@ -303,6 +303,11 @@ by name (mame-curator-1217). It counts all of languages.ini, not the
 winners, so a language `filters.keep_languages` has left out can be chosen
 again. With no languages.ini it is empty.
 
+`GET /api/games` lists the games in the order `ui.default_sort` names
+(`api/library_order.py`, mame-curator-1249): by title, by year, by
+manufacturer, or best bestgames rating first. A game without the sort's
+value comes last, and ties go by title.
+
 Route ordering note: `POST /api/sessions/_deactivate` is registered
 **before** the dynamic `POST /api/sessions/{name}/activate` so FastAPI
 matches the static `_deactivate` path first.
