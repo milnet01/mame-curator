@@ -783,6 +783,20 @@ describe("GuidePage steps", () => {
       expect(seen.starts[0]).toMatchObject({ conflict_strategy: "APPEND" });
     });
 
+    it("says when free space could not be checked, and still offers Start (mame-curator-1275)", async () => {
+      // null: the server could not measure it, which is not "enough space".
+      useHandlers({
+        ...REPORT,
+        summary: { ...REPORT.summary, free_space_gap_bytes: null },
+      } as unknown as typeof REPORT);
+      const user = userEvent.setup();
+      renderGuide();
+      await walkToCheck(user);
+
+      expect(screen.getByText(g.check.spaceUnknown)).toBeVisible();
+      expect(screen.getByRole("button", { name: g.check.start })).toBeVisible();
+    });
+
     it("offers Start when all is well, and says what will happen", async () => {
       useHandlers({
         ...REPORT,

@@ -5373,7 +5373,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).
   Lanes: backend.
 
-- 📋 [mame-curator-1275] **Fix the copy code's edge-case findings from the 2026-11-30 code review.**
+- ✅ [mame-curator-1275] **Fix the copy code's edge-case findings from the 2026-11-30 code review.**
   Group `copy-edges` of the 2026-11-30 review-code run.
   Quotes, premises and suggested fixes are in the lane files at
   /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-11-30/
@@ -5384,6 +5384,17 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   - RC30-01-12 [LOW] copy/playlist.py:55: doc side: spec write_lpl signature omits kept/base
   - RC30-01-13 [LOW] copy/run_recycle.py:29: DAT/filesystem names logged unquoted (control-char log injection)
   - RC30-01-14 [LOW] copy/preflight.py:104: free_space_gap 0 conflates unknown with no shortfall
+  Resolved 2026-11-30, all six fixed. preflight never raises: existence
+  checks use os.path (Path.exists raises EACCES before Python 3.14) and a
+  failed idempotency stat counts as not copied (RC30-01-6). The clear-out
+  globs .zip in any case (RC30-01-7) and, per the user's ruling, is skipped
+  with a warning when the recycle bin is on another drive without room
+  (RC30-01-8). copy/spec.md's write_lpl signature gains kept/base
+  (RC30-01-12). Names in two log lines are logged with repr (RC30-01-13).
+  free_space_gap_bytes is None when not measured, measured from the
+  nearest existing folder; the guide's Check says so and still offers
+  Start, per the user's ruling (RC30-01-14). Tests:
+  tests/copy/test_mame_curator_1275_copy_edges.py, GuidePage_steps.
   **Layman:** Small copy faults: upper-case .ZIP names, a missing free-space check, and error handling.
   Kind: review-fix.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).

@@ -38,8 +38,8 @@ def _can_create_dir(target: Path) -> bool:
     # The nearest existing folder (the target itself, or its first existing
     # parent) must be a folder this process can write into.
     for parent in [target, *target.parents]:
-        if parent.exists():
-            return parent.is_dir() and _can_write_in(parent)
+        if os.path.exists(parent):
+            return os.path.isdir(parent) and _can_write_in(parent)
     return False
 
 
@@ -56,8 +56,16 @@ def _already_at_dest(plan: CopyPlan, short: str) -> bool:
     return src.exists() and _is_idempotent(src, plan.dest_dir / f"{short}.zip")
 
 
+def _nearest_existing(path: Path) -> Path | None:
+    """``path`` or its nearest parent that exists, where free space can be measured."""
+    return next((p for p in [path, *path.parents] if os.path.exists(p)), None)
+
+
 def preflight(plan: CopyPlan) -> PreflightResult:
-    """Check source/destination filesystems; return PreflightResult (never raises)."""
+    """Check source/destination filesystems; return PreflightResult (never raises).
+
+    A file that cannot be read counts as missing, or as not already copied.
+    """
     missing: list[str] = []
     already: list[str] = []
     for short in plan.winners:
@@ -66,17 +74,21 @@ def preflight(plan: CopyPlan) -> PreflightResult:
             missing.append(short)
             continue
         src = plan.source_dir / f"{short}.zip"
-        if not src.exists():
+        # os.path never raises; Path.exists() can before Python 3.14 (mame-curator-1275).
+        if not os.path.exists(src):
             missing.append(short)
             continue
-        dst = plan.dest_dir / f"{short}.zip"
-        if _is_idempotent(src, dst):
-            already.append(short)
+        try:
+            if _is_idempotent(src, plan.dest_dir / f"{short}.zip"):
+                already.append(short)
+        except OSError:  # gone or unreadable since the exists() check (mame-curator-1275)
+            continue
 
     dest_writable = _can_create_dir(plan.dest_dir)
-    existing_playlist = plan.playlist_file.exists()
+    existing_playlist = os.path.exists(plan.playlist_file)
 
-    free_space_gap = 0
+    # None: not measured, which must not read as "enough space" (mame-curator-1275).
+    free_space_gap: int | None = None
     if dest_writable:
         try:
             # FP21-E: include BIOS-chain zips in total_needed. ``run_copy``
@@ -96,12 +108,11 @@ def preflight(plan: CopyPlan) -> PreflightResult:
                 for short in transfer_set
                 if short not in already_set and is_safe_short_name(short)
             )
-            anchor = plan.dest_dir if plan.dest_dir.exists() else plan.dest_dir.parent
-            if anchor.exists():
-                stat = shutil.disk_usage(anchor)
-                free_space_gap = stat.free - total_needed
+            anchor = _nearest_existing(plan.dest_dir)
+            if anchor is not None:
+                free_space_gap = shutil.disk_usage(anchor).free - total_needed
         except OSError:
-            free_space_gap = 0
+            free_space_gap = None
 
     return PreflightResult(
         missing_source=tuple(sorted(missing)),

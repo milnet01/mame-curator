@@ -105,13 +105,13 @@ def preflight(plan: CopyPlan) -> PreflightResult:
     """Validate the plan against the source and destination filesystems."""
 ```
 
-Checks (all non-fatal — accumulate into `PreflightResult`; the caller decides whether to proceed):
+Checks (all non-fatal — accumulate into `PreflightResult`; the caller decides whether to proceed). `preflight` never raises: a file it cannot read counts as missing, or as not already copied (mame-curator-1275):
 
 | Check | Lands in `PreflightResult.` |
 |---|---|
 | Each `<short>.zip` exists in `plan.source_dir` | `missing_source: tuple[str, ...]` |
 | `plan.dest_dir` exists or can be created, and a file can really be written there (the nearest existing folder gets a uniquely named file created and removed; mame-curator-1153) | `dest_writable: bool` |
-| Sum of the source-zip sizes of winners and BIOS not already at dest (by `copy_one`'s step-1 test) ≤ free space at dest | `free_space_gap_bytes: int` (positive = sufficient; negative = shortfall) |
+| Sum of the source-zip sizes of winners and BIOS not already at dest (by `copy_one`'s step-1 test) ≤ free space at dest, measured at its nearest existing folder | `free_space_gap_bytes: int \| None` (positive = sufficient; negative = shortfall; `None` = could not be measured, mame-curator-1275) |
 | `plan.playlist_file` exists | `existing_playlist: bool` |
 | Each existing dest zip's size+mtime matches source (idempotency hit count) | `already_copied: tuple[str, ...]` |
 
@@ -120,7 +120,13 @@ A preflight finding is **not** an error — the CLI may proceed with `--dry-run`
 ## RetroArch `.lpl` writer
 
 ```python
-def write_lpl(playlist_path: Path, entries: Iterable[PlaylistEntry]) -> None:
+def write_lpl(
+    playlist_path: Path,
+    entries: Iterable[PlaylistEntry],
+    *,
+    kept: Iterable[Mapping[str, Any]] = (),
+    base: Mapping[str, Any] | None = None,
+) -> None:
     """Write a RetroArch v6+ JSON playlist atomically."""
 ```
 
@@ -188,7 +194,7 @@ When `plan.playlist_file` exists at preflight time, the caller (CLI or API) choo
 | Strategy | Behaviour |
 |---|---|
 | `APPEND` | Merge new entries into existing playlist; per-entry conflicts (below) resolved per `plan.append_decisions: dict[str, AppendDecision]` |
-| `OVERWRITE` | Discard existing playlist entirely; if `plan.delete_existing_zips=True`, every existing dest `.zip` the plan does not name is moved to the recycle bin once the new playlist is written. A planned file that failed or had no source keeps its old copy, which may be a BIOS the copied games need (mame-curator-1274). One that cannot be moved stays and becomes a report warning. A file counts as planned by name or by being the same file, since a FAT or exFAT drive may list it under an old entry's spelling (mame-curator-1137); new entries written |
+| `OVERWRITE` | Discard existing playlist entirely; if `plan.delete_existing_zips=True`, every existing dest `.zip` (`.zip` in any case) the plan does not name is moved to the recycle bin once the new playlist is written. When the recycle bin is on another drive with too little free space for them all, none is moved and the report warns (mame-curator-1275). A planned file that failed or had no source keeps its old copy, which may be a BIOS the copied games need (mame-curator-1274). One that cannot be moved stays and becomes a report warning. A file counts as planned by name or by being the same file, since a FAT or exFAT drive may list it under an old entry's spelling (mame-curator-1137); new entries written |
 | `CANCEL` | `run_copy` returns `CopyReport.status = CANCELLED_PLAYLIST_CONFLICT`; no writes; no recycling. The exception is a no-op re-run, which goes ahead: every winner is already at dest (`already_copied`) and every entry of the existing playlist names a winner. A re-run with fewer winners is not a no-op, since the rewrite would drop the others (mame-curator-1230). The API's `check_playlist_conflict` applies the same test before the worker starts. |
 
 For `APPEND`, each new winner is checked against the existing entries (matched by `path` basename, i.e. short-name + `.zip`):

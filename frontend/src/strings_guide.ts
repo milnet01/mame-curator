@@ -116,6 +116,7 @@ export const guideStrings = {
     existingPlaylist: "These will be added to your existing game list.",
     notWritable: "This folder cannot be written to.",
     needsSpace: (size: string) => `This needs ${size} more free space.`,
+    spaceUnknown: "Couldn't check the free space on this drive.",
     allCopied: "All of these are already copied.",
     start: "Start copying",
     starting: "Starting the copy…",

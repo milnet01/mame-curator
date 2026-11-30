@@ -306,7 +306,7 @@ def _copy_file(
         # CopyExecutionError. MemoryError, RecursionError, and other
         # non-OSError Exceptions propagate — continuing the loop after
         # OOM is exactly wrong.
-        logger.exception("copy_one(short=%s, role=%s) failed", short, role)
+        logger.exception("copy_one(short=%r, role=%s) failed", short, role)
         failure = CopyOutcome(
             short_name=short,
             role=role,

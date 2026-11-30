@@ -125,6 +125,7 @@ N and X come from `GET /api/games` `total` and `total_bytes`. A guide query send
 | `summary.existing_playlist`, when Start is offered | "These will be added to your existing game list." | |
 | `summary.dest_writable` false | "This folder cannot be written to." | Start is hidden; offers Back |
 | `summary.free_space_gap_bytes` < 0 | "This needs X more free space.", where X is its absolute value | Start is hidden; offers Back |
+| `summary.free_space_gap_bytes` null, when the folder can be written | "Couldn't check the free space on this drive." (mame-curator-1275) | Start is still offered |
 | `counts.new` and `counts.not_in_playlist` are 0 | "All of these are already copied.", when `counts.missing_source` is also 0 | Start is hidden; offers "Copy more games" |
 
 `counts.not_in_playlist` counts the games already on the drive (`counts.already_copied`) that no entry of the destination playlist names. It matches by file name, as `_build_playlist_entries` does. With no playlist, every game already there counts. A start with `APPEND` writes these games into the playlist, because `_build_playlist_entries` keeps `SKIPPED_IDEMPOTENT` winners. Under `APPEND`, the dry run refuses an unreadable playlist with the start's 409 `playlist_unreadable`.

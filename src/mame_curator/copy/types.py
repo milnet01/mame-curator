@@ -165,7 +165,7 @@ class PreflightResult(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     missing_source: tuple[str, ...] = ()
     dest_writable: bool = True
-    free_space_gap_bytes: int = 0
+    free_space_gap_bytes: int | None = 0  # None: could not be measured
     existing_playlist: bool = False
     already_copied: tuple[str, ...] = ()
 

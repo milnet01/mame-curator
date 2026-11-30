@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+import os
+import shutil
 from pathlib import Path
 
 from mame_curator.copy.errors import CopyError
@@ -26,7 +28,7 @@ def recycle_and_record(path: Path, reason: str, state: RunState, *, data_dir: Pa
             path, reason=reason, session_id=state.session_id, recycle_root=data_dir / "recycle"
         )
     except (OSError, CopyError) as exc:
-        logger.warning("recycle of %s failed (%s): %s", path, reason, exc)
+        logger.warning("recycle of %r failed (%s): %s", str(path), reason, exc)
         state.warnings.append(f"recycle of {path.name!r} failed: {exc}")
         return False
     state.recycled.append(RecycleRecord(original_path=path, recycled_path=new_path, reason=reason))
@@ -45,10 +47,53 @@ def recycle_unwritten_zips(plan: CopyPlan, state: RunState, *, data_dir: Path) -
     # file is also ours when it is the same file. Folding case instead would
     # spare an old file on a drive that keeps case.
     wrote_ids = {_file_id(o.dst) for o in ours} - {None}
-    for existing in plan.dest_dir.glob("*.zip"):
-        if existing.name in wrote or _file_id(existing) in wrote_ids:
-            continue
+    # Any case: `PACMAN.ZIP` is a zip on every platform (mame-curator-1275).
+    old = [
+        existing
+        for existing in plan.dest_dir.glob("*.zip", case_sensitive=False)
+        if existing.name not in wrote and _file_id(existing) not in wrote_ids
+    ]
+    if old and not _recycle_bin_has_room(plan.dest_dir, data_dir, old):
+        state.warnings.append(
+            "old files left in place: not enough free space for them in the recycle bin"
+        )
+        return
+    for existing in old:
         recycle_and_record(existing, "OVERWRITE_DELETE_EXISTING", state, data_dir=data_dir)
+
+
+def _drive_of(path: Path) -> int | None:
+    """The device ``path``, or its nearest existing parent, lives on; None if unknown."""
+    for p in [path, *path.parents]:
+        try:
+            return os.stat(p).st_dev
+        except OSError:
+            continue
+    return None
+
+
+def _recycle_bin_has_room(dest_dir: Path, data_dir: Path, files: list[Path]) -> bool:
+    """Can the recycle bin take ``files`` without filling the app's own drive?
+
+    A move within one drive is a rename and needs no room. Across drives it
+    is a copy, and a full data drive breaks the activity log and config
+    saves, so the whole clear-out is skipped instead (mame-curator-1275).
+    """
+    dest_drive, data_drive = _drive_of(dest_dir), _drive_of(data_dir)
+    if dest_drive is not None and dest_drive == data_drive:
+        return True
+    needed = 0
+    for f in files:
+        try:
+            needed += f.stat().st_size
+        except OSError:
+            continue  # gone already; nothing to move
+    anchor = next((p for p in [data_dir, *data_dir.parents] if os.path.exists(p)), None)
+    try:
+        free = shutil.disk_usage(anchor).free if anchor is not None else 0
+    except OSError:
+        return False
+    return needed < free
 
 
 def _file_id(path: Path) -> tuple[int, int] | None:

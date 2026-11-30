@@ -26,6 +26,8 @@ function readReport({ counts, summary }: DryRunReport) {
   const nothingNew = newGames === 0 && notInPlaylist === 0;
   const gap = Number(summary.free_space_gap_bytes ?? 0);
   const notWritable = summary.dest_writable === false;
+  // null: not measured, which must not read as enough space (mame-curator-1275).
+  const spaceUnknown = summary.free_space_gap_bytes === null && !notWritable;
   const canStart = !notWritable && gap >= 0 && !nothingNew;
   // A missing BIOS is skipped, not failed, so only the rest can be promised.
   const biosMissing = counts.bios_missing_source ?? 0;
@@ -45,6 +47,7 @@ function readReport({ counts, summary }: DryRunReport) {
     notWritable && strings.guide.check.notWritable,
     gap < 0 &&
       strings.guide.check.needsSpace(strings.guide.size(Math.abs(gap))),
+    spaceUnknown && strings.guide.check.spaceUnknown,
   ].filter((line): line is string => typeof line === "string");
   return { lines, canStart, nothingNew };
 }

@@ -17,6 +17,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-11-30 Fixed — Copy edge cases (mame-curator-1275)
+
+- **The guide's check now says when it could not measure the drive's free space, instead of looking as if there were enough.**
+
+- **Clearing the drive also removes old zips named in capitals, such as PACMAN.ZIP, on Linux and macOS.**
+
+- **Clearing the drive is skipped, with a warning, when the recycle bin is on another drive without room for the old files.**
+  Before, it could fill the app's own drive, which stops the activity log and
+  settings from saving.
+
+- **The copy check no longer stops with an error when a file vanishes or cannot be read while it looks.**
+
 ### 2026-11-30 Fixed — How a copy run ends (mame-curator-1274)
 
 - **A cancelled copy, or one whose playlist cannot be saved, no longer leaves the playlist naming games moved to the recycle bin.**

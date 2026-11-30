@@ -129,6 +129,8 @@ def test_fp21_e_preflight_total_needed_includes_bios_chain(
     # With BIOS: total_needed = 1000 + 100_000 = 101_000
     # No BIOS:    total_needed = 1000
     # gap = FIXED_FREE - total_needed → delta = exactly 100_000.
+    assert result_no.free_space_gap_bytes is not None
+    assert result_with.free_space_gap_bytes is not None
     delta = result_no.free_space_gap_bytes - result_with.free_space_gap_bytes
     assert delta == 100_000, (
         f"BIOS zip's 100KB must show as a 100KB drop in free_space_gap_bytes; "
@@ -182,6 +184,8 @@ def test_fp21_e_preflight_total_needed_subtracts_already_copied(
     # present: total_needed = sf2; absent: total_needed = sf2 + kof94.
     # gap = FIXED_FREE - total_needed → the already-copied kof94 lifts the gap
     # by exactly its size.
+    assert result_present.free_space_gap_bytes is not None
+    assert result_absent.free_space_gap_bytes is not None
     delta = result_present.free_space_gap_bytes - result_absent.free_space_gap_bytes
     assert delta == kof94_size, (
         f"already-copied kof94 ({kof94_size} bytes) must lift free_space_gap "
