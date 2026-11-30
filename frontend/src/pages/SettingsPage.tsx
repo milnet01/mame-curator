@@ -304,6 +304,11 @@ export function SettingsPage({
             optional
             onCommit={(next) => updatePaths("listxml", next)}
           />
+          {setupInfo?.listxml_build && (
+            <p className="text-sm text-muted-foreground">
+              {strings.settings.listxmlBuild(setupInfo.listxml_build)}
+            </p>
+          )}
           <p className="text-sm text-muted-foreground">
             {strings.settings.listxmlRestartHint}
           </p>

@@ -72,11 +72,8 @@ class WorldState(BaseModel):
     pictures: PictureChoices = PictureChoices()
     allowed_roots: tuple[FsAllowedRoot, ...]
     data_dir: Path
-    # DS02 G2: precomputed `name -> sum(rom.size)` so `GET /api/games`
-    # (and the cart endpoint) sums O(|filtered|) per request instead
-    # of walking every ROM in every Machine on every call. Built at
-    # WorldState construction; replaced wholesale on world swap so
-    # the frozen-state invariant holds.
+    # DS02 G2: `name -> sum(rom.size)`, built once, so a request sums sizes
+    # without walking every ROM.
     bytes_by_machine: Mapping[str, int]
     # mame-curator-1095 § 4.2: True when the configured `source_dat` could not
     # be parsed, so `build_world` degraded to an empty library instead of
@@ -87,6 +84,8 @@ class WorldState(BaseModel):
     # taken before the parse; None when it did not parse. Lets
     # `GET /api/setup/check` answer `dat_parses` without reading it again.
     dat_stamp: tuple[str, int, int] | None = None
+    # mame-curator-1262: the MAME version that wrote the listxml, if it says.
+    listxml_build: str | None = None
 
 
 def file_stamp(path: Path) -> tuple[str, int, int] | None:
@@ -343,6 +342,7 @@ def build_world(config_path: Path) -> WorldState:
         bytes_by_machine=_compute_bytes_by_machine(machines),
         setup_required=setup_required,
         dat_stamp=dat_stamp,
+        listxml_build=listxml.build if listxml is not None else None,
     )
 
 
@@ -456,6 +456,7 @@ def replace_world(
         # DS02 G2: machines are immutable post-parse, so the precomputed
         # `bytes_by_machine` mapping is unchanged across PATCH /api/config
         # / sessions / notes swaps — pass through.
+        listxml_build=base.listxml_build,
         bytes_by_machine=base.bytes_by_machine,
         # mame-curator-1095 § 4.2: derived from `machines`, which passes
         # through unchanged — so setup mode survives a config PATCH. Letting

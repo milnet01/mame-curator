@@ -110,6 +110,7 @@ def setup_check(world: WorldState = Depends(get_world)) -> SetupCheck:
             listxml=listxml_status,
         ),
         cloneof_map_size=cloneof_map_size,
+        listxml_build=world.listxml_build,
         retroarch_configured=retroarch_configured,
         setup_required=world.setup_required,
     )

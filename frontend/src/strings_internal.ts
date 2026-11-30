@@ -583,6 +583,8 @@ export const strings = {
     },
     /** mame-curator-1254: a save does not re-read the listxml (build_world
      *  reads it at start-up only). */
+    /** mame-curator-1262: the MAME version the listxml header names. */
+    listxmlBuild: (build: string) => `Written by MAME ${build}.`,
     listxmlRestartHint:
       "A new listxml file is read the next time the app starts.",
     /** FP12 § H — DAT swap is destructive (replaces the entire library). */

@@ -722,6 +722,7 @@ export const SetupCheckSchema = z
     paths: SetupPathsSchema,
     reference_files: SetupReferenceFilesSchema,
     cloneof_map_size: z.number().int().nonnegative(),
+    listxml_build: z.string().nullable().default(null),
     retroarch_configured: z.boolean(),
     setup_required: z.boolean(),
     app_version: z.string(),

@@ -98,6 +98,7 @@ describe("SettingsPage — render", () => {
         listxml: { path: "", exists: false },
       },
       cloneof_map_size: 0,
+      listxml_build: null,
       retroarch_configured,
       setup_required: false,
       app_version: "1.3.0",
