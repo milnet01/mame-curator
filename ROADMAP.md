@@ -5169,13 +5169,17 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: build-mame-curator-1254-2026-11-15.
   Lanes: tooling.
 
-- 📋 [mame-curator-1262] **Show which MAME version wrote the listxml, so a mismatch is easy to spot.**
+- ✅ [mame-curator-1262] **Show which MAME version wrote the listxml, so a mismatch is easy to spot.**
   ADR-0003 (Consequences, the "valid but wrong listxml" mitigation) says
   the wizard shows the MAME build from the listxml header so the user can
   spot a mismatch. mame-curator-1237 made `parse_listxml` read `build`
   into `ListxmlFacts.build` and log it at INFO. Not done there: nothing
   puts it on a screen. Queued because it needs an API field and a place
   in the wizard and Settings, which is screen design, not a parser fix.
+  Shipped 2026-11-30 in e2c3e51. Settings → Paths shows "Written by MAME
+  <build>." under the listxml field, from GET /api/setup/check's new
+  listxml_build. Not the wizard, which ADR-0003 named: the wizard never
+  asks for a listxml, so the version shows where the file is chosen.
   **Layman:** The app reads the MAME version from the listxml file but does not show it to you yet.
   Kind: enhancement.
   Source: close-findings mame-curator-1237 CR-01-2, 2026-11-18.

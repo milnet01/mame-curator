@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-11-30 Added — Settings shows which MAME version wrote the listxml (mame-curator-1262)
+
+- **Settings → Paths now says which MAME version wrote your listxml file, so a file from a different MAME version than your game list is easy to spot.**
+
 ### 2026-11-30 Fixed — A region or picture source written twice in config.yaml (mame-curator-1270)
 
 - **A region or picture source listed twice in config.yaml now keeps only its first place, with a warning in the log, so the Settings reorder lists behave.**
