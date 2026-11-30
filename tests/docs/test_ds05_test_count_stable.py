@@ -452,7 +452,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # Bumped 2026-11-30 (mame-curator-1270): repeated names. 1425 → 1428.
 # Bumped 2026-11-30 (mame-curator-1262): the listxml's MAME version. 1428 → 1430.
 # Bumped 2026-11-30 (mame-curator-1273): the explanation leaves out dropped versions. 1430 → 1431.
-EXPECTED_PYTEST_DECLARATIONS = 1431
+# Bumped 2026-11-30 (mame-curator-1273): two RZIP chunk-size refusals. 1431 → 1433.
+EXPECTED_PYTEST_DECLARATIONS = 1433
 # Bumped 2026-05-17 (P14 chunk 7): +3 vitest declarations for the new
 # frontend/src/hooks/__tests__/useReviewState.test.tsx (optimistic
 # update + rollback + clear). 289 → 292.

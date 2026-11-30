@@ -15,6 +15,7 @@ import zlib
 from pathlib import Path
 
 import pytest
+import zstandard
 
 from mame_curator.copy import playlist
 from mame_curator.copy.errors import PlaylistError
@@ -38,6 +39,25 @@ def _lpl(tmp_path: Path, data: bytes) -> Path:
 def test_a_chunk_that_inflates_past_the_chunk_size_is_refused(tmp_path: Path) -> None:
     body = json.dumps({"items": []}).encode().ljust(10_000)
     data = _rzip_v1(64, [body], len(body))
+    with pytest.raises(PlaylistError):
+        playlist.read_lpl(_lpl(tmp_path, data))
+
+
+def test_a_chunk_size_of_zero_is_refused(tmp_path: Path) -> None:
+    """mame-curator-1273 (RC30-01-4): zlib reads a limit of 0 as no limit."""
+    body = json.dumps({"items": []}).encode().ljust(10_000)
+    data = _rzip_v1(0, [body], len(body))
+    with pytest.raises(PlaylistError):
+        playlist.read_lpl(_lpl(tmp_path, data))
+
+
+def test_a_zstd_chunk_that_inflates_past_the_chunk_size_is_refused(tmp_path: Path) -> None:
+    """mame-curator-1273 (RC30-01-4): zstd ignores max_output_size when the
+    frame declares its own size, so version 2 needs its own bound."""
+    body = json.dumps({"items": []}).encode().ljust(10_000)
+    block = zstandard.ZstdCompressor().compress(body)
+    data = b"#RZIPv\x02#" + struct.pack("<IQ", 64, len(body))
+    data += struct.pack("<I", len(block)) + block
     with pytest.raises(PlaylistError):
         playlist.read_lpl(_lpl(tmp_path, data))
 

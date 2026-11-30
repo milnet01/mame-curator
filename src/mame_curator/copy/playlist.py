@@ -98,6 +98,9 @@ def _decode_rzip(data: bytes) -> bytes:
     _, chunk_size, total = _RZIP_HEADER.unpack_from(data)
     if total > _RZIP_MAX_BYTES or chunk_size > _RZIP_MAX_BYTES:
         raise ValueError(f"RZIP declares {total} bytes, over the {_RZIP_MAX_BYTES} cap")
+    if chunk_size < 1:
+        # zlib reads a limit of 0 as no limit (mame-curator-1273).
+        raise ValueError("RZIP declares a chunk size of 0")
     version = data[6]
     if version not in (1, 2):
         raise ValueError(f"RZIP version {version} is not supported")
@@ -114,7 +117,12 @@ def _decode_rzip(data: bytes) -> bytes:
         pos += length
         try:
             if version == 2:
-                block = zstandard.ZstdDecompressor().decompress(chunk, max_output_size=chunk_size)
+                # max_output_size is ignored when the frame declares its own
+                # size, so read through a bounded stream (mame-curator-1273).
+                reader = zstandard.ZstdDecompressor().stream_reader(chunk)
+                block = reader.read(chunk_size + 1)
+                if len(block) > chunk_size:
+                    raise ValueError("RZIP chunk inflates past the chunk size")
             else:
                 inflater = zlib.decompressobj()
                 block = inflater.decompress(chunk, chunk_size)
