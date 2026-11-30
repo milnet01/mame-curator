@@ -4464,6 +4464,9 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   measured, SIGTERM ends serve by that signal (returncode -15), not 130.
   RR-06-6 had already been fixed by fd2cdec. The README's CLI examples went
   to mame-curator-1231.
+  Correction 2026-11-30: CR-04-7 (+RL-33) was also dismissed, by the
+  user's decision of 2026-11-16 above, so the item closed thirteen findings
+  as fixed or dismissed plus this one; the count in the note above left it out.
   **Layman:** The command-line tools sometimes fail with a confusing message or the wrong result.
   Kind: review-fix.
   Source: review-code + review-readability 2026-11-11 (tree 401db7a).
