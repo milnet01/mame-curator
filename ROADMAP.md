@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: mame-curator=1270 -->
+<!-- ants-roadmap-id-high-water: mame-curator=1271 -->
 
 <!-- mame-roadmap-format: 1 -->
 
@@ -4877,7 +4877,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Kind: review-fix.
   Source: review-code + review-readability 2026-11-11 (tree 401db7a).
 
-- 📋 [mame-curator-1244] **Make the screen frame and data code easier to follow (2026-11-11 readability review) (part 1 of 2).**
+- ✅ [mame-curator-1244] **Make the screen frame and data code easier to follow (2026-11-11 readability review) (part 1 of 2).**
   Group `rd-fe-shell-data` of mame-curator-1225. Quotes and premises are in the
   findings ledger, /mnt/Emulators/.claude/Scratchpad/MAME_Curator/
   close-findings-2026-11-11/ledger.json (not in the repo).
@@ -4900,6 +4900,15 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   - RR-08-13 [LOW] fe/hooks/useSessions.ts:20: A private request helper shares its name with react-query's `mutate`. Fix: rename it to something like `sessionsRequest`.
   - RR-07-12 [LOW] fe/lib/apiErrorToast.ts:30-57: This docblock describes `toastApiError` but sits above `DEDUP_WINDOW_MS`. Fix: put one line of doc on `toastApiError`, keep the dedup reason on the constant, and move the history out.
   - RR-07-13 [LOW] fe/lib/theme.ts:4-5: index.css has a single `@theme inline` block, the token bridge. Fix: say "the matching `[data-theme]` block".
+  Shipped 2026-11-30 in f5b6a80: all 19 findings (21 ids) fixed.
+  RR-08-6/RR-09-7: components/layout/LoadingStatus.tsx, locked by
+  __tests__/loading_announce.test.tsx (red with aria-live dropped).
+  RR-08-2/RR-09-5: ErrorBoundary takes `title`; ModalErrorFallback.tsx
+  deleted; ErrorBoundary.test.tsx checks the title. RR-08-10:
+  apiErrorDetail in lib/apiErrorToast.ts. RR-08-9:
+  reloadGamesAndVersions in hooks/useAlternatives.ts. RR-08-12:
+  findNextPending. RR-08-13: sessionsRequest. RR-08-1: cart parameters
+  named addedAs. The rest: comments fixed.
   **Layman:** Tidying of the app's frame, menus and the code that fetches data.
   Kind: review-fix.
   Source: review-code + review-readability 2026-11-11 (tree 401db7a).
@@ -5237,6 +5246,20 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Kind: fix.
   Source: mame-curator-1242 RR-11-2 premise check 2026-11-26.
   Lanes: filter, api, frontend.
+
+- 📋 [mame-curator-1271] **Fix the dead paths, symbol and quote in the P14 review-state spec.**
+  `python3 ~/.claude/tools/check-doc.py docs/specs/P14-review-state.md`
+  reports eight dead references: `data/state.yaml` twice,
+  `tests/copy/test_types.py`, `tests/api/test_games_routes.py`,
+  `tests/contract/test_review_state_parity.py`,
+  `frontend/tests/e2e/review-state.spec.ts`, the symbol
+  `test_replace_world_review_state_param_passes_through_field`, and a
+  quote not in GameCard.test.tsx. Point each at what exists now, or say
+  it is a runtime path.
+  **Layman:** The review-state design note points at some files and tests that have moved or been renamed.
+  Kind: doc-fix.
+  Source: mame-curator-1244 sweep 2026-11-30.
+  Lanes: docs.
 
 ## Considered / under research (no target date)
 

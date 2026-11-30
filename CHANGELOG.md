@@ -17,6 +17,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-11-30 Changed — App frame and data code tidied (mame-curator-1244)
+
+Part 1 of the 2026-11-11 readability fixes to the app's frame, menus and data code. Nothing you see changes.
+
+- **Every page's "Loading…" line and every crash panel now come from one shared piece each, so they cannot drift apart.**
+
+- **Showing the server's reason for a refused backup, restore or media key, and reloading the games after a version or picture choice, each happen in one place.**
+
+- **Several misleading names and comments are corrected, and new tests check the crash panel's heading and the loading line.**
+
 ### 2026-11-30 Changed — Library, Settings and Help screens tidied (mame-curator-1243)
 
 Part 3 of the 2026-11-11 screen-code readability fixes. Nothing you see changes.
