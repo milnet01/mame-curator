@@ -3,9 +3,10 @@ run wrote, however the drive spells its name.
 
 A FAT or exFAT drive may list `pacman.zip`, just written, under the old
 entry's name `Pacman.zip`. A hard link is the same file under a second
-name, so it stands in for that drive here. Matching names with case folded
-would be wrong on a drive that keeps case: there `Pacman.zip` is a
-different, old file.
+name, so it stands in for that drive here; the second name differs by more
+than case, since a Mac's own drive refuses a link differing only in case.
+Matching names with case folded would be wrong on a drive that keeps case:
+there `Pacman.zip` is a different, old file.
 """
 
 from __future__ import annotations
@@ -71,7 +72,7 @@ def test_the_file_just_written_is_kept_under_another_name(
     dest = tmp_path / "dest"
     dest.mkdir()
     (dest / "pacman.zip").write_bytes(b"new")
-    os.link(dest / "pacman.zip", dest / "Pacman.zip")
+    os.link(dest / "pacman.zip", dest / "old-entry-name.zip")
     names = _recycled(monkeypatch)
     recycle_unwritten_zips(_plan(dest), _state(dest), data_dir=tmp_path)
     assert names == []
