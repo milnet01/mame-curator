@@ -22,6 +22,7 @@ describe("useValidateCart", () => {
         return HttpResponse.json({
           existing: body.short_names.filter((n) => REAL.has(n)),
           missing: body.short_names.filter((n) => !REAL.has(n)),
+          total_bytes: 0,
         });
       }),
       http.get("/api/setup/check", () =>
@@ -39,6 +40,7 @@ describe("useValidateCart", () => {
     expect(result.current.data).toEqual({
       existing: ["pacman", "1942"],
       missing: ["ghost"],
+      total_bytes: 0,
       setupRequired: false,
     });
   });

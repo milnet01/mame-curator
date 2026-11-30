@@ -375,6 +375,7 @@ export const ValidateResponseSchema = z
   .object({
     existing: z.array(z.string()),
     missing: z.array(z.string()),
+    total_bytes: z.number().int(),
   })
   .strict();
 

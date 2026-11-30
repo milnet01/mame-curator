@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 export interface CartItem {
   shortName: string;
@@ -28,7 +28,6 @@ export interface UseCartResult {
   /** Matches the name the entry was added under (`CartItem.shortName`). */
   setVariant: (addedAs: string, variant: string | undefined) => void;
   clear: () => void;
-  totalBytes: number;
   // FP24-G: caller toggles strings.library.cart.storageUnavailableToast
   // off this flag once the cart write throws. The flag stays true for
   // the rest of the session — re-trying after a quota error wouldn't
@@ -72,13 +71,7 @@ function readInitial(): CartItem[] {
  *
  * Working pre-copy intent, frontend-only, localStorage-backed.
  * No server resource; no concurrency story (per-tab independent).
- *
- * `totalBytes` is reserved for future use; today it stays 0.
- * The server-authoritative bottom-bar number lives on
- * /api/games's total_bytes (filtered slice, not cart slice).
- * Showing cart-only bytes would need either a new endpoint or
- * a client-side cache of byte sums per shortname — out of scope
- * for v1.
+ * The cart's size comes from the server: `useCartSize`.
  */
 export function useCart(): UseCartResult {
   const [items, setItems] = useState<CartItem[]>(readInitial);
@@ -206,8 +199,6 @@ export function useCart(): UseCartResult {
 
   const clear = useCallback(() => commit([]), [commit]);
 
-  const totalBytes = useMemo(() => 0, []);
-
   return {
     items,
     has,
@@ -217,7 +208,6 @@ export function useCart(): UseCartResult {
     addAll,
     setVariant,
     clear,
-    totalBytes,
     isStorageBroken,
   };
 }

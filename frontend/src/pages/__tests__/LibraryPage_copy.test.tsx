@@ -61,7 +61,7 @@ function serve(policy: Policy | "config-pending") {
     ),
     http.get("/api/games", () => HttpResponse.json(makeGamesPage([]))),
     http.post("/api/games/validate", () =>
-      HttpResponse.json({ existing: ["pacman"], missing: [] }),
+      HttpResponse.json({ existing: ["pacman"], missing: [], total_bytes: 0 }),
     ),
     http.post("/api/copy/start", () => HttpResponse.json({ job_id: "job-1" })),
     ...libraryPageBaseHandlers(),
@@ -408,6 +408,7 @@ describe("LibraryPage when a copy is refused", () => {
         return HttpResponse.json({
           existing: short_names.filter((n) => n !== "gonevariant"),
           missing: short_names.filter((n) => n === "gonevariant"),
+          total_bytes: 0,
         });
       }),
       http.post("/api/copy/start", async ({ request }) => {
@@ -424,7 +425,11 @@ describe("LibraryPage when a copy is refused", () => {
     await user.click(await copyButton());
 
     await screen.findByRole("dialog");
-    expect(checked).toEqual([["pacmanf", "gonevariant"]]);
+    // The cart bar asks the same question for the cart's size
+    // (mame-curator-1249), so every request is checked, not one.
+    expect(checked.length).toBeGreaterThan(0);
+    for (const names of checked)
+      expect(names).toEqual(["pacmanf", "gonevariant"]);
     expect(sent).toEqual([["pacmanf"]]);
     expect(remove).toHaveBeenCalledExactlyOnceWith("dkong");
     expect(toast.warning).toHaveBeenCalledWith(
@@ -442,7 +447,11 @@ describe("LibraryPage when a copy is refused", () => {
           const { short_names } = (await request.json()) as {
             short_names: string[];
           };
-          return HttpResponse.json({ existing: [], missing: short_names });
+          return HttpResponse.json({
+            existing: [],
+            missing: short_names,
+            total_bytes: 0,
+          });
         }),
         http.post("/api/copy/start", () => {
           started();

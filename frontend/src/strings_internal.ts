@@ -31,6 +31,10 @@ export interface FeaturedTile {
   query: FeaturedTileQuery;
 }
 
+/** The cart bar's count of games. */
+const cartSummary = (n: number) =>
+  `${n.toLocaleString()} game${n === 1 ? "" : "s"}`;
+
 export const strings = {
   app: {
     name: "MAME Curator",
@@ -193,7 +197,9 @@ export const strings = {
     },
     cart: {
       summaryEmpty: "Cart empty",
-      summary: (n: number) => `${n.toLocaleString()} game${n === 1 ? "" : "s"}`,
+      summary: cartSummary,
+      summaryWithSize: (n: number, size: string) =>
+        `${cartSummary(n)} · ${size}`,
       addToCart: (gameName: string) => `Add ${gameName} to cart`,
       removeFromCart: (gameName: string) => `Remove ${gameName} from cart`,
       added: "✓ Added",

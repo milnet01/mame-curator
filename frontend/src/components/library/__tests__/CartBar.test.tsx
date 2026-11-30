@@ -39,9 +39,9 @@ describe("CartBar", () => {
 
   it("shows summary when itemCount > 0", () => {
     renderCartBar({ itemCount: 51 });
-    // FP24-B: GB figure removed from CartBar — useCart.totalBytes is
-    // a v1-deferred concept (see useCart.ts § 4.1 docstring), and showing
-    // the filtered-library byte total here misled users about copy size.
+    // FP24-B: the filtered library's size misled users about copy size; the
+    // bar shows only the cart's own size, when it is given
+    // (mame-curator-1249).
     expect(screen.getByText(/51 games/)).toBeInTheDocument();
     expect(screen.queryByText(/GB/i)).not.toBeInTheDocument();
   });

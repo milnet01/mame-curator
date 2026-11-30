@@ -283,6 +283,7 @@ export interface ValidateRequest {
 export interface ValidateResponse {
   existing: string[];
   missing: string[];
+  total_bytes: number;
 }
 
 export interface GameDetail {

@@ -37,7 +37,6 @@ export function makeFakeCart(): UseCartResult {
     addAll: () => ({ added: 0, truncated: 0 }),
     setVariant: () => {},
     clear: () => {},
-    totalBytes: 0,
     isStorageBroken: false,
   };
 }

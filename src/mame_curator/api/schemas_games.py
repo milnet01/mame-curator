@@ -67,6 +67,8 @@ class ValidateResponse(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     existing: tuple[str, ...]
     missing: tuple[str, ...]
+    # mame-curator-1249: the existing games' size, each counted once.
+    total_bytes: int = 0
 
 
 class GameDetail(BaseModel):

@@ -3,6 +3,7 @@ import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { CartBar } from "@/components/library/CartBar";
 import { CartPanel } from "@/components/library/CartPanel";
 import { type UseCartResult } from "@/hooks/useCart";
+import { useCartSize } from "@/hooks/useCartSize";
 import { strings } from "@/strings";
 
 interface LibraryCartAreaProps {
@@ -38,6 +39,7 @@ export function LibraryCartArea({
   // FP24-O: Clear-all is destructive (cart has no undo) — coding-
   // standards § 4 mandates AlertDialog confirm for destructive ops.
   const [clearAllOpen, setClearAllOpen] = useState(false);
+  const totalBytes = useCartSize(cart.items);
 
   // Opening the cart can push the bar below the fold, because the games keep
   // their height. This keeps the bar, and the button just pressed, in place.
@@ -69,6 +71,7 @@ export function LibraryCartArea({
       />
       <CartBar
         itemCount={cart.items.length}
+        totalBytes={totalBytes}
         bulkAddTotal={bulkAddTotal}
         expanded={expanded}
         onBulkAdd={onBulkAdd}

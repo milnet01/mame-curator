@@ -257,7 +257,8 @@ def validate_games(
 
     Set lookup against ``world.machines``; no pagination, no filter
     chain. Used pre-Copy to drop orphaned cart items after a DAT
-    swap or refresh-inis run.
+    swap or refresh-inis run, and by the cart bar for the cart's size
+    (mame-curator-1249).
     """
     existing: list[str] = []
     missing: list[str] = []
@@ -266,7 +267,10 @@ def validate_games(
             existing.append(name)
         else:
             missing.append(name)
-    return ValidateResponse(existing=tuple(existing), missing=tuple(missing))
+    total_bytes = sum(world.bytes_by_machine.get(name, 0) for name in set(existing))
+    return ValidateResponse(
+        existing=tuple(existing), missing=tuple(missing), total_bytes=total_bytes
+    )
 
 
 @router.get("/api/games/{name}", response_model=GameDetail)

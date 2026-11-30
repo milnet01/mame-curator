@@ -4,6 +4,8 @@ import { strings } from "@/strings";
 
 interface CartBarProps {
   itemCount: number;
+  /** The cart's size in bytes; not shown while unknown. */
+  totalBytes?: number;
   bulkAddTotal: number | null;
   expanded: boolean;
   onBulkAdd: () => void;
@@ -20,13 +22,11 @@ interface CartBarProps {
   onShowCopy?: () => void;
 }
 
-// FP24-B: byte total dropped from the cart bar. `useCart.totalBytes` is
-// a v1-deferred concept (no per-item byte data on `GameCard`), so the
-// caller previously fed in the filtered library's `total_bytes`, which
-// misled users about copy size. The figure can return once a per-cart
-// byte source exists (see useCart.ts § 4.1 docstring).
+// FP24-B: the size is the cart's own (`useCartSize`), never the filtered
+// library's `total_bytes`, which misled users about copy size.
 export function CartBar({
   itemCount,
+  totalBytes,
   bulkAddTotal,
   expanded,
   onBulkAdd,
@@ -49,7 +49,12 @@ export function CartBar({
         <span className={empty ? "text-muted-foreground" : "font-medium"}>
           {empty
             ? strings.library.cart.summaryEmpty
-            : strings.library.cart.summary(itemCount)}
+            : totalBytes === undefined
+              ? strings.library.cart.summary(itemCount)
+              : strings.library.cart.summaryWithSize(
+                  itemCount,
+                  strings.guide.size(totalBytes),
+                )}
         </span>
       </div>
       <div className="flex items-center gap-2">

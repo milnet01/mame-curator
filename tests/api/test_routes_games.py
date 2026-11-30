@@ -250,7 +250,7 @@ def test_validate_empty_input_returns_empty_pair(client: Any) -> None:
     Clear all without re-adding); endpoint returns {[], []}."""
     resp = client.post("/api/games/validate", json={"short_names": []})
     assert resp.status_code == 200
-    assert resp.json() == {"existing": [], "missing": []}
+    assert resp.json() == {"existing": [], "missing": [], "total_bytes": 0}
 
 
 def test_validate_rejects_oversized_list(client: Any) -> None:

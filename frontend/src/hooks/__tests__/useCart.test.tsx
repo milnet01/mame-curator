@@ -19,7 +19,6 @@ describe("useCart", () => {
   it("starts empty", () => {
     const { result } = renderHook(() => useCart());
     expect(result.current.items).toEqual([]);
-    expect(result.current.totalBytes).toBe(0);
   });
 
   it("add() appends a CartItem and persists across remounts", () => {
