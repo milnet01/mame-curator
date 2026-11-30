@@ -83,7 +83,7 @@ All file-size caps from `coding-standards.md` § 2 apply — soft 300 / hard 500
 
 ## Data model
 
-### On-disk format — `data/state.yaml`
+### On-disk format — `state.yaml` in the data folder
 
 Sparse store; pending = absence:
 
@@ -554,7 +554,7 @@ State writes do **not** call `snapshot_files()`. Justification:
 
 - State changes are high-frequency (one per keypress; a walkthrough session can mark 100+ games in a few minutes).
 - The snapshot directory `data/snapshots/` is **shared** across every writer that snapshots — overrides, sessions, config (`api/persist.py:31` — `MAX_SNAPSHOTS = 200`, LRU eviction across the whole pool, not per-file). State writes at keypress frequency would churn the pool, evicting every overrides / sessions / config snapshot within minutes.
-- Recovery is covered by `activity.jsonl`: every state transition is one append-only line, so the state file can be rebuilt from activity if ever lost. A small `tools/rebuild_state_from_activity.py` script (out of scope for v1; not implemented unless needed) would walk the log.
+- Recovery is covered by `activity.jsonl`: every state transition is one append-only line, so the state file can be rebuilt from activity if ever lost. A small script walking the log would do it; none is written (out of scope for v1).
 
 `overrides.yaml` and `sessions.yaml` keep their existing per-write snapshot policy — those are low-frequency user-editorial mutations and snapshotting them is cheap.
 
@@ -605,7 +605,7 @@ Each invariant below has at least one test enforcing it.
 
 ### Backend — `tests/api/test_state_routes.py`
 
-- `test_post_state_persists_to_disk` — POST → file at `data/state.yaml` reflects entry.
+- `test_post_state_persists_to_disk` — POST → `state.yaml` in the data folder reflects entry.
 - `test_post_state_recomputes_world` — world after POST has updated `review_state`.
 - `test_post_state_appends_activity_event` (INV-5).
 - `test_post_pending_returns_422` (INV-8).
@@ -620,7 +620,7 @@ Each invariant below has at least one test enforcing it.
 
 ### Backend — round-trip coverage (folded into `tests/api/test_state_routes.py`)
 
-- `test_full_round_trip` — POST reviewed → GET /api/games?review_state=reviewed returns the game → DELETE → game returns to pending list. (Originally scoped as a separate `tests/api/test_review_state_integration.py`; at close the round-trip case was folded into `test_state_routes.py` to keep state-route coverage in one file.)
+- `test_full_round_trip` — POST reviewed → GET /api/games?review_state=reviewed returns the game → DELETE → game returns to pending list. (Folded into `test_state_routes.py` at close, to keep state-route coverage in one file.)
 
 ### Frontend — `frontend/src/hooks/__tests__/useGameGridFocus.test.tsx`
 
@@ -674,7 +674,7 @@ Per project policy (`CLAUDE.md` "Coverage gates per module"):
 These are the choices baked into this spec; flag any to revise before sign-off.
 
 1. **Sparse-store with pending = absence.** Deviates from any "store every machine" reading. Justified by the badge-when-non-default phrasing in ROADMAP.
-2. **Single file `data/state.yaml`.** Deviates from ROADMAP wording *"persisted under `data/state/`"* (literal-read = directory). Picked single-file in brainstorming because per-game files would mean up to 43k tiny files on a fully-marked catalogue; `notes.json` is the existing single-file precedent for per-game user data.
+2. **Single file `state.yaml` in the data folder.** Deviates from ROADMAP wording *"persisted under `data/state/`"* (literal-read = directory). Picked single-file in brainstorming because per-game files would mean up to 43k tiny files on a fully-marked catalogue; `notes.json` is the existing single-file precedent for per-game user data.
 3. **Flat entry shape `{shortname: state}`** (deferring `{shortname: {state, marked_at, ...}}`). `marked_at` deferred until a "resume" or "recently marked" UX needs it. Migration is one helper function if the time ever comes.
 4. **Single-select segmented picker for filter** (over four independent `Only X` switches; states are mutually exclusive). Implemented with the existing `RadioGroup` primitive — `ToggleGroup` is not in the project.
 5. **Toggle on same-key press** (R on reviewed → pending; over an explicit clear key).
@@ -688,9 +688,9 @@ These are the choices baked into this spec; flag any to revise before sign-off.
 
 ## Acceptance criteria (Step 4 close gate — all met at close 2026-05-17)
 
-- [x] `data/state.yaml` round-trips through `load_review_state` + `write_yaml_atomic` (INV-1, INV-9).
+- [x] `state.yaml` in the data folder round-trips through `load_review_state` + `write_yaml_atomic` (INV-1, INV-9).
 - [x] All thirteen `INV-*` invariants have at least one test enforcing them (Step 3 deliverable).
-- [x] `replace_world()` signature extended with `review_state: ReviewState | None = None`. The new kwarg is a **passive field swap** — it does NOT trigger filter recompute; `world.filter_result` is `is`-identical to the base on review-state-only swaps. `tests/api/test_state_routes.py::test_replace_world_review_state_param_passes_through_field` enforces the identity (INV-4).
+- [x] `replace_world()` signature extended with `review_state: ReviewState | None = None`. The new kwarg is a **passive field swap** — it does NOT trigger filter recompute; `world.filter_result` is `is`-identical to the base on review-state-only swaps. `tests/api/test_state.py::test_replace_world_review_state_param_passes_through_field` enforces the identity (INV-4).
 - [x] `ActivityEventType` enum extended with `REVIEW_STATE`; `ReviewStateDetails` payload added; `ActivityDetails` union includes it; existing `/api/activity` tests still pass with the new event surfaced.
 - [x] All backend coverage gates met (filter ≥ 95%, api ≥ 80%).
 - [x] All frontend coverage gates met (≥ 70% across new hooks/components).
@@ -716,7 +716,7 @@ Per global rule 6 (PUBLIC repo): push each chunk. Per project memory `feedback_m
 
 2. **`feat(copy): extend ActivityEvent with REVIEW_STATE + ReviewStateDetails`**
    - Files: `src/mame_curator/copy/types.py` (extend `ActivityEventType` enum, add `ReviewStateDetails`, extend `ActivityDetails` `Annotated` union)
-   - Tests: extend `tests/copy/test_types.py` (or wherever the existing tagged-union round-trip lives) with one `ActivityEvent.model_validate_json` round-trip on a `review_state` payload
+   - Tests: `tests/copy/test_activity.py::test_review_state_event_round_trip`: `ActivityEvent.model_validate_json` round-trip on a `review_state` payload
    - Verify: full backend suite green — pure type addition, no emitter yet
    - Depends on: nothing
    - Note: separate from chunk 4 so the tagged-union change is reviewable in isolation
@@ -740,7 +740,7 @@ Per global rule 6 (PUBLIC repo): push each chunk. Per project memory `feedback_m
 
 5. **`feat(api): per-request review_state filter on GET /api/games`**
    - Files: `src/mame_curator/api/routes/games.py` (accept `?review_state=` query param typed as `ReviewStateFilter`; apply the filter after the existing slice; update route docstring with the rationale already captured in spec §"Filter (per-request, in `api/routes/games.py`)")
-   - Tests: `tests/api/test_games_routes.py` — `test_review_state_query_param_pending`, `test_review_state_query_param_invalid_value_returns_422` (INV-10); plus a stage-order test asserting the per-request filter composes correctly with an active session's filter (a session-excluded game cannot reappear via the review-state filter)
+   - Tests: `tests/api/test_routes_games.py` — the `test_review_state_query_param_*` tests (INV-10); plus a stage-order test asserting the per-request filter composes correctly with an active session's filter (a session-excluded game cannot reappear via the review-state filter)
    - Verify: backend suite green
    - Depends on: 4
    - Note: `src/mame_curator/filter/runner.py` is **NOT** touched (spec §"Filter" line 54 — the per-request layer lives in the route handler). No new run_filter stage; no change to `filter/spec.md`'s stage table.
@@ -748,7 +748,7 @@ Per global rule 6 (PUBLIC repo): push each chunk. Per project memory `feedback_m
 ### Contract
 
 6. **`test(contract): pending-predicate parity for INV-12`**
-   - Files: `tests/contract/test_review_state_parity.py` (new)
+   - Files: `tests/api/test_review_state_parity.py`
    - Tests: one test that pins the equality between (a) `{m.short_name for m in games if m.short_name not in state.entries}` and (b) the set returned by `GET /api/games?review_state=pending` against a fixture with mixed states
    - Verify: pinning test green
    - Depends on: 5
@@ -786,7 +786,7 @@ Per global rule 6 (PUBLIC repo): push each chunk. Per project memory `feedback_m
 
 10. **`feat(frontend): review-state badges on GameCard`**
     - Files: `frontend/src/components/library/GameCard.tsx` — parallel `REVIEW_BADGE_LABELS` / `REVIEW_BADGE_ICONS` maps keyed by `ReviewBadgeKind`; optional `reviewState?: ReviewStateValue` prop; render order: existing backend `badges[]` first, then conditional review-state badge in the same 6×6 top-right `<li>` slot
-    - Tests: per §"Tests to write first" — `GameCard.test.tsx` additions (icon + tint per state; absent when pending; aria-label matches state)
+    - Tests: per § Tests to write first — `GameCard.test.tsx` additions (icon + tint per state; absent when pending; aria-label matches state)
     - Verify: test green; dev-server visual smoke
     - Depends on: 7, 8
 
@@ -819,7 +819,7 @@ Per global rule 6 (PUBLIC repo): push each chunk. Per project memory `feedback_m
 ### E2E
 
 15. **`test(e2e): library → arrow → R → progress → DELETE round-trip`**
-    - Files: `frontend/tests/e2e/review-state.spec.ts` (Playwright; existing fixture-loading harness in `playwright.config.ts`)
+    - Files: a Playwright spec under `frontend/e2e/`, planned and not written; `test_full_round_trip` in `tests/api/test_state_routes.py` covers the server half
     - Test path: load `/library` with a deterministic fixture → arrow-key to a known card → press `R` → assert badge appears in same frame + progress chip increments → press `R` again (toggle) → assert badge removed + chip decrements → `state.yaml` on disk reflects final state (DELETE round-tripped)
     - Verify: `npm run e2e` green
     - Depends on: 5 (backend filter), 7, 10, 12, 13

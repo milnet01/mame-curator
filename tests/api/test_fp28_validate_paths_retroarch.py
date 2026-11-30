@@ -1,10 +1,10 @@
 """FP28 C1 — `_validate_paths` must reject bad `retroarch` / `retroarch_core` paths.
 
-``api/routes/config.py:60-83`` checks ``source_roms``, ``source_dat``,
+``_validate_paths`` in ``api/routes/config.py`` checked ``source_roms``, ``source_dat``,
 ``dest_roms``, and ``retroarch_playlist.parent`` but **not**
 ``paths.retroarch`` or ``paths.retroarch_core``. A malicious PATCH to
 ``/api/config`` could swap ``retroarch`` to ``/usr/bin/evil-thing``; the
-RetroArch launch endpoint at ``api/routes/games.py:275`` then runs
+RetroArch launch endpoint (``launch_game`` in ``api/routes/games.py``) then ran
 ``subprocess.run([str(paths.retroarch), ..., str(paths.retroarch_core), ...])``
 on the unvalidated path — a local-exec primitive.
 

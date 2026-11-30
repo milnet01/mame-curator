@@ -448,7 +448,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # Bumped 2026-11-30 (mame-curator-1249 CR-08-4): the cart's size. 1418 → 1420.
 # Bumped 2026-11-30 (mame-curator-1249 CR-07-2): Default sort. 1420 → 1422.
 # Bumped 2026-11-30 (mame-curator-1137): a case-blind drive. 1422 → 1424.
-EXPECTED_PYTEST_DECLARATIONS = 1424
+# Bumped 2026-11-30 (mame-curator-1271): the P14 round trip. 1424 → 1425.
+EXPECTED_PYTEST_DECLARATIONS = 1425
 # Bumped 2026-05-17 (P14 chunk 7): +3 vitest declarations for the new
 # frontend/src/hooks/__tests__/useReviewState.test.tsx (optimistic
 # update + rollback + clear). 289 → 292.

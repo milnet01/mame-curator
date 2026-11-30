@@ -144,3 +144,26 @@ def test_get_state_returns_full_map(client: Any) -> None:
     client.post("/api/state", json={"short_name": "pacman", "state": "needs-decision"})
     response = client.get("/api/state")
     assert response.json() == {"entries": {"pacman": "needs-decision"}}
+
+
+# ---- Round trip (P14 spec § Backend — round-trip coverage) -----------------
+
+
+def _listed(client: Any, review_state: str) -> list[str]:
+    response = client.get("/api/games", params={"review_state": review_state})
+    assert response.status_code == 200, response.text
+    return [card["short_name"] for card in response.json()["items"]]
+
+
+def test_full_round_trip(client: Any) -> None:
+    """Marked, the game lists as reviewed; cleared, it lists as pending again.
+
+    mame-curator-1271: the spec named this test before it was written.
+    """
+    assert "pacman" in _listed(client, "pending")
+    client.post("/api/state", json={"short_name": "pacman", "state": "reviewed"})
+    assert _listed(client, "reviewed") == ["pacman"]
+    assert "pacman" not in _listed(client, "pending")
+    client.delete("/api/state/pacman")
+    assert "pacman" in _listed(client, "pending")
+    assert _listed(client, "reviewed") == []
