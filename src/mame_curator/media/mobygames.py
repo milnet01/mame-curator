@@ -86,9 +86,8 @@ def mobygames_key_path(secrets_dir: Path = _MOBYGAMES_DEFAULT_SECRETS_DIR) -> Pa
 
 # Process-wide dedup for the "MobyGames disabled — no key" WARNING. Source
 # instances are re-created per request (P10 § Architecture notes), so without
-# this guard a keyless MobyGames would log on every thumbnail request. Chunk 7
-# owns this cross-request dedup (the chunk-6 note anticipated it). Cleared by
-# tests via ``_reset_missing_key_warn_dedup()``.
+# this guard a keyless MobyGames would log on every thumbnail request. Cleared
+# by tests via ``_reset_missing_key_warn_dedup()``.
 _missing_key_warned = False
 
 

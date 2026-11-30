@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 from typing import Any
+from urllib.parse import quote
 
 from mame_curator.parser.models import Machine
 
@@ -18,6 +19,11 @@ _TRAILING_PARENS = re.compile(r"\s*\([^)]*\)\s*$")
 # A page's Wikidata short description: "1984 video game", "Puzzle video game".
 # Not plain "game": jousting is a "Martial game between two horsemen".
 _GAME_DESCRIPTION = re.compile(r"\b(?:video|arcade) game\b", re.IGNORECASE)
+
+
+def summary_url(title: str) -> str:
+    """The REST summary URL for ``title``; both Wikipedia lookups share its slot."""
+    return f"{_WIKIPEDIA_REST_SUMMARY_BASE}/{quote(title)}"
 
 
 def _canonicalise_wikipedia_title(description: str) -> str:

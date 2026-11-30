@@ -63,15 +63,15 @@ Source files under `src/mame_curator/media/`:
 | File | Contents |
 |---|---|
 | `urls.py` | `escape_libretro`, `urls_for`, `MediaUrls` (frozen), the `_BASE_URL` / `_KIND_FOLDER` / `_ESCAPE_CHARS` constants. |
-| `cache.py` | `fetch_with_cache`, `cache_path_for`, `refuse_private_hosts`, `MediaError`, `MediaFetchError`, `DEFAULT_MAX_BYTES` (16 MiB), the `http`/`https`-only scheme guard. |
-| `cache_text.py` | `fetch_text_with_cache`, `DEFAULT_TEXT_MAX_BYTES` (256 KiB), and its own independent copy of the same `http`/`https`-only scheme guard. |
+| `cache.py` | `fetch_with_cache`, `cache_path_for`, `refuse_private_hosts`, `MediaError`, `MediaFetchError`, `DEFAULT_MAX_BYTES` (16 MiB). Its `http`/`https`-only scheme guard and capped stream are `mame_curator._http`'s, shared with `downloads.py`. |
+| `cache_text.py` | `fetch_text_with_cache`, `DEFAULT_TEXT_MAX_BYTES` (256 KiB), and `fetch_json_object` (`NonObjectJSON`), the parse-before-trust step the ArcadeDB and Wikipedia lookups share. Its scheme guard is `mame_curator._http`'s, as `cache.py`'s is. |
 | `rate_limit.py` | `TokenBucket`, `MediaRateLimited`. |
 | `sources.py` | `Kind`, `MediaSource` (Protocol), `LibretroSource`, `ProgettoSnapsSource`, `ArcadeDBSource`, `MediaSourceRegistry`. |
 | `mobygames.py` | `MobyGamesSource`, `SourceDisabledFlag`, `mobygames_key_path`. Split out so `sources.py` stays under the 500-line hard cap. |
 | `local_folders.py` | `EsdeSource`, `RetroArchThumbnailsSource` (mame-curator-1126): artwork another tool already scraped, read from a folder the user chose. Own file for the same size cap. |
 | `wikipedia_image.py` | `WikipediaImageSource`: the game's page's infobox image, boxart only (mame-curator-1255). Own file for the same size cap. |
 | `wikipedia.py` | `WikipediaExtract` (frozen), `resolve_wikipedia_extract`. |
-| `wikipedia_titles.py` | `candidate_titles`, `is_game_page`, `_canonicalise_wikipedia_title`, `_WIKIPEDIA_REST_SUMMARY_BASE`: which page is a game's, for both Wikipedia lookups (mame-curator-1140). Own file for the same size cap. |
+| `wikipedia_titles.py` | `candidate_titles`, `is_game_page`, `_canonicalise_wikipedia_title`, `summary_url`: which page is a game's, for both Wikipedia lookups (mame-curator-1140). Own file for the same size cap. |
 | `resolve.py` | `resolve_image` (orchestrator), `answer_from` (one prepared source's answer), `SourceDeps`, `build_registry`, `build_all_sources`. The composition root — constructs concrete sources with injected deps. |
 | `misses.py` | `resolve_image_remembered`, `forget_misses`, `miss_marker`, `MISS_DAYS` (mame-curator-1143). |
 | `candidates.py` | `resolve_pair`, `resolve_image_found`, `list_candidates`, `LIMITED_SOURCES`, `Found`, `CandidateList`, `file_digest` (mame-curator-1146). |

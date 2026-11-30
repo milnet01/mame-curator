@@ -15,22 +15,15 @@ non-essential, so a rate-limit / network / parse failure never 500s.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
 
 import httpx
 from pydantic import BaseModel, ConfigDict
 
-from mame_curator.media.cache import MediaFetchError, cache_path_for
-from mame_curator.media.cache_text import fetch_text_with_cache
+from mame_curator.media.cache_text import NonObjectJSON, fetch_json_object
 from mame_curator.media.rate_limit import CourtesyToken, TokenBucket
-from mame_curator.media.wikipedia_titles import (
-    _WIKIPEDIA_REST_SUMMARY_BASE,
-    candidate_titles,
-    is_game_page,
-)
+from mame_curator.media.wikipedia_titles import candidate_titles, is_game_page, summary_url
 from mame_curator.parser.models import Machine
 
 
@@ -43,25 +36,18 @@ async def _summary(
     token: CourtesyToken,
 ) -> dict[str, Any] | None:
     """One title's REST summary, or ``None`` on a 404 or a non-object body."""
-    url = f"{_WIKIPEDIA_REST_SUMMARY_BASE}/{quote(title)}"
-    text = await fetch_text_with_cache(url, cache_dir, client=client, before_network=token.spend)
-    if text is None:
-        return None  # upstream 404 — no page by this title
     try:
-        data = json.loads(text)
-    except (json.JSONDecodeError, RecursionError) as exc:
-        cache_path_for(url, cache_dir).unlink(missing_ok=True)
-        raise MediaFetchError(
-            f"wikipediaExtract returned unparseable JSON for {machine.name!r}"
-        ) from exc
-    if not isinstance(data, dict):
-        # Valid-but-non-object JSON (`[]` / `null` / a bare string) would make
-        # `data.get("extract")` raise AttributeError → route 500. The About
-        # paragraph is non-essential, so this title has no page (unlinking the
-        # poisoned slot so the next request re-fetches).
-        cache_path_for(url, cache_dir).unlink(missing_ok=True)
+        return await fetch_json_object(
+            summary_url(title),
+            cache_dir,
+            client=client,
+            before_network=token.spend,
+            label=f"wikipediaExtract for {machine.name!r}",
+        )
+    except NonObjectJSON:
+        # The About paragraph is non-essential, so a non-object body means
+        # this title has no page; its slot is already dropped.
         return None
-    return data
 
 
 class WikipediaExtract(BaseModel):

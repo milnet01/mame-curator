@@ -83,3 +83,5 @@ def test_default_sources_covers_five_mandatory_inis() -> None:
         # regression that drops the subdirectory pattern.
         assert "/AntoPISA/MAME_SupportFiles/" in url
         assert url.count("/") >= 7  # baseline + repo + main + subdir + file
+    # mature.ini is the one file outside its own-named subdirectory.
+    assert INI_DEFAULT_SOURCES["mature.ini"].endswith("/catver.ini/mature.ini")

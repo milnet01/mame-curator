@@ -32,7 +32,11 @@ InstallKind = Literal["git", "bundle", "package"]
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
 
 LATEST_RELEASE_URL = "https://api.github.com/repos/milnet01/mame-curator/releases/latest"
-DEV_TARGET = "origin/main"
+# The dev channel follows this remote's branch; fetches and messages are built
+# from these, so they cannot name different branches.
+_REMOTE = "origin"
+_DEV_BRANCH = "main"
+DEV_TARGET = f"{_REMOTE}/{_DEV_BRANCH}"
 _VERSION = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 _OUTPUT_CAP = 4000
 # A stalled fetch or sync would otherwise hold the update lock until a restart.
@@ -186,9 +190,9 @@ def head_commit(repo: Path, run: Run = subprocess.run) -> str | None:
 
 
 def dev_status(repo: Path, run: Run = subprocess.run) -> tuple[str, int]:
-    """Fetch ``main`` and return (origin/main's short id, commits HEAD lacks)."""
+    """Fetch the dev branch and return (``DEV_TARGET``'s short id, commits HEAD lacks)."""
     try:
-        fetch = _git(run, repo, "fetch", "origin", "main")
+        fetch = _git(run, repo, "fetch", _REMOTE, _DEV_BRANCH)
         if fetch.returncode != 0:
             raise UpdateCheckError("git fetch failed: " + _out(fetch)[-200:])
         behind = _git(run, repo, "rev-list", "--count", f"HEAD..{DEV_TARGET}")
@@ -196,7 +200,7 @@ def dev_status(repo: Path, run: Run = subprocess.run) -> tuple[str, int]:
     except OSError as e:
         raise UpdateCheckError(f"git could not run: {e}") from e
     if behind.returncode != 0 or short.returncode != 0:
-        raise UpdateCheckError("git could not compare HEAD with origin/main")
+        raise UpdateCheckError(f"git could not compare HEAD with {DEV_TARGET}")
     try:
         count = int(behind.stdout.strip() or 0)
     except ValueError as e:
@@ -222,7 +226,7 @@ def apply_git_update(
     before_move: Callable[[], str],
     run: Run = subprocess.run,
 ) -> GitUpdateResult:
-    """Fast-forward ``repo`` to ``target`` (a tag, or ``origin/main``)."""
+    """Fast-forward ``repo`` to ``target`` (a tag, or ``DEV_TARGET``)."""
     _preflight(run, repo)
     snapshot_id = before_move()
     head = _git(run, repo, "rev-parse", "HEAD")
@@ -231,9 +235,9 @@ def apply_git_update(
         raise UpdateError("update_merge_refused", 409, "git could not read HEAD", _out(head))
 
     fetch = (
-        _git(run, repo, "fetch", "origin", "main")
+        _git(run, repo, "fetch", _REMOTE, _DEV_BRANCH)
         if target == DEV_TARGET
-        else _git(run, repo, "fetch", "--tags", "origin")
+        else _git(run, repo, "fetch", "--tags", _REMOTE)
     )
     if fetch.returncode != 0:
         raise UpdateError("update_fetch_failed", 502, "git fetch failed", _out(fetch))
@@ -305,6 +309,8 @@ def bundle_target(
     if system == "Windows":
         return f"MAME_Curator-{version}-x86_64.exe", Path(sys.executable).parent
     if system == "Darwin":
+        # Not beside the app, as on Linux and Windows: it sits in
+        # /Applications, which may need an administrator (1010 spec §4.4).
         return (
             f"MAME_Curator-{version}-{machine or platform.machine()}.dmg",
             Path.home() / "Downloads",
@@ -339,6 +345,8 @@ async def download_bundle(
         with contextlib.suppress(OSError):
             partial.unlink(missing_ok=True)
         raise UpdateError("update_download_failed", 502, "the download failed", got.reason)
+    # Not ``download(sha256=...)``: its mismatch is a ManualFallback, which
+    # would read as a failed download rather than ``update_digest_mismatch``.
     if await asyncio.to_thread(_sha256_of, partial) != asset.sha256:
         partial.unlink(missing_ok=True)
         raise UpdateError("update_digest_mismatch", 502, "the download's hash did not match")

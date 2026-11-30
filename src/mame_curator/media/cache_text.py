@@ -15,9 +15,11 @@ for non-200 / oversize / decode failure / network errors. Lives in
 from __future__ import annotations
 
 import contextlib
+import json
 import logging
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import httpx
 
@@ -37,7 +39,16 @@ logger = logging.getLogger(__name__)
 DEFAULT_TEXT_MAX_BYTES = 256 * 1024
 
 
-__all__ = ["DEFAULT_TEXT_MAX_BYTES", "fetch_text_with_cache"]
+__all__ = [
+    "DEFAULT_TEXT_MAX_BYTES",
+    "NonObjectJSON",
+    "fetch_json_object",
+    "fetch_text_with_cache",
+]
+
+
+class NonObjectJSON(MediaFetchError):
+    """The body was valid JSON but not an object (``[]``, ``null``, a string)."""
 
 
 async def fetch_text_with_cache(
@@ -73,6 +84,35 @@ async def fetch_text_with_cache(
         ):
             return None
     return _read_slot(path, url)
+
+
+async def fetch_json_object(
+    url: str,
+    cache_dir: Path,
+    *,
+    client: httpx.AsyncClient,
+    before_network: Callable[[], None] | None,
+    label: str,
+) -> dict[str, Any] | None:
+    """The JSON object at ``url``, through the text cache; ``None`` on a 404.
+
+    Parse-before-trust: a body that is not JSON raises ``MediaFetchError``,
+    and one that is JSON but not an object raises ``NonObjectJSON``. Either
+    way the cached slot is dropped first, so the next request fetches again.
+    ``label`` names the source and game in the message.
+    """
+    text = await fetch_text_with_cache(url, cache_dir, client=client, before_network=before_network)
+    if text is None:
+        return None
+    try:
+        data = json.loads(text)
+    except (json.JSONDecodeError, RecursionError) as exc:
+        cache_path_for(url, cache_dir).unlink(missing_ok=True)
+        raise MediaFetchError(f"{label}: unparseable JSON") from exc
+    if not isinstance(data, dict):
+        cache_path_for(url, cache_dir).unlink(missing_ok=True)
+        raise NonObjectJSON(f"{label}: non-object JSON")
+    return data
 
 
 def _require_utf8(url: str) -> Callable[[bytes], None]:

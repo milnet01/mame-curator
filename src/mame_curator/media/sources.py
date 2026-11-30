@@ -27,7 +27,6 @@ ever attempting a fetch.
 
 from __future__ import annotations
 
-import json
 import logging
 from collections.abc import Mapping
 from pathlib import Path
@@ -35,8 +34,7 @@ from typing import ClassVar, Literal, Protocol, runtime_checkable
 
 import httpx
 
-from mame_curator.media.cache import MediaFetchError, cache_path_for
-from mame_curator.media.cache_text import fetch_text_with_cache
+from mame_curator.media.cache_text import fetch_json_object
 from mame_curator.media.rate_limit import CourtesyToken, TokenBucket
 from mame_curator.media.urls import urls_for
 from mame_curator.parser.models import Machine
@@ -230,17 +228,15 @@ class ArcadeDBSource:
     """ArcadeDB scraper — JSON-driven URL lookups for boxart/title/snap.
 
     ``prepare`` acquires one token from the per-source ``TokenBucket``,
-    fetches the scraper response over ``https`` via ``fetch_text_with_cache``,
+    fetches the scraper response over ``https`` via ``fetch_json_object``,
     parses ``{"release": N, "result": [...]}``, and stashes the
     redirector-form URLs from ``result[0]`` (``url_image_flyer`` →
     ``boxart``, ``url_image_title`` → ``title``, ``url_image_ingame`` →
     ``snap``). Empty ``result`` array leaves ``_url_cache[name]`` absent
     — uniform negative-cache shape, ``url_for`` returns ``None``.
 
-    Parse-before-trust: ``json.JSONDecodeError`` (or a ``RecursionError`` from
-    too-deep nesting) unlinks the offending
-    cache slot via ``cache_path_for(url, cache_dir).unlink(missing_ok=True)``
-    and raises ``MediaFetchError`` chained from the original exception.
+    Parse-before-trust: a body that is not a JSON object has its cache slot
+    dropped and raises ``MediaFetchError`` (``fetch_json_object``).
     The next request re-fetches; transient bad upstream doesn't
     permanently disable the source.
     """
@@ -277,27 +273,18 @@ class ArcadeDBSource:
         on JSON parse failure (cache slot unlinked first).
         """
         token = CourtesyToken(self._limiter, f"arcadeDB rate-limit exceeded for {machine.name!r}")
-        url = self._scraper_url(machine)
-        text = await fetch_text_with_cache(
-            url, self._cache_dir, client=client, before_network=token.spend
+        # A non-JSON or non-object body raises MediaFetchError after its slot is
+        # dropped; resolve_image swallows it and moves to the next source.
+        data = await fetch_json_object(
+            self._scraper_url(machine),
+            self._cache_dir,
+            client=client,
+            before_network=token.spend,
+            label=f"arcadeDB for {machine.name!r}",
         )
-        if text is None:
+        if data is None:
             return
-        try:
-            data = json.loads(text)
-        except (json.JSONDecodeError, RecursionError) as exc:
-            cache_path_for(url, self._cache_dir).unlink(missing_ok=True)
-            raise MediaFetchError(
-                f"arcadeDB returned unparseable JSON for {machine.name!r}"
-            ) from exc
-        if not isinstance(data, dict):
-            # Valid JSON but not an object (`[]` / `null` / a bare string) —
-            # `data.get(...)` would raise AttributeError past the fallback
-            # chain. Treat it like unparseable: unlink the poisoned slot + raise
-            # MediaFetchError (resolve_image swallows it → next source).
-            cache_path_for(url, self._cache_dir).unlink(missing_ok=True)
-            raise MediaFetchError(f"arcadeDB returned non-object JSON for {machine.name!r}")
-        # Nested parse-before-trust (FP33 H2): the top-level dict guard above
+        # Nested parse-before-trust (FP33 H2): the top-level dict guard
         # doesn't cover the shape UNDER it. A non-list/empty result is a legit
         # no-match; a non-dict result[0] or non-string URL field is upstream
         # drift — treat as no-match rather than let an AttributeError/TypeError

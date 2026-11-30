@@ -153,11 +153,9 @@ the MAME version. The documented archive layout is flat
 `<short_name>.png` at the root.
 
 **Destination.** Both `refresh_inis` and `refresh_snaps` take `dest_dir` as
-a **required** keyword — neither function defaults it. The module exposes a
-`DEFAULT_DEST = Path("./data/snaps")` convention (the conventional default
-destination for snap packs); it is a module constant, not part of the
-re-exported public surface (`__all__`), so callers pass `dest_dir`
-explicitly.
+a **required** keyword — neither function defaults it. The snap pack's
+default home is `MediaConfig.snaps_dir`, which the CLI passes when `--dest`
+is omitted.
 
 ## Edge cases handled
 

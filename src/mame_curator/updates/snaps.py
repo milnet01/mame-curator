@@ -46,9 +46,6 @@ PACK_URL_PATTERN = re.compile(
 # next several releases keeps the cap stable.
 SNAP_PACK_MAX_BYTES = 600 * 1024 * 1024
 
-# Default destination root; the actual files land under ``<dest>/snap/``.
-DEFAULT_DEST = Path("./data/snaps")
-
 
 @dataclass(frozen=True)
 class SnapsRefreshReport:

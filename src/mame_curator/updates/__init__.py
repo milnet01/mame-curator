@@ -1,14 +1,14 @@
 """Reference-data refresh primitives.
 
-P07 ships the slim version: ``ini.refresh_inis`` downloads the 4 mandatory
-progettoSnaps reference INIs via ``mame_curator.downloads.download``.
+``ini.refresh_inis`` downloads the five progettoSnaps reference INIs via
+``mame_curator.downloads.download``.
 
 P10 chunk 3a adds ``snaps.refresh_snaps`` — downloads + extracts the
 progettoSnaps snap pack (snap kind only; other kinds aren't maintained
 upstream).
 
-P12 (post-v1) adds the diff-preview UI and app self-update. See
-``ROADMAP.md`` § P12.
+``app`` is the app's self-update: the release check, the git fast-forward,
+and the desktop-bundle download (mame-curator-1010).
 """
 
 from mame_curator.updates.ini import (

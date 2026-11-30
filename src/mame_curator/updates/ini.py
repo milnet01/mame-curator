@@ -34,23 +34,23 @@ logger = logging.getLogger(__name__)
 
 _BASE = "https://raw.githubusercontent.com/AntoPISA/MAME_SupportFiles/main"
 
-INI_DEFAULT_SOURCES: dict[str, str] = {
-    "catver.ini": f"{_BASE}/catver.ini/catver.ini",
-    "languages.ini": f"{_BASE}/languages.ini/languages.ini",
-    "bestgames.ini": f"{_BASE}/bestgames.ini/bestgames.ini",
-    "series.ini": f"{_BASE}/series.ini/series.ini",
-    "mature.ini": f"{_BASE}/catver.ini/mature.ini",
+# Each INI file: its path under ``_BASE``, and the ``paths.<field>`` it
+# configures. The two public tables below are built from this one.
+_INI_FILES: dict[str, tuple[str, str]] = {
+    "catver.ini": ("catver.ini/catver.ini", "catver"),
+    "languages.ini": ("languages.ini/languages.ini", "languages"),
+    "bestgames.ini": ("bestgames.ini/bestgames.ini", "bestgames"),
+    "series.ini": ("series.ini/series.ini", "series"),
+    "mature.ini": ("catver.ini/mature.ini", "mature"),
 }
 
-# The ``paths.<field>`` each INI file configures. Shared by the CLI's
-# refresh-inis config patch and the API's INI refresh (mame-curator-1010).
-INI_CONFIG_FIELDS: dict[str, str] = {
-    "catver.ini": "catver",
-    "languages.ini": "languages",
-    "bestgames.ini": "bestgames",
-    "series.ini": "series",
-    "mature.ini": "mature",
+INI_DEFAULT_SOURCES: dict[str, str] = {
+    name: f"{_BASE}/{path}" for name, (path, _) in _INI_FILES.items()
 }
+
+# Shared by the CLI's refresh-inis config patch and the API's INI refresh
+# (mame-curator-1010).
+INI_CONFIG_FIELDS: dict[str, str] = {name: field for name, (_, field) in _INI_FILES.items()}
 
 
 @dataclass(frozen=True)
