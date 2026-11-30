@@ -38,11 +38,31 @@ def recycle_unwritten_zips(plan: CopyPlan, state: RunState, *, data_dir: Path) -
     # Idempotently skipped files are this run's files too (already
     # present and current); recycling them would leave the new
     # playlist pointing at missing zips.
-    wrote = {o.dst.name for o in state.succeeded}
-    wrote |= {o.dst.name for o in state.skipped if o.status is CopyOutcomeStatus.SKIPPED_IDEMPOTENT}
+    ours = [*state.succeeded]
+    ours += [o for o in state.skipped if o.status is CopyOutcomeStatus.SKIPPED_IDEMPOTENT]
+    wrote = {o.dst.name for o in ours}
+    # mame-curator-1137: a FAT or exFAT drive may list a file this run wrote
+    # under the old entry's spelling (`Pacman.zip` for `pacman.zip`), so a
+    # file is also ours when it is the same file. Folding case instead would
+    # spare an old file on a drive that keeps case.
+    wrote_ids = {_file_id(o.dst) for o in ours} - {None}
     for existing in plan.dest_dir.glob("*.zip"):
-        if existing.name not in wrote:
-            recycle_and_record(existing, "OVERWRITE_DELETE_EXISTING", state, data_dir=data_dir)
+        if existing.name in wrote or _file_id(existing) in wrote_ids:
+            continue
+        recycle_and_record(existing, "OVERWRITE_DELETE_EXISTING", state, data_dir=data_dir)
+
+
+def _file_id(path: Path) -> tuple[int, int] | None:
+    """The file's device and inode, or None when they cannot tell it apart.
+
+    None when the file cannot be read, or when the filesystem gives no
+    inode (0), which would make every file look alike.
+    """
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    return (st.st_dev, st.st_ino) if st.st_ino else None
 
 
 def recycle_partial_copy(state: RunState, *, data_dir: Path) -> None:
