@@ -130,6 +130,21 @@ def test_explanation_returns_chain(client: Any) -> None:
     assert solo.json()["hits"] == []
 
 
+def test_explanation_leaves_out_versions_the_filters_dropped(client: Any) -> None:
+    """mame-curator-1273 (RC30-05-1): the explanation reads filter/spec's
+    `contested_groups`, so a clone Phase A dropped is no candidate.
+
+    drop_year_after 1980 drops pacmanf (1981), leaving pacman alone in its
+    family: one candidate and no tiebreaker hits.
+    """
+    filters = client.get("/api/config").json()["filters"]
+    saved = client.patch("/api/config", json={"filters": {**filters, "drop_year_after": 1980}})
+    assert saved.status_code == 200, saved.text
+    body = client.get("/api/games/pacman/explanation").json()
+    assert body["candidates"] == ["pacman"]
+    assert body["hits"] == []
+
+
 def test_stats_aggregations(client: Any) -> None:
     """L06 — counts by genre / decade / publisher / driver-status match
     a hand-counted ground-truth on the 6-machine fixture DAT.

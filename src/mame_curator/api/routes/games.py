@@ -37,7 +37,6 @@ from mame_curator.api.schemas_games import NOTE_MAX_CHARS
 from mame_curator.api.state import WorldState, replace_world
 from mame_curator.copy import resolve_bios_dependencies
 from mame_curator.filter import ReviewStateFilter, ReviewStateValue
-from mame_curator.filter.picker import explain_pick
 from mame_curator.parser.models import Machine
 
 logger = logging.getLogger(__name__)
@@ -392,21 +391,20 @@ def get_explanation(name: str, world: WorldState = Depends(get_world)) -> Explan
     if name not in world.machines:
         raise GameNotFoundError(f"game not found: {name!r}")
     parent = _parent_of(name, world)
-    candidates = [m for m in world.machines.values() if _parent_of(m.name, world) == parent]
-    if len(candidates) <= 1:
+    # filter/spec.md: the explanation is Phase B's own record, so a version
+    # Phase A dropped is never a candidate (mame-curator-1273).
+    group = next((g for g in world.filter_result.contested_groups if g.parent == parent), None)
+    if group is not None:
         return Explanation(
-            short_name=name,
-            parent=parent,
-            candidates=tuple(c.name for c in candidates),
-            hits=(),
+            short_name=name, parent=parent, candidates=group.candidates, hits=group.chain
         )
-    hits = explain_pick(candidates, parent, world.ctx, world.config.filters)
-    return Explanation(
-        short_name=name,
-        parent=parent,
-        candidates=tuple(sorted(c.name for c in candidates)),
-        hits=hits,
+    dropped = dict(world.filter_result.dropped)
+    survivors = sorted(
+        m.name
+        for m in world.machines.values()
+        if _parent_of(m.name, world) == parent and m.name not in dropped
     )
+    return Explanation(short_name=name, parent=parent, candidates=tuple(survivors), hits=())
 
 
 @router.get("/api/games/{name}/notes", response_model=Notes)
