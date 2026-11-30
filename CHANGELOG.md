@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-11-30 Fixed — An overwrite copy to a FAT or exFAT stick keeps the games it copied (mame-curator-1137)
+
+- **An overwrite copy that clears out old games no longer risks sending a game it just copied to the recycle bin on a USB stick that ignores upper and lower case in file names.**
+
 ### 2026-11-30 Added — Notes, "Why was this picked?", the cart's size and two Settings that now work (mame-curator-1249)
 
 - **A game's side panel now has a notes box, saved when you click away, and a "Why was this picked?" section explaining the version in use.**

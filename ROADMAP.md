@@ -3312,7 +3312,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Kind: marketing.
   Source: ants-projects-hub-website message, 2026-10-10.
 
-- 📋 [mame-curator-1137] **Check whether an overwrite copy to a FAT or exFAT drive can recycle a game it just copied.**
+- ✅ [mame-curator-1137] **Check whether an overwrite copy to a FAT or exFAT drive can recycle a game it just copied.**
   Raised by the review-code 2026-10-30 orchestrator
   (docs/reviews/review-code-2026-10-30/), not filed by a lane. The
   OVERWRITE delete pass in copy/runner.py keeps the zips this run wrote,
@@ -3326,6 +3326,11 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   OVERWRITE delete pass in copy/runner.py compares names
   case-sensitively, so on a case-insensitive drive it can recycle a game
   it just copied.
+  Shipped 2026-11-30 in a529d84, without the FAT stick: the clear-out now
+  keeps a file by name or by identity (device and inode), which is right
+  whether or not the drive keeps the old spelling. Folding case would have
+  spared an old file on a drive that keeps case. Test: a hard link stands
+  in for the drive's second name; it went red, then green.
   **Layman:** On a USB stick that ignores upper and lower case in file names, an overwrite copy that removes old zips might send a freshly copied game to the recycle bin.
   Kind: investigate.
   Source: review-code-2026-10-30.
