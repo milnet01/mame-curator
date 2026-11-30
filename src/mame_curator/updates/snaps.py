@@ -18,7 +18,9 @@ cap is sized for INIs).
 
 from __future__ import annotations
 
+import contextlib
 import logging
+import os
 import re
 import shutil
 import zipfile
@@ -117,7 +119,7 @@ async def refresh_snaps(
 
     declared_size = await _head_content_length(client, pack_url)
     if declared_size is not None:
-        usage = shutil.disk_usage(dest_dir if dest_dir.exists() else dest_dir.parent)
+        usage = shutil.disk_usage(_nearest_existing(dest_dir))
         required = declared_size * 2
         if usage.free < required:
             error = (
@@ -167,12 +169,23 @@ async def refresh_snaps(
             files_skipped=0,
             error=error,
         )
+    finally:
+        # RL-17: about 500 MB that nothing reads again.
+        with contextlib.suppress(OSError):
+            pack_path.unlink(missing_ok=True)
     return SnapsRefreshReport(
         downloaded=True,
         pack_url=pack_url,
         files_extracted=extracted,
         files_skipped=skipped,
     )
+
+
+def _nearest_existing(path: Path) -> Path:
+    """``path``, or its nearest parent folder that exists (CR-04-1)."""
+    while not path.exists() and path.parent != path:
+        path = path.parent
+    return path
 
 
 class SnapPackTooLargeError(Exception):
@@ -237,7 +250,16 @@ def _extract_pack(pack_path: Path, snap_dir: Path, *, force: bool) -> tuple[int,
             if dest.exists() and not force:
                 skipped += 1
                 continue
-            with zf.open(info) as src, dest.open("wb") as dst:
-                shutil.copyfileobj(src, dst)
+            # CR-04-5: beside it, then renamed, so an interrupted run leaves no
+            # cut-short PNG that a later run would skip as present.
+            part = dest.with_name(dest.name + ".part")
+            try:
+                with zf.open(info) as src, part.open("wb") as dst:
+                    shutil.copyfileobj(src, dst)
+                os.replace(part, dest)
+            except BaseException:
+                with contextlib.suppress(OSError):
+                    part.unlink(missing_ok=True)
+                raise
             extracted += 1
     return extracted, skipped

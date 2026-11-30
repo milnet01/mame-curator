@@ -666,10 +666,12 @@ activity log.
   either runs, both answer `409 update_in_progress`. A staged INI
   that does not parse answers `502 ini_parse_failed`.
 - `POST /api/updates/ini/apply` answers `409 ini_preview_missing` without a
-  staged preview (INV-12); otherwise it applies exactly what was previewed.
-  It replaces every changed INI or, on a failed write, puts back all of
-  them, and snapshots `config.yaml` into `data/snapshots/` before writing a
-  new INI path into it.
+  staged preview, or with one staged before the world last changed
+  (INV-12); otherwise it applies exactly what was previewed. A config with a
+  new INI path is checked before any file is written. It replaces every
+  changed INI or, on a failed write, puts back all of them it can and
+  raises the write's own error. It snapshots `config.yaml` into
+  `data/snapshots/` before writing a new INI path into it.
 - `UpdateError` renders as the error envelope with its own `code` and
   `status`. `detail` stays one line: a failing command's first output line
   follows it after a colon, and the whole output goes to the log.

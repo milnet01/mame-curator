@@ -9,7 +9,9 @@ apply refuses without a staged preview.
 from __future__ import annotations
 
 import asyncio
+import copy
 import hashlib
+import logging
 import shutil
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -26,8 +28,8 @@ from mame_curator.api.schemas import IniPreview
 from mame_curator.api.state import (
     WorldState,
     ini_context_fields,
-    load_app_config,
     replace_world,
+    validate_app_config,
 )
 from mame_curator.copy.activity import append_activity
 from mame_curator.copy.types import ActivityEvent, ActivityEventType, IniRefreshedDetails
@@ -36,6 +38,7 @@ from mame_curator.parser import ParserError
 from mame_curator.updates.app import UpdateError
 from mame_curator.updates.ini import INI_CONFIG_FIELDS, refresh_inis
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -44,6 +47,9 @@ class _Staged:
     changed: tuple[str, ...]
     ctx: FilterContext
     preview: IniPreview
+    # CR-07-5: the world the preview was made from. `ctx` is built on it, so
+    # applying after the world changed would put back what the preview saw.
+    world: WorldState
 
 
 def _live_paths(world: WorldState) -> dict[str, Path | None]:
@@ -108,7 +114,7 @@ async def _preview(state: Any) -> IniPreview:
         winners_added=tuple(sorted(after - before)),
         winners_removed=tuple(sorted(before - after)),
     )
-    state.ini_staged = _Staged(changed=changed, ctx=new_ctx, preview=preview)
+    state.ini_staged = _Staged(changed=changed, ctx=new_ctx, preview=preview, world=world)
     return preview
 
 
@@ -121,22 +127,27 @@ def _replace_all(targets: dict[str, Path], staging: Path) -> None:
             atomic_write_bytes(target, (staging / name).read_bytes())
             written.append(name)
     except OSError:
+        # CR-07-10: put back every file it can; the write's own error is the
+        # one to raise, not a put-back's.
         for name in written:
             old = originals[name]
-            if old is None:
-                targets[name].unlink(missing_ok=True)
-            else:
-                atomic_write_bytes(targets[name], old)
+            try:
+                if old is None:
+                    targets[name].unlink(missing_ok=True)
+                else:
+                    atomic_write_bytes(targets[name], old)
+            except OSError:
+                logger.exception("could not put back %s after a failed INI apply", name)
         raise
 
 
-def _patch_config_paths(config_path: Path, new_paths: dict[str, Path]) -> None:
-    """Point each unset ``paths.<field>`` at its new file, as the CLI does."""
-    data = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+def _config_with_paths(config_path: Path, new_paths: dict[str, Path]) -> dict[str, Any]:
+    """``config.yaml`` with each unset INI path set to its new file, as the CLI does."""
+    data: dict[str, Any] = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
     paths = data.setdefault("paths", {})
     for field, path in new_paths.items():
         paths[field] = str(path)
-    write_yaml_atomic(config_path, data)
+    return data
 
 
 @router.post("/api/updates/ini/apply", response_model=IniPreview)
@@ -148,6 +159,10 @@ async def ini_apply(request: Request) -> IniPreview:
         if staged is None:
             raise UpdateError("ini_preview_missing", 409, "preview the INI refresh first")
         world: WorldState = state.world
+        if staged.world is not world:
+            raise UpdateError(
+                "ini_preview_missing", 409, "the settings changed since the preview; preview again"
+            )
         staging = world.data_dir / "ini-staging"
         live = _live_paths(world)
         targets = {n: live[n] or world.data_dir / "ini" / n for n in staged.changed}
@@ -156,14 +171,18 @@ async def ini_apply(request: Request) -> IniPreview:
             {n: p for n, p in targets.items() if live[n] is not None},
         )
         old_sha = {n: _sha(live[n]) for n in staged.changed}
-        _replace_all(targets, staging)
         unset = {INI_CONFIG_FIELDS[n]: targets[n] for n in staged.changed if live[n] is None}
         new_config = None
         if unset:
+            # CR-07-11: checked before any file is written, so a config that
+            # will not load leaves disk and memory as they were.
+            data = _config_with_paths(world.config_path, unset)
+            new_config = validate_app_config(copy.deepcopy(data), str(world.config_path))
+        _replace_all(targets, staging)
+        if unset:
             # api/spec.md: a snapshot precedes every config mutation.
             snapshot_files(world.data_dir / "snapshots", {"config.yaml": world.config_path})
-            _patch_config_paths(world.config_path, unset)
-            new_config = load_app_config(world.config_path)
+            write_yaml_atomic(world.config_path, data)
         new_world = await asyncio.to_thread(
             replace_world, base=world, config=new_config, ctx=staged.ctx, rerun_filter=True
         )

@@ -11,9 +11,10 @@ Contract:
 - Atomic: streams into a ``.tmp`` sibling, checks the sha256, then renames, so
   the destination is never partially written. A body that fails the check has
   its ``.tmp`` deleted and never reaches the destination.
-- Retry with exponential backoff on network errors; a checksum mismatch does
-  NOT retry the same URL (a server serving the wrong file won't fix itself)
-  but DOES try the next mirror.
+- Retry with exponential backoff on network errors and server errors (5xx).
+  A client error (4xx, such as a 404) or a checksum mismatch does NOT retry
+  the same URL, since asking again will not change the answer, but DOES try
+  the next mirror. A digest is compared without regard to case.
 """
 
 from __future__ import annotations
@@ -82,7 +83,8 @@ async def download(
 
     Verifies sha256 if given. Retries each URL with exponential backoff
     (1s, 2s, 4s before retries 1/2/3) up to ``max_attempts`` per URL. On a
-    checksum mismatch, falls through to the next mirror immediately.
+    client error (4xx) or a checksum mismatch, falls through to the next
+    mirror immediately.
 
     FP21-P: body bytes are streamed and summed against ``max_bytes``;
     the request is aborted if the running total exceeds the cap. The
@@ -94,6 +96,7 @@ async def download(
     the caller's responsibility.
     """
     urls_to_try = [url, *mirrors]
+    expected = sha256.lower() if sha256 is not None else None
     # FP20-F: validate every URL up-front so a poisoned mirror can't
     # trigger a transport-level attack on fallback.
     for u in urls_to_try:
@@ -164,19 +167,31 @@ async def download(
                 # next attempt doesn't see a stale sibling.
                 with contextlib.suppress(OSError):
                     tmp.unlink(missing_ok=True)
+                if isinstance(e, httpx.HTTPStatusError) and e.response.status_code < 500:
+                    # mame-curator-1250 CR-03-11b: a 4xx such as a 404 will
+                    # answer the same again, so try the next mirror.
+                    break
                 continue
 
-            if sha256 is not None and hasher is not None:
+            if expected is not None and hasher is not None:
                 actual = hasher.hexdigest()
-                if actual != sha256:
-                    last_error = f"ChecksumMismatch: {u}: expected {sha256}, got {actual}"
+                if actual != expected:
+                    last_error = f"ChecksumMismatch: {u}: expected {expected}, got {actual}"
                     logger.warning("downloads: %s", last_error)
                     with contextlib.suppress(OSError):
                         tmp.unlink(missing_ok=True)
                     # Server is serving wrong content; same URL won't fix it.
                     break
 
-            os.replace(tmp, dest)
+            try:
+                os.replace(tmp, dest)
+            except OSError as e:
+                # CR-03-11c: the caller is promised a path or a ManualFallback.
+                last_error = f"{type(e).__name__}: {e}"
+                logger.warning("downloads: could not move %s into place: %s", dest, last_error)
+                with contextlib.suppress(OSError):
+                    tmp.unlink(missing_ok=True)
+                return ManualFallback(url=url, reason=last_error)
             fsync_parent_dir(dest)
             return dest
 

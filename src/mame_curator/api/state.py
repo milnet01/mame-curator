@@ -107,9 +107,17 @@ def load_app_config(config_path: Path) -> AppConfig:
     """Read and validate ``config.yaml`` from disk."""
     if not config_path.exists():
         raise ConfigError(f"config file does not exist: {str(config_path)!r}")
-    raw = read_yaml_mapping(config_path)
+    return validate_app_config(read_yaml_mapping(config_path), str(config_path))
+
+
+def validate_app_config(raw: dict[str, Any], where: str) -> AppConfig:
+    """Validate a ``config.yaml`` mapping as ``load_app_config`` does.
+
+    For a caller that must know a config loads before writing it
+    (mame-curator-1250 CR-07-11). ``where`` names it in log lines.
+    """
     try:
-        raw = normalise_raw_config(raw, str(config_path))
+        raw = normalise_raw_config(raw, where)
     except ValueError as exc:
         raise ConfigError(f"config validation failed: {exc}") from exc
     try:

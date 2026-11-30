@@ -93,8 +93,8 @@ import …`), not re-exported: `install_kind`, `latest_release`, `is_newer`,
   refuses the download when the target filesystem has less than **2×** the
   declared size free, returning a report with `downloaded=False` and a
   populated `error` (no GET is issued). The free-space probe targets
-  `dest_dir` if it already exists, else `dest_dir.parent` (so a not-yet-
-  created `dest_dir` measures the parent's mount). When the HEAD probe fails
+  the nearest folder of `dest_dir`'s path that exists, `dest_dir` itself
+  where it does, so a first run into new folders measures their mount. When the HEAD probe fails
   or omits `Content-Length`, the gate is skipped and the download proceeds.
 - Downloads the pack to `<dest_dir>/pS_snap_fullset.zip` (body cap
   `SNAP_PACK_MAX_BYTES` = `600 * 1024 * 1024` bytes = 600 MiB ≈ 629 MB,
@@ -178,10 +178,13 @@ is omitted.
   or `OSError`) out of `refresh_snaps`; this is the one failure mode that is
   *not* folded into the `error` field. The disk-gate and download failures
   above are reported; extract failures propagate.
-- The downloaded pack ZIP is **retained** at `<dest_dir>/pS_snap_fullset.zip`
-  after extraction — `refresh_snaps` does not delete it. The `.zip` and its
-  extracted PNGs coexist on disk, which is why the disk-space gate requires
-  **2×** the declared pack size free.
+- The downloaded pack ZIP at `<dest_dir>/pS_snap_fullset.zip` is deleted
+  once extraction ends, whether it succeeded or raised: nothing reads it
+  again. During extraction the `.zip` and its PNGs coexist on disk, which
+  is why the disk-space gate requires **2×** the declared pack size free.
+- Each PNG is written to a temporary file beside it and renamed into place,
+  so an interrupted extraction leaves no cut-short PNG for a later run to
+  skip.
 - Existing PNG + `force=False` → counted in `files_skipped`, left on disk;
   `force=True` → overwritten and counted in `files_extracted`.
 - Non-PNG ZIP entries (READMEs, manifests) → skipped silently.
@@ -219,12 +222,16 @@ module's share of it.
   tag reaches git after `--end-of-options`.
 - `UpdateError` carries the API's `code` and HTTP `status`:
   `update_tool_missing`, `update_dirty_tree`, `update_fetch_failed`,
-  `update_not_fast_forward`, `update_merge_refused`, `update_no_asset`,
-  `update_unverifiable`, `update_download_failed`, `update_digest_mismatch`.
+  `update_not_fast_forward`, `update_merge_refused`, `update_git_failed`,
+  `update_no_asset`, `update_unverifiable`, `update_download_failed`,
+  `update_digest_mismatch`. `update_git_failed` is a git step that failed
+  for a reason no other code names: an unreadable `HEAD`, a failed reset,
+  or a target git does not know.
   The routes raise the rest.
 - `download_bundle` writes `<name>.partial`, hashes it, and renames it into
   place only when the hash equals the asset's digest; every failure leaves
-  no file (INV-9).
+  no file (INV-9). Its size cap is `BUNDLE_MAX_BYTES`, not the INI-sized
+  default.
 
 ## Out of scope
 

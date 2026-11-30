@@ -213,15 +213,18 @@ async def _newer_release(request: Request) -> ReleaseInfo:
     return release
 
 
-def _keep_record(world: WorldState, record: dict[str, Any], log: tuple[str, str] | None) -> None:
+def _keep_record(
+    world: WorldState, record: dict[str, Any], log: tuple[str, str, str] | None
+) -> None:
     """Write the record and the activity entry; a failure is logged, not raised.
 
-    The tree or the download already changed, so the answer must still say so.
+    ``log`` is ``(from_version, to_version, detail)``. The tree or the download
+    already changed, so the answer must still say so (CR-07-6: a rollback too).
     """
     try:
         _write_record(world, record)
         if log is not None:
-            _log(world, log[0], log[1], f"updated to {log[1]}")
+            _log(world, *log)
     except OSError:
         logger.exception("update applied but its record could not be written")
 
@@ -257,7 +260,7 @@ async def _apply_git(request: Request, world: WorldState) -> UpdateApplyResult:
                 "from_version": from_version,
                 "to_version": to_version,
             },
-            (from_version, to_version),
+            (from_version, to_version, f"updated to {to_version}"),
         )
     return UpdateApplyResult(
         install_kind="git",
@@ -325,7 +328,7 @@ async def updates_rollback(request: Request) -> UpdateApplyResult:
             rollback_git_update, state.update_repo, previous_commit=previous, run=state.update_run
         )
         old, new = str(record.get("to_version", "")), str(record.get("from_version", ""))
-        _write_record(
+        _keep_record(
             world,
             {
                 "to_commit": previous,
@@ -333,8 +336,8 @@ async def updates_rollback(request: Request) -> UpdateApplyResult:
                 "from_version": old,
                 "to_version": new,
             },
+            (old, new, f"rolled back to {new}"),
         )
-        _log(world, old, new, f"rolled back to {new}")
         return UpdateApplyResult(
             install_kind="git",
             from_version=old,

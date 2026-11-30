@@ -378,11 +378,14 @@ The `updateAvailable` string stops mentioning `git pull`.
   (a staged `mature.ini` flagging a current winner).
   *Breaks when:* the preview downloads over the live files, as the CLI does.
 
-- **INV-12** — An INI apply without a staged preview answers `409
-  ini_preview_missing`; with one, the world's winners become the preview's.
-  *Test:* `tests/api/test_routes_updates_ini.py::test_apply_needs_preview_and_matches_it`.
+- **INV-12** — An INI apply without a staged preview, or with one staged
+  before the world last changed, answers `409 ini_preview_missing`; with a
+  current one, the world's winners become the preview's.
+  *Test:* `tests/api/test_routes_updates_ini.py::test_apply_needs_preview_and_matches_it`,
+  `tests/api/test_mame_curator_1250_update_routes.py::test_a_preview_made_before_a_settings_change_is_not_applied`.
   *Breaks when:* apply downloads afresh, so what is applied is not what was
-  previewed.
+  previewed; or a preview outlives a settings change and applying it puts
+  back what the preview saw.
 
 - **INV-13** — `git` and `uv` run as argument lists with no shell.
   *Test:* `tests/updates/test_git_update.py::test_no_shell` (asserts every

@@ -40,6 +40,9 @@ DEV_TARGET = f"{_REMOTE}/{_DEV_BRANCH}"
 _VERSION = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 _OUTPUT_CAP = 4000
 # A stalled fetch or sync would otherwise hold the update lock until a restart.
+# CR-04-11: the cap for a release bundle, which grows with each release; the
+# download default is sized for INI files.
+BUNDLE_MAX_BYTES = 512 * 1024 * 1024
 GIT_TIMEOUT_SECONDS = 120
 UV_TIMEOUT_SECONDS = 600
 _HEX_COMMIT = re.compile(r"^[0-9a-f]{40}$")
@@ -232,7 +235,7 @@ def apply_git_update(
     head = _git(run, repo, "rev-parse", "HEAD")
     previous = head.stdout.strip()
     if head.returncode != 0 or not is_commit_id(previous):
-        raise UpdateError("update_merge_refused", 409, "git could not read HEAD", _out(head))
+        raise UpdateError("update_git_failed", 500, "git could not read HEAD", _out(head))
 
     fetch = (
         _git(run, repo, "fetch", _REMOTE, _DEV_BRANCH)
@@ -242,6 +245,12 @@ def apply_git_update(
     if fetch.returncode != 0:
         raise UpdateError("update_fetch_failed", 502, "git fetch failed", _out(fetch))
     ancestry = _git(run, repo, "merge-base", "--is-ancestor", "HEAD", "--end-of-options", target)
+    if ancestry.returncode > 1:
+        # CR-04-9: 1 means "not an ancestor"; anything higher, such as 128 for
+        # a revision git does not know, is not a verdict on the history.
+        raise UpdateError(
+            "update_git_failed", 500, f"git could not compare HEAD with {target}", _out(ancestry)
+        )
     if ancestry.returncode != 0:
         raise UpdateError(
             "update_not_fast_forward", 409, f"{target} is not ahead of this clone's HEAD"
@@ -290,7 +299,7 @@ def rollback_git_update(repo: Path, *, previous_commit: str, run: Run = subproce
     _preflight(run, repo)
     reset = _git(run, repo, "reset", "--hard", previous_commit)
     if reset.returncode != 0:
-        raise UpdateError("update_merge_refused", 409, "git reset failed", _out(reset))
+        raise UpdateError("update_git_failed", 500, "git reset failed", _out(reset))
     return _sync(run, repo).returncode != 0
 
 
@@ -338,7 +347,7 @@ async def download_bundle(
     dest = folder / name
     partial = folder / f"{name}.partial"
     try:
-        got = await download(url=asset.url, dest=partial, client=client)
+        got = await download(url=asset.url, dest=partial, client=client, max_bytes=BUNDLE_MAX_BYTES)
     except DownloadError as e:
         got = ManualFallback(url=asset.url, reason=str(e))
     if isinstance(got, ManualFallback):
@@ -348,9 +357,18 @@ async def download_bundle(
     # Not ``download(sha256=...)``: its mismatch is a ManualFallback, which
     # would read as a failed download rather than ``update_digest_mismatch``.
     if await asyncio.to_thread(_sha256_of, partial) != asset.sha256:
-        partial.unlink(missing_ok=True)
+        with contextlib.suppress(OSError):  # RL-19: the mismatch is what to say
+            partial.unlink(missing_ok=True)
         raise UpdateError("update_digest_mismatch", 502, "the download's hash did not match")
-    os.replace(partial, dest)
-    if name.endswith(".AppImage"):
-        dest.chmod(0o755)
+    try:
+        if name.endswith(".AppImage"):
+            partial.chmod(0o755)
+        os.replace(partial, dest)
+    except OSError as e:
+        # CR-04-10, INV-9: every failure leaves no file.
+        with contextlib.suppress(OSError):
+            partial.unlink(missing_ok=True)
+        raise UpdateError(
+            "update_download_failed", 502, "the download could not be put in place", str(e)
+        ) from e
     return dest

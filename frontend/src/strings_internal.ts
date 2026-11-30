@@ -963,6 +963,8 @@ export const strings = {
         "This copy has its own changes that the release does not contain, so it cannot update automatically.",
       update_merge_refused:
         "git refused the update, usually because a file in the folder is in the way. The details name it.",
+      update_git_failed:
+        "git could not finish a step of the update. The details show what it said.",
       update_nothing_to_roll_back: "There is no update to roll back.",
       update_not_available:
         "You already have the latest version, so there is nothing to update.",
