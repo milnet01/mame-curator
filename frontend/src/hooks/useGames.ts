@@ -28,9 +28,8 @@ export interface GamesQuery {
 }
 
 export function toQueryString(q: GamesQuery): string {
-  // FP16 § A: backend (api/routes/games.py:60) accepts `q`, `year_min`,
-  // `year_max` — the frontend was silently sending `search`, `year_from`,
-  // `year_to`, so search + year-range filtering both no-op'd in production.
+  // The server (`api/routes/games.py`) names these `q`, `year_min` and
+  // `year_max`, not the field names here.
   const params = new URLSearchParams();
   params.set("page", String(q.page));
   params.set("page_size", String(q.pageSize));

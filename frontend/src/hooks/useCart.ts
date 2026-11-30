@@ -21,10 +21,12 @@ export interface UseCartResult {
   items: CartItem[];
   has: (shortName: string) => boolean;
   add: (shortName: string, variant?: string) => AddOutcome;
-  remove: (shortName: string) => void;
+  /** Matches the name the entry was added under (`CartItem.shortName`). */
+  remove: (addedAs: string) => void;
   toggle: (shortName: string) => AddOutcome | "removed";
   addAll: (shortNames: string[]) => AddAllReport;
-  setVariant: (shortName: string, variant: string | undefined) => void;
+  /** Matches the name the entry was added under (`CartItem.shortName`). */
+  setVariant: (addedAs: string, variant: string | undefined) => void;
   clear: () => void;
   totalBytes: number;
   // FP24-G: caller toggles strings.library.cart.storageUnavailableToast
@@ -129,9 +131,9 @@ export function useCart(): UseCartResult {
   );
 
   const remove = useCallback(
-    (shortName: string) => {
+    (addedAs: string) => {
       const prev = latest.current;
-      const next = prev.filter((i) => i.shortName !== shortName);
+      const next = prev.filter((i) => i.shortName !== addedAs);
       if (next.length !== prev.length) commit(next);
     },
     [commit],
@@ -157,6 +159,7 @@ export function useCart(): UseCartResult {
   const addAll = useCallback(
     (shortNames: string[]): AddAllReport => {
       const prev = latest.current;
+      // `holds`' rule, as a set: both names of every entry.
       const seen = new Set(
         prev.flatMap((i) =>
           i.chosenVariant ? [i.shortName, i.chosenVariant] : [i.shortName],
@@ -184,12 +187,12 @@ export function useCart(): UseCartResult {
   );
 
   const setVariant = useCallback(
-    (shortName: string, variant: string | undefined) => {
+    (addedAs: string, variant: string | undefined) => {
       const prev = latest.current;
-      if (!prev.some((i) => i.shortName === shortName)) return;
+      if (!prev.some((i) => i.shortName === addedAs)) return;
       commit(
         prev.map((i) => {
-          if (i.shortName !== shortName) return i;
+          if (i.shortName !== addedAs) return i;
           if (variant === undefined) {
             const { chosenVariant: _unused, ...rest } = i;
             return rest;

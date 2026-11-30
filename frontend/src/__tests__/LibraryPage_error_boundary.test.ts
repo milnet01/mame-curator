@@ -7,9 +7,8 @@
  * instead of degrading to a fallback panel scoped to the modal
  * subtree.
  *
- * Per `ErrorBoundary.tsx` doc-comment the project supports three
- * nesting depths (route / drawer / modal). The drawer + modal sites
- * should each carry their own boundary so the failure stays local.
+ * The drawer and modal sites should each carry their own boundary so
+ * the failure stays local.
  *
  * Tested as source-text: a full LibraryPage render would mock dozens
  * of hooks for a trivial structural assertion; the existing test set

@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ApiError } from "@/api/client";
+import { apiErrorDetail } from "@/lib/apiErrorToast";
 import { useSaveSourceSecret } from "@/hooks/useMediaSources";
 import { strings } from "@/strings";
 
@@ -53,12 +53,11 @@ export function ConfigureSourceKeyModal({
     );
   };
 
-  // Surface the server's ApiError detail (e.g. unknown-source vs bad-key)
-  // rather than a fixed generic string the user can't act on.
-  const errorText =
-    save.error instanceof ApiError
-      ? save.error.detail
-      : strings.settings.mediaKeyModal.error;
+  // The server's words say which was wrong: the source or the key.
+  const errorText = apiErrorDetail(
+    save.error,
+    strings.settings.mediaKeyModal.error,
+  );
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>

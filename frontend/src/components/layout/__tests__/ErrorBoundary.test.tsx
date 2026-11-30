@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 
+import { strings } from "@/strings";
 import { ErrorBoundary } from "../ErrorBoundary";
 
 function Boom({ shouldThrow }: { shouldThrow: boolean }) {
@@ -31,6 +32,26 @@ describe("ErrorBoundary", () => {
     );
     expect(screen.getByRole("alert")).toBeInTheDocument();
     expect(screen.getByText("kaboom")).toBeInTheDocument();
+  });
+
+  // mame-curator-1244 (RR-08-2): the drawer and copy window name what failed.
+  it("heads the panel with `title`, else the generic title", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { unmount } = render(
+      <ErrorBoundary title="The versions list hit a problem.">
+        <Boom shouldThrow />
+      </ErrorBoundary>,
+    );
+    expect(
+      screen.getByText("The versions list hit a problem."),
+    ).toBeInTheDocument();
+    unmount();
+    render(
+      <ErrorBoundary>
+        <Boom shouldThrow />
+      </ErrorBoundary>,
+    );
+    expect(screen.getByText(strings.errors.genericTitle)).toBeInTheDocument();
   });
 
   it("clears the error when resetKey changes", () => {

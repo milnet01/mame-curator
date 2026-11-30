@@ -1,6 +1,6 @@
 """P14 INV-12 — pending-predicate parity between frontend walk and backend filter.
 
-The frontend `focusNextPending` walks the locally cached `games[]` array and
+The frontend `findNextPending` walks the locally cached `games[]` array and
 skips any short_name present in the cached `reviewState.entries` map. The
 backend route `GET /api/games?review_state=pending` walks the same logical
 set with the same predicate. This test pins the two sets to be byte-equal

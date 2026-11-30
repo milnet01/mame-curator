@@ -69,7 +69,7 @@ describe("useGameGridFocus — FP21-T preservation", () => {
   });
 });
 
-describe("useGameGridFocus — focusNextPending (P14 walkthrough)", () => {
+describe("useGameGridFocus — findNextPending (P14 walkthrough)", () => {
   const reviewState: StateView = {
     entries: { game1: "reviewed", game3: "skipped" },
   };
@@ -79,11 +79,11 @@ describe("useGameGridFocus — focusNextPending (P14 walkthrough)", () => {
       useGameGridFocus(mockCards(6), reviewState, 5, mockVirtualizer()),
     );
     // From 0: game0 is pending → 0.
-    expect(result.current.focusNextPending(0)).toBe(0);
+    expect(result.current.findNextPending(0)).toBe(0);
     // From 1: game1 is reviewed → skip → game2 pending → 2.
-    expect(result.current.focusNextPending(1)).toBe(2);
+    expect(result.current.findNextPending(1)).toBe(2);
     // From 3: game3 is skipped → skip → game4 pending → 4.
-    expect(result.current.focusNextPending(3)).toBe(4);
+    expect(result.current.findNextPending(3)).toBe(4);
   });
 
   it("returns null at end-of-list when nothing pending remains", () => {
@@ -93,15 +93,15 @@ describe("useGameGridFocus — focusNextPending (P14 walkthrough)", () => {
     const { result } = renderHook(() =>
       useGameGridFocus(mockCards(3), all, 5, mockVirtualizer()),
     );
-    expect(result.current.focusNextPending(0)).toBeNull();
+    expect(result.current.findNextPending(0)).toBeNull();
   });
 
   it("is parameterised — caller passes startIndex (no implicit read of activeIndex)", () => {
     const { result } = renderHook(() =>
       useGameGridFocus(mockCards(6), reviewState, 5, mockVirtualizer()),
     );
-    // setActive to 1; focusNextPending(2) still starts at 2.
+    // setActive to 1; findNextPending(2) still starts at 2.
     act(() => result.current.setActive(1));
-    expect(result.current.focusNextPending(2)).toBe(2);
+    expect(result.current.findNextPending(2)).toBe(2);
   });
 });

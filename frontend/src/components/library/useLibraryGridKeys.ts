@@ -27,7 +27,7 @@ interface GridKeysArgs {
   move: (delta: number) => void;
   setActive: (index: number) => void;
   /** The index of the next pending card from `startIndex`, or null. */
-  focusNextPending: (startIndex: number) => number | null;
+  findNextPending: (startIndex: number) => number | null;
   hasMore: boolean;
   onLoadMore?: () => void;
   onOpen: (card: GameCardType) => void;
@@ -44,7 +44,7 @@ export function useLibraryGridKeys({
   activeIndex,
   move,
   setActive,
-  focusNextPending,
+  findNextPending,
   hasMore,
   onLoadMore,
   onOpen,
@@ -58,7 +58,7 @@ export function useLibraryGridKeys({
   const advanceFrom = useRef<number | null>(null);
   const advance = useCallback(
     (startIndex: number) => {
-      const next = focusNextPending(startIndex);
+      const next = findNextPending(startIndex);
       if (next !== null) {
         advanceFrom.current = null;
         setActive(next);
@@ -70,7 +70,7 @@ export function useLibraryGridKeys({
         toast.success(strings.library.walkthroughCaughtUp);
       }
     },
-    [focusNextPending, hasMore, onLoadMore, setActive],
+    [findNextPending, hasMore, onLoadMore, setActive],
   );
   // `advance` changes when a page lands, so the search goes on from there.
   useEffect(() => {

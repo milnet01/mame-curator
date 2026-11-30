@@ -1,11 +1,9 @@
 /**
  * Zod runtime validators for the API contract surface.
  *
- * Split out from `types.ts` in DS02 A3 (Tier 3 structural debt sweep) so the
- * combined schema bridge fits under the project's 500-line per-file cap. The
- * TypeScript `interface` declarations remain in `types.ts` because the CI
- * gate (`tools/check_api_types_sync.py`) parses that file for `^export
- * interface Foo {` blocks — the validators are free to live alongside.
+ * The TypeScript `interface` declarations stay in `types.ts`, which the CI
+ * gate (`tools/check_api_types_sync.py`) parses for `^export interface Foo {`
+ * blocks; the validators live here.
  *
  * `client.ts` validates every response at runtime via these schemas,
  * mirroring Pydantic's `extra="forbid"` (we use `.strict()`).

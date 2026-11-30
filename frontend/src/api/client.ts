@@ -157,11 +157,7 @@ async function rejectIfErrorResponse(response: Response): Promise<void> {
  *
  * On 2xx with body: parse + return.
  * On 204: throw — use `apiRequestVoid` for body-less endpoints (R09 /
- *         R12 / R13b DELETE family). FP11 § C4: the prior implementation
- *         called `parse(schema, null)` for 204, but no zod schema accepts
- *         null, so every 204 call throws `response_shape_invalid` —
- *         silent contract failure for body-less endpoints. Now we surface
- *         the contract mismatch loudly.
+ *         R12 / R13b DELETE family).
  * On non-2xx: throw `ApiError` decoded from the typed envelope.
  * On network failure / non-JSON / shape-mismatch: typed `ApiError`.
  */

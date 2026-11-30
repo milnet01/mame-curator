@@ -15,6 +15,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { AppShell } from "@/components/layout/AppShell";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
 import { ErrorBoundary } from "@/components/layout/ErrorBoundary";
+import { LoadingStatus } from "@/components/layout/LoadingStatus";
 import { RouteLoadError } from "@/components/layout/RouteLoadError";
 import { CmdKPalette, type CmdKItem } from "@/components/CmdKPalette";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
@@ -38,7 +39,7 @@ import { useHelpIndex, useHelpTopic } from "@/hooks/useHelp";
 import { useCart } from "@/hooks/useCart";
 import { useKeyboard } from "@/hooks/useKeyboard";
 import { useSetupCheck } from "@/hooks/useSetupCheck";
-import { apiErrorMessage } from "@/lib/apiErrorToast";
+import { apiErrorDetail, apiErrorMessage } from "@/lib/apiErrorToast";
 import { isGuideSeen } from "@/lib/guideState";
 import { reloadOnceIfMissing } from "@/lib/lazyPage";
 import { loadFailed } from "@/lib/queryFailure";
@@ -52,7 +53,6 @@ import {
   useUpdatesRefresh,
 } from "@/hooks/useUpdates";
 import { strings } from "@/strings";
-import { ApiError } from "@/api/client";
 import type { ConfigExportBundle, ThemeName } from "@/api/types";
 
 const LibraryPage = lazy(
@@ -204,15 +204,7 @@ function SessionsRoute() {
     );
   }
   if (sessions.isLoading) {
-    return (
-      <div
-        role="status"
-        aria-live="polite"
-        className="p-4 text-sm text-muted-foreground"
-      >
-        {strings.loading.sessions}
-      </div>
-    );
+    return <LoadingStatus message={strings.loading.sessions} />;
   }
 
   const data = sessions.data ?? { active: null, sessions: {} };
@@ -293,15 +285,7 @@ function ActivityRoute() {
     );
   }
   if (activity.isLoading) {
-    return (
-      <div
-        role="status"
-        aria-live="polite"
-        className="p-4 text-sm text-muted-foreground"
-      >
-        {strings.loading.activity}
-      </div>
-    );
+    return <LoadingStatus message={strings.loading.activity} />;
   }
 
   const data = activity.data ?? {
@@ -331,15 +315,7 @@ function StatsRoute() {
     );
   }
   if (!stats.data) {
-    return (
-      <div
-        role="status"
-        aria-live="polite"
-        className="p-4 text-sm text-muted-foreground"
-      >
-        {strings.loading.stats}
-      </div>
-    );
+    return <LoadingStatus message={strings.loading.stats} />;
   }
   return <StatsPage stats={stats.data} />;
 }
@@ -367,15 +343,7 @@ function HelpRoute() {
     );
   }
   if (index.isLoading) {
-    return (
-      <div
-        role="status"
-        aria-live="polite"
-        className="p-4 text-sm text-muted-foreground"
-      >
-        {strings.loading.help}
-      </div>
-    );
+    return <LoadingStatus message={strings.loading.help} />;
   }
 
   const topics = index.data?.topics ?? [];
@@ -460,13 +428,7 @@ function SettingsRoute() {
     try {
       await importConfig.mutateAsync(bundle);
     } catch (err) {
-      // FP13 § E6: prefer the server's structured `detail` over the generic
-      // import-error string so the user sees what specifically rejected.
-      setBackupError(
-        err instanceof ApiError
-          ? err.detail
-          : strings.settings.backupImportError,
-      );
+      setBackupError(apiErrorDetail(err, strings.settings.backupImportError));
     }
   };
 
@@ -480,15 +442,7 @@ function SettingsRoute() {
     );
   }
   if (!config.data) {
-    return (
-      <div
-        role="status"
-        aria-live="polite"
-        className="p-4 text-sm text-muted-foreground"
-      >
-        {strings.loading.settings}
-      </div>
-    );
+    return <LoadingStatus message={strings.loading.settings} />;
   }
 
   return (
@@ -500,21 +454,11 @@ function SettingsRoute() {
       snapshotsError={
         snapshots.error ? strings.settings.snapshotsLoadError : null
       }
-      // FP20-J: surface the most recent restore failure as a persistent
-      // inline alert. ApiError.detail is preferred over a generic
-      // string so the user sees what specifically rejected (404 vs
-      // 422 vs 500). The toast (FP20-G) still flashes — this is the
-      // post-dismissal surface.
-      // FP26-L: dropped FP25-K(12)'s `restore.isPending ? null : ...`
-      // conditional — React Query 5.x's `useMutation` already
-      // synchronously clears `error` to `null` when `mutate()` is
-      // called, so the conditional was dead defence. Verified
-      // empirically (Lane 4 M1 indie-review).
+      // The last restore failure stays on the page after its toast has
+      // gone. `useMutation` clears `error` on `mutate()`.
       snapshotRestoreError={
         restore.error
-          ? restore.error instanceof ApiError
-            ? restore.error.detail
-            : strings.settings.snapshotRestoreError
+          ? apiErrorDetail(restore.error, strings.settings.snapshotRestoreError)
           : null
       }
       onSnapshotRestore={(id) => restore.mutate(id)}
@@ -646,13 +590,7 @@ export function ShellWithPalette() {
         <ErrorBoundary resetKey={location.pathname}>
           <Suspense
             fallback={
-              <div
-                role="status"
-                aria-live="polite"
-                className="p-8 text-sm text-muted-foreground"
-              >
-                {strings.loading.generic}
-              </div>
+              <LoadingStatus message={strings.loading.generic} padding="p-8" />
             }
           >
             <Routes>
@@ -689,8 +627,7 @@ export function ShellWithPalette() {
 
       {/* CmdKPalette + Toaster run as siblings to the shell so a
           route crash doesn't lock out the keyboard nav. Their own
-          ErrorBoundary catches palette/toast crashes independently
-          (third nesting depth per spec § 13). */}
+          ErrorBoundary catches palette/toast crashes independently. */}
       <ErrorBoundary>
         <CmdKPalette
           open={paletteOpen}

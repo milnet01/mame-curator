@@ -11,6 +11,7 @@ import {
 } from "@/api/types";
 import { notePictureLook } from "@/lib/pictureLook";
 import { useApiQuery } from "./useApi";
+import { reloadGamesAndVersions } from "./useAlternatives";
 
 const pictureUrl = (shortName: string) =>
   `/api/games/${encodeURIComponent(shortName)}/picture`;
@@ -46,11 +47,7 @@ export function useSetPicture(shortName: string) {
           ? { method: "DELETE" }
           : { method: "PUT", body: choice },
       ),
-    onSuccess: () =>
-      Promise.all([
-        qc.invalidateQueries({ queryKey: ["games"] }),
-        qc.invalidateQueries({ queryKey: ["alternatives"] }),
-      ]),
+    onSuccess: () => reloadGamesAndVersions(qc),
   });
 }
 

@@ -53,10 +53,6 @@ export function CmdKPalette({
     return out;
   }, [items]);
 
-  // cmdk's `<CommandItem value={...}>` is the field its fuzzy matcher
-  // scores against — we set it to the **id** (stable, opaque) so
-  // routing-shaped values (e.g. `/settings/paths`) don't leak into
-  // the search match. Free-text matching is driven by `keywords`.
   // mame-curator-1160: the palette opens from a hotkey or a button, never a
   // Radix trigger, so Radix had nowhere to send focus back to. Remember what
   // had focus when it opened. If that control has gone (a chosen page
@@ -91,6 +87,9 @@ export function CmdKPalette({
               heading={strings.cmdK.sections[section]}
             >
               {grouped[section].map((item) => (
+                // cmdk's fuzzy matcher scores `value`, so it is the opaque
+                // id: a route-shaped value (`/settings/paths`) would leak
+                // into the search. Free text matches on `keywords`.
                 <CommandItem
                   key={item.id}
                   value={item.id}

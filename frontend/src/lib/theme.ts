@@ -1,7 +1,7 @@
 import type { ThemeName } from "@/api/types";
 
 /**
- * Mutates `<html data-theme>` so the matching `@theme` block in
+ * Mutates `<html data-theme>` so the matching `[data-theme]` block in
  * `index.css` cascades to every shadcn primitive.
  *
  * Lives in its own module rather than alongside `ThemeSwitcher` so

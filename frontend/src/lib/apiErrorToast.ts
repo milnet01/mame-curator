@@ -28,35 +28,15 @@ export function toastError(title: string, options?: ExternalToast): void {
 }
 
 /**
- * Render a thrown error from a react-query mutation as a user-visible toast.
- * FP13 § A wires every project mutation through this so 422/404/500/network
- * failures stop being silent. ApiError → byCode lookup → detail fallback;
- * code === 'network' uses the connection-problem strings; non-ApiError →
- * generic.
- *
- * FP25-G: 1500 ms dedup window keyed on `(code, detail)`. Cold-start outages
- * fire 9+ near-simultaneous query failures (six tile counts via the
- * LibraryPage `useQueries` fan-out + games + facets + config + sessions +
- * setupCheck), and `queryCache.onError` would emit one toast per failure.
- * Sonner doesn't dedup implicitly. The window collapses bursts of the same
- * `(code, detail)` into a single toast while still surfacing distinct
- * errors and lets a *later* identical failure (>1.5 s later) toast again.
- *
- * FP26-J: `lastSeen` grows for the lifetime of the SPA — one entry per
- * distinct `(code, detail)` ever seen. Memory cost is trivial (a few KB
- * even at thousands of unique errors); accepted as deliberate
- * unboundedness rather than wiring a sweep. The set is small in practice
- * (the backend's enumerated error codes are a closed set).
- *
- * The window does not stop a repeat more than 1.5 s later. `toastError`'s
- * id does: the repeat replaces the toast on screen (mame-curator-1202).
- * FP26-K rejected ids because a replaced toast kept its old auto-dismiss
- * timer and lingered; since mame-curator-1190 an error toast has no timer
- * and stays until closed, so that objection no longer holds, and without
- * ids every repeat stacked another toast that also stayed.
+ * A server outage fails many queries at once (the tile counts, games,
+ * facets, config, sessions), and each would toast. Within this window a
+ * repeat of the same `(code, detail)` is dropped. A repeat after it is
+ * not, and `toastError`'s id makes it replace the toast already on screen.
  */
 const DEDUP_WINDOW_MS = 1500;
 
+/** One entry per distinct `(code, detail)`, never pruned: the server's
+ *  error codes are a closed set, so it stays small. */
 const lastSeen = new Map<string, number>();
 
 function shouldSkipDuplicate(key: string): boolean {
@@ -101,6 +81,15 @@ export function apiErrorMessage(err: unknown): string {
   return friendly ?? err.detail;
 }
 
+/** The server's own words for a refusal, else `fallback`. For a form whose
+ *  every refusal the server words for that form, where `apiErrorMessage`'s
+ *  catalogue line would say less. */
+export function apiErrorDetail(err: unknown, fallback: string): string {
+  return err instanceof ApiError ? err.detail : fallback;
+}
+
+/** Show a failed request as an error toast, in `apiErrorMessage`'s words;
+ *  a repeat inside `DEDUP_WINDOW_MS` is dropped. */
 export function toastApiError(err: unknown): void {
   if (err instanceof ApiError) {
     if (err.code === "network") {

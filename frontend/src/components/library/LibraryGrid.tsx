@@ -162,13 +162,13 @@ export function LibraryGrid({
 
   // P14 chunk 9 — FP21-T roving-tabindex moved into useGameGridFocus.
   // The component still owns the key→action wiring (below); the hook
-  // owns `activeIndex` and the move() / setActive() / focusNextPending()
+  // owns `activeIndex` and the move() / setActive() / findNextPending()
   // setters.
   const {
     activeIndex,
     move,
     setActive,
-    focusNextPending,
+    findNextPending,
     noteFocus,
     focusCard: sendFocus,
   } = useGameGridFocus(cards, reviewState, columns, virtualizer);
@@ -194,7 +194,7 @@ export function LibraryGrid({
     activeIndex,
     move,
     setActive,
-    focusNextPending,
+    findNextPending,
     hasMore,
     onLoadMore,
     onOpen,

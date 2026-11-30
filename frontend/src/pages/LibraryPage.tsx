@@ -10,7 +10,6 @@ import { FiltersSidebar } from "@/components/library/FiltersSidebar";
 import { SimpleLibraryBar } from "@/components/library/SimpleLibraryBar";
 import { CopyModal } from "@/components/library/CopyModal";
 import { DryRunModal } from "@/components/library/DryRunModal";
-import { ModalErrorFallback } from "@/components/library/ModalErrorFallback";
 import { OnboardingBanner } from "@/components/library/OnboardingBanner";
 import { FeaturedTilesRow } from "@/components/library/FeaturedTilesRow";
 import { ErrorBoundary } from "@/components/layout/ErrorBoundary";
@@ -216,13 +215,7 @@ export function LibraryPage({
       {openedWinner && (
         <ErrorBoundary
           resetKey={openedShortName}
-          fallback={(error, retry) => (
-            <ModalErrorFallback
-              message={strings.errors.alternativesFailed}
-              error={error}
-              onRetry={retry}
-            />
-          )}
+          title={strings.errors.alternativesFailed}
         >
           <AlternativesDrawer
             open={openedShortName !== null}
@@ -274,15 +267,7 @@ export function LibraryPage({
       )}
 
       {copySession.state && (
-        <ErrorBoundary
-          fallback={(error, retry) => (
-            <ModalErrorFallback
-              message={strings.errors.copyModalFailed}
-              error={error}
-              onRetry={retry}
-            />
-          )}
-        >
+        <ErrorBoundary title={strings.errors.copyModalFailed}>
           <CopyModal
             open={!copyWindow.hidden}
             onOpenChange={(open) => !open && copyWindow.close()}

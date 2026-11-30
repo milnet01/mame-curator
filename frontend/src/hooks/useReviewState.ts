@@ -18,7 +18,7 @@ const KEY = ["reviewState"] as const;
  * P14 — hydrate the per-game review-state map for the current world.
  *
  * Cache key is `['reviewState']` to align with the project's existing
- * `['games']` / `['sessions']` / `['facets']` namespace, NOT the overloaded
+ * `['games']` / `['sessions']` / `['library', 'facets']` keys, NOT the overloaded
  * `['state']` (which would shadow generic React-Query state-shaped reads).
  */
 export function useReviewState() {

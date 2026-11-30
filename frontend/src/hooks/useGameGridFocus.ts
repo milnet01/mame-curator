@@ -8,7 +8,7 @@ import type { GameCard as GameCardType, StateView } from "@/api/types";
  * inlined in `LibraryGrid.tsx` (FP21-T pattern). Chunk 9 hoists it into a
  * reusable hook and adds two methods P14 needs:
  *
- *  - `focusNextPending(startIndex)` — walks `cards` from `startIndex`
+ *  - `findNextPending(startIndex)` — walks `cards` from `startIndex`
  *    forward, returning the first index whose state is `pending` (sparse
  *    store: short_name absent from `reviewState.entries`). Returns
  *    `null` at end-of-list. **Always parameterised** — never reads the
@@ -31,7 +31,7 @@ export interface UseGameGridFocusResult {
   activeIndex: number;
   move: (delta: number) => void;
   setActive: (idx: number) => void;
-  focusNextPending: (startIndex: number) => number | null;
+  findNextPending: (startIndex: number) => number | null;
   noteFocus: (idx: number) => void;
   /** Sends focus to a card even if it is already the active one. The focus
    *  lands on the next render, which the caller must cause. */
@@ -143,7 +143,7 @@ export function useGameGridFocus(
     [cards],
   );
 
-  const focusNextPending = useCallback(
+  const findNextPending = useCallback(
     (startIndex: number): number | null => {
       const entries = reviewState?.entries ?? {};
       for (let i = startIndex; i < cards.length; i++) {
@@ -159,7 +159,7 @@ export function useGameGridFocus(
     activeIndex,
     move,
     setActive,
-    focusNextPending,
+    findNextPending,
     noteFocus,
     focusCard,
   };

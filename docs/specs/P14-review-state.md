@@ -36,7 +36,7 @@ src/mame_curator/filter/review_state.py        # ReviewState model + load helper
 tests/filter/test_review_state.py
 tests/api/test_state_routes.py
 tests/api/test_review_state_parity.py          # INV-12 parity test (lives under tests/api/, not tests/contract/)
-frontend/src/hooks/useGameGridFocus.ts         # absorbs LibraryGrid's existing FP21-T roving-tabindex state + adds focusNextPending
+frontend/src/hooks/useGameGridFocus.ts         # absorbs LibraryGrid's existing FP21-T roving-tabindex state + adds findNextPending
 frontend/src/hooks/useReviewState.ts           # postState / deleteState mutations + cache hydration
 frontend/src/hooks/__tests__/useGameGridFocus.test.tsx
 ```
@@ -71,7 +71,7 @@ All file-size caps from `coding-standards.md` § 2 apply — soft 300 / hard 500
 
 | File | Before | After (projected) | Cap | Status |
 |---|---|---|---|---|
-| `useGameGridFocus.ts` (new; absorbs LibraryGrid's roving-tabindex + adds `focusNextPending`) | 0 | 100–140 | 350 | clean |
+| `useGameGridFocus.ts` (new; absorbs LibraryGrid's roving-tabindex + adds `findNextPending`) | 0 | 100–140 | 350 | clean |
 | `useReviewState.ts` (new; mutations + cache hydration) | 0 | 50–80 | 350 | clean |
 | `LibraryGrid.tsx` | 232 | ~250 (loses internal `useState(0)` + `move()` + clamp, gains R/S/? cases in onKeyDown + reviewState prop) | 350 | over soft, under hard |
 | `AlternativesDrawer.tsx` | 179 | ~215 | 350 | over soft, under hard |
@@ -359,7 +359,7 @@ The new hook `frontend/src/hooks/useGameGridFocus.ts` factors the existing rovin
 ```ts
 export function useGameGridFocus(
   cards: GameCardType[],
-  reviewState: ReviewState,        // for the focusNextPending predicate
+  reviewState: ReviewState,        // for the findNextPending predicate
 ) {
   const [activeIndex, setActiveIndex] = useState(0)
   const containerRef = useRef<HTMLDivElement>(null)   // grid root is a <div role="grid">
@@ -370,16 +370,16 @@ export function useGameGridFocus(
   // - move(direction) — arrow / home / end
   // - scrollActiveIntoView() — virtualizer hand-off
 
-  const focusNextPending = (startIndex: number) => { ... }   // NEW: P14 walkthrough advance
+  const findNextPending = (startIndex: number) => { ... }   // NEW: P14 walkthrough advance
   const setActive = (idx: number) => { ... }                  // NEW: rename of setActiveIndex with bounds check
 
-  return { activeIndex, containerRef, move, focusNextPending, setActive }
+  return { activeIndex, containerRef, move, findNextPending, setActive }
 }
 ```
 
 - `LibraryGrid.tsx` is refactored to call `useGameGridFocus(cards, reviewState)` instead of holding its own `useState(0)` + `move()` + clamp effect. The component's `onKeyDown` still owns the **key→action wiring** (R / S / ? cases added; arrow keys delegate to `move()`); the hook owns the **focus state**. This keeps `LibraryGrid`'s existing tests passing with minimal churn.
 - `containerRef` attaches to the existing grid root `<div role="grid">`; the `ResizeObserver` recomputes `columnsRef.current` from `getBoundingClientRect()` / item width whenever the layout changes.
-- `focusNextPending(startIndex)` walks `cards` from `startIndex` forward, returning the index of the first whose state is `pending` (i.e. `short_name ∉ reviewState.entries`). Returns `null` at end-of-list. **Always parameterised** — never reads `activeIndex` internally, because callers that invoke it right after a state mutation need to skip the just-marked card before its updated state has propagated to the `cards` array.
+- `findNextPending(startIndex)` walks `cards` from `startIndex` forward, returning the index of the first whose state is `pending` (i.e. `short_name ∉ reviewState.entries`). Returns `null` at end-of-list. **Always parameterised** — never reads `activeIndex` internally, because callers that invoke it right after a state mutation need to skip the just-marked card before its updated state has propagated to the `cards` array.
 - R / S / ? key handling lives inside the existing `onKeyDown` prop on the grid root (React event, not `useKeyboard`) — keyboard wiring stays where the focus state lives. The drawer registers its own `useKeyboard` since the drawer has no existing keyboard surface; the two surfaces (React onKeyDown for grid, document-level useKeyboard for drawer) don't overlap because the grid's onKeyDown only fires when grid focus is held, and the drawer focus-traps via Sheet (Radix Dialog) when open.
 
 ### Header chip — `LibraryPage.tsx` (header block, between the active-session pill and `LayoutSwitcher`)
@@ -437,7 +437,7 @@ if (e.key === 'r' || e.key === 's' || e.key === '?') {
   } else {
     onSetReviewState(card.short_name, next)            // callback prop
     if (walkthrough) {
-      const nextIdx = focusNextPending(startedAtIndex + 1)
+      const nextIdx = findNextPending(startedAtIndex + 1)
       if (nextIdx === null) toast.success(strings.library.walkthroughCaughtUp)
       else setActive(nextIdx)
     }
@@ -446,7 +446,7 @@ if (e.key === 'r' || e.key === 's' || e.key === '?') {
 }
 ```
 
-`onSetReviewState` / `onClearReviewState` are mutation callbacks supplied by `LibraryPage` (which holds the React Query `useReviewState()` hook). `walkthrough` is also a prop from `LibraryPage` (sourced from `localStorage`). The `focusNextPending(startIndex)` signature is load-bearing: walking from `activeIndex + 1` guarantees the just-marked card is skipped regardless of when its updated state lands in the `cards` array on the next render — closes the race the naive `focusNextPending()` (start-from-current) would have.
+`onSetReviewState` / `onClearReviewState` are mutation callbacks supplied by `LibraryPage` (which holds the React Query `useReviewState()` hook). `walkthrough` is also a prop from `LibraryPage` (sourced from `localStorage`). The `findNextPending(startIndex)` signature is load-bearing: walking from `activeIndex + 1` guarantees the just-marked card is skipped regardless of when its updated state lands in the `cards` array on the next render — closes the race the naive `findNextPending()` (start-from-current) would have.
 
 **Drawer behaviour.** `AlternativesDrawer` is implemented with the shadcn `Sheet` primitive (`@/components/ui/sheet`), which wraps Radix `Dialog` internally and inherits the focus-trap. Inside the drawer:
 
@@ -596,7 +596,7 @@ Each invariant below has at least one test enforcing it.
 
 ### Backend ↔ frontend contract — `tests/api/test_review_state_parity.py` (new file)
 
-- `test_pending_predicate_equals_backend_filter` — fixture with N games and a sparse state map; assert that the set returned by `GET /api/games?review_state=pending` equals `{m.short_name for m in games if m.short_name not in state.entries}` (the same predicate the frontend `focusNextPending` uses). Pins INV-12 against drift.
+- `test_pending_predicate_equals_backend_filter` — fixture with N games and a sparse state map; assert that the set returned by `GET /api/games?review_state=pending` equals `{m.short_name for m in games if m.short_name not in state.entries}` (the same predicate the frontend `findNextPending` uses). Pins INV-12 against drift.
 
 ### Backend — `tests/api/test_state_routes.py`
 
@@ -620,7 +620,7 @@ Each invariant below has at least one test enforcing it.
 ### Frontend — `frontend/src/hooks/__tests__/useGameGridFocus.test.tsx`
 
 - Arrow keys move `activeIndex` (the hook's exported field); row edges clamp.
-- `focusNextPending()` skips non-pending games; returns `null` at end.
+- `findNextPending()` skips non-pending games; returns `null` at end.
 - Hook is no-op when `games` is empty.
 
 ### Frontend — `frontend/src/components/library/__tests__/GameCard.test.tsx` (additions)
@@ -643,7 +643,7 @@ Each invariant below has at least one test enforcing it.
 - `s` calls with `state: "skipped"`.
 - `?` calls with `state: "needs-decision"`.
 - `r` on a reviewed game calls `DELETE /api/state/<short_name>` (toggle).
-- Walkthrough on + non-pending result → focus moves to next pending index (skipping the just-marked card via the `focusNextPending(activeIndex + 1)` parameterised call — load-bearing for the race-free path that INV-12 depends on).
+- Walkthrough on + non-pending result → focus moves to next pending index (skipping the just-marked card via the `findNextPending(activeIndex + 1)` parameterised call — load-bearing for the race-free path that INV-12 depends on).
 - Walkthrough off → focus stays on current card.
 - End-of-list walkthrough → toast `walkthroughCaughtUp` fires.
 - `ProgressChip` renders correct counts derived from the games array.
@@ -679,7 +679,7 @@ These are the choices baked into this spec; flag any to revise before sign-off.
 9. **No per-change snapshot of `state.yaml`** (recovery via `activity.jsonl` replay; explicit deviation from the overrides/sessions snapshot policy because state writes are keypress-frequency).
 10. **Per-clone state in the alternatives drawer** (over "drawer R/S/? marks the parent"). Each clone is its own state entry; reviewing `sf2ce` does not mark `sf2t`. INV-7 codifies this.
 11. **`?` claimed for needs-decision** (per ROADMAP). No help-overlay collision today; FP27 removed the only prior advertisement of `?` (the chord-shortcut list was unwired). A future help overlay must pick a different key.
-12. **Walkthrough loads the next page.** The Library loads its games a page at a time as the user scrolls (mame-curator-1234, CR-09-5). `focusNextPending(startIndex)` walks the loaded games and returns `null` when they hold no pending card. If more pages exist, the grid loads the next one and walks again; the "All caught up" toast shows only once every page is loaded.
+12. **Walkthrough loads the next page.** The Library loads its games a page at a time as the user scrolls (mame-curator-1234, CR-09-5). `findNextPending(startIndex)` walks the loaded games and returns `null` when they hold no pending card. If more pages exist, the grid loads the next one and walks again; the "All caught up" toast shows only once every page is loaded.
 
 ## Acceptance criteria (Step 4 close gate — all met at close 2026-05-17)
 
@@ -771,10 +771,10 @@ Per global rule 6 (PUBLIC repo): push each chunk. Per project memory `feedback_m
 
 9. **`refactor(frontend): extract useGameGridFocus from LibraryGrid (FP21-T absorbed)`**
    - Files:
-     - `frontend/src/hooks/useGameGridFocus.ts` (new ~100–140 LoC) — owns `[activeIndex, setActiveIndex]`, the clamp effect, the `move()` helper, the `ResizeObserver` that recomputes `columnsRef.current`, and the virtualizer scroll-into-view hand-off; adds `focusNextPending(startIndex)` and `setActive(idx)` (the two P14 needs)
+     - `frontend/src/hooks/useGameGridFocus.ts` (new ~100–140 LoC) — owns `[activeIndex, setActiveIndex]`, the clamp effect, the `move()` helper, the `ResizeObserver` that recomputes `columnsRef.current`, and the virtualizer scroll-into-view hand-off; adds `findNextPending(startIndex)` and `setActive(idx)` (the two P14 needs)
      - `frontend/src/components/library/LibraryGrid.tsx` — call `useGameGridFocus(cards, reviewState)`; remove the now-redundant internal `useState(0)`, clamp effect, and `move()` body (the component still owns the React `onKeyDown` prop on `<div role="grid">`, which delegates direction events to `move()`)
    - Tests:
-     - `frontend/src/hooks/__tests__/useGameGridFocus.test.tsx` (new) — arrow keys move `activeIndex` per row/column rules, edge clamps, `focusNextPending` skips non-pending and returns `null` at end-of-list, no-op when `games` empty
+     - `frontend/src/hooks/__tests__/useGameGridFocus.test.tsx` (new) — arrow keys move `activeIndex` per row/column rules, edge clamps, `findNextPending` skips non-pending and returns `null` at end-of-list, no-op when `games` empty
      - existing `LibraryGrid.test.tsx` should pass **unchanged** — the refactor preserves behaviour
    - Verify: existing grid tests green; new hook tests green
    - Depends on: nothing semantic (pure refactor); ordering before chunks 10/12/14 keeps each of those reviewable
@@ -793,7 +793,7 @@ Per global rule 6 (PUBLIC repo): push each chunk. Per project memory `feedback_m
 
 12. **`feat(frontend): grid R/S/? + walkthrough auto-advance`**
     - Files:
-      - `frontend/src/components/library/LibraryGrid.tsx` — extend the existing `onKeyDown` on `<div role="grid">` with R/S/? cases (toggle-on-same-key) and the walkthrough advance call (`focusNextPending(activeIndex + 1)` — parameterised signature is load-bearing for the race the spec calls out); accept `reviewState`, `walkthrough`, `onSetReviewState`, `onClearReviewState` as new props
+      - `frontend/src/components/library/LibraryGrid.tsx` — extend the existing `onKeyDown` on `<div role="grid">` with R/S/? cases (toggle-on-same-key) and the walkthrough advance call (`findNextPending(activeIndex + 1)` — parameterised signature is load-bearing for the race the spec calls out); accept `reviewState`, `walkthrough`, `onSetReviewState`, `onClearReviewState` as new props
       - `frontend/src/pages/LibraryPage.tsx` — hydrate `useReviewState()`; pass map + mutation callbacks + walkthrough flag through to `<LibraryGrid>`; derive each card's `reviewState` prop from `reviewState.entries[card.short_name] ?? undefined`
     - Tests: `LibraryPage.test.tsx` additions per §"Tests to write first" — R/S/? trigger correct mutation; toggle on same-key returns to pending via DELETE; walkthrough on → focus advances skipping the just-marked card; walkthrough off → focus stays; end-of-list → `walkthroughCaughtUp` toast; search-input focus suppresses R/S/?
     - Verify: tests green; dev-server smoke (mark games end-to-end)

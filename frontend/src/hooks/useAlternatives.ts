@@ -1,4 +1,8 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { ApiError, apiRequest } from "@/api/client";
 import { toastApiError } from "@/lib/apiErrorToast";
 import {
@@ -35,6 +39,15 @@ export function useAlternatives(shortName: string | null) {
  * + the family lists so the UI re-renders with the picked winner. A caller
  * reports failure through ``mutate``'s ``onError`` (mame-curator-1195).
  */
+/** Reload the Library and every version's family list, after a change to
+ *  which version or picture a game shows: any family may be opened next. */
+export function reloadGamesAndVersions(qc: QueryClient): Promise<unknown> {
+  return Promise.all([
+    qc.invalidateQueries({ queryKey: ["games"] }),
+    qc.invalidateQueries({ queryKey: ["alternatives"] }),
+  ]);
+}
+
 export function useOverride() {
   const qc = useQueryClient();
   return useMutation({
@@ -44,12 +57,7 @@ export function useOverride() {
         body: req,
       }),
     // Returned, so a caller's onSuccess runs once the page shows the choice.
-    onSuccess: () =>
-      Promise.all([
-        qc.invalidateQueries({ queryKey: ["games"] }),
-        // Every version's family list: any of them may be the next one opened.
-        qc.invalidateQueries({ queryKey: ["alternatives"] }),
-      ]),
+    onSuccess: () => reloadGamesAndVersions(qc),
     // No onError here: each caller says a failure its own way, and the
     // version guide says it on screen (mame-curator-1195).
   });
@@ -82,11 +90,7 @@ export function useForgetChoices() {
       }
     },
     // On failure too: the deletes before the one that failed took effect.
-    onSettled: () =>
-      Promise.all([
-        qc.invalidateQueries({ queryKey: ["games"] }),
-        qc.invalidateQueries({ queryKey: ["alternatives"] }),
-      ]),
+    onSettled: () => reloadGamesAndVersions(qc),
   });
 }
 

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { LoadingStatus } from "@/components/layout/LoadingStatus";
 import { LibraryErrorPanel } from "@/components/library/LibraryErrorPanel";
 import { type useGamesList } from "@/hooks/useGames";
 import { loadFailed } from "@/lib/queryFailure";
@@ -30,15 +31,7 @@ export function LibraryGamesState({
   // isFetching: a background refetch of data already on screen must not
   // blank the grid.
   if (games.isPending) {
-    return (
-      <div
-        role="status"
-        aria-live="polite"
-        className="p-4 text-sm text-muted-foreground"
-      >
-        {strings.loading.library}
-      </div>
-    );
+    return <LoadingStatus message={strings.loading.library} />;
   }
   return children;
 }

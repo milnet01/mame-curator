@@ -655,7 +655,9 @@ EXPECTED_PYTEST_DECLARATIONS = 1400
 # one. 828 → 833.
 # Bumped 2026-11-30 (mame-curator-1243 RR-09-2): a featured tile's count
 # sends the tile's filters. 833 → 834.
-EXPECTED_VITEST_DECLARATIONS = 834
+# Bumped 2026-11-30 (mame-curator-1244 RR-08-2/RR-08-6): ErrorBoundary's
+# title, and LoadingStatus rendered. 834 → 835.
+EXPECTED_VITEST_DECLARATIONS = 835
 
 # Match both ``def test_…`` and ``async def test_…`` so async tests can't
 # be silently dropped by a typo'd import without firing this guard.

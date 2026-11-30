@@ -120,9 +120,8 @@ export function useSnapshotRestore() {
   });
 }
 
-// FP12 § J — R18 export + R19 import. Backend takes / returns the full
-// `ConfigExportBundle` JSON (config.py:170 + 186); the multipart hint in
-// the roadmap entry is stale.
+// R18 export + R19 import: the server (`api/routes/backup.py`) takes and
+// returns the whole `ConfigExportBundle` as JSON.
 export function useConfigExport() {
   return useMutation({
     mutationFn: () =>

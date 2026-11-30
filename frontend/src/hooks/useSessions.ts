@@ -17,7 +17,7 @@ export function useSessions() {
   );
 }
 
-function mutate(args: {
+function sessionsRequest(args: {
   method: "POST" | "DELETE";
   path: string;
   body?: unknown;
@@ -32,7 +32,7 @@ export function useSessionUpsert() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (args: { name: string; session: Session }) =>
-      mutate({ method: "POST", path: "/api/sessions", body: args }),
+      sessionsRequest({ method: "POST", path: "/api/sessions", body: args }),
     onSuccess: (next) => qc.setQueryData(KEY, next),
   });
 }
@@ -41,7 +41,7 @@ export function useSessionDelete() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (name: string) =>
-      mutate({
+      sessionsRequest({
         method: "DELETE",
         path: `/api/sessions/${encodeURIComponent(name)}`,
       }),
@@ -53,7 +53,7 @@ export function useSessionActivate() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (name: string) =>
-      mutate({
+      sessionsRequest({
         method: "POST",
         path: `/api/sessions/${encodeURIComponent(name)}/activate`,
       }),
@@ -65,7 +65,7 @@ export function useSessionDeactivate() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () =>
-      mutate({ method: "POST", path: "/api/sessions/_deactivate" }),
+      sessionsRequest({ method: "POST", path: "/api/sessions/_deactivate" }),
     onSuccess: (next) => qc.setQueryData(KEY, next),
   });
 }

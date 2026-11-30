@@ -1,12 +1,10 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { strings } from "@/strings";
 
-// FP11 § E1 finishing: surface the retry label via the catalogue.
-
 interface ErrorBoundaryProps {
   children: ReactNode;
-  /** Override the recoverable fallback panel. */
-  fallback?: (error: Error, retry: () => void) => ReactNode;
+  /** The panel's heading: what failed. Defaults to the generic title. */
+  title?: string;
   /** Reset key — when this changes, the boundary clears its caught error. */
   resetKey?: unknown;
 }
@@ -16,10 +14,10 @@ interface ErrorBoundaryState {
 }
 
 /**
- * Catches render errors below it. Used at three nesting depths per spec:
- * - Route level (page crash → in-app fallback panel, sidebar still works).
- * - Drawer level (alternatives drawer crash → drawer body panel).
- * - Modal level (copy modal crash → modal body panel).
+ * Catches render errors below it and shows a panel with a Retry in their
+ * place. Boundaries sit around the routes (App.tsx, so the menu still
+ * works), the command palette and toasts (App.tsx), and the games grid,
+ * versions drawer and copy window (LibraryPage.tsx).
  *
  * Reset semantics: when `resetKey` changes (e.g. user navigates to a new
  * route, opens a different drawer), the boundary forgets the prior error
@@ -50,13 +48,14 @@ export class ErrorBoundary extends Component<
   override render() {
     const { error } = this.state;
     if (error) {
-      if (this.props.fallback) return this.props.fallback(error, this.retry);
       return (
         <div
           role="alert"
           className="flex flex-col items-center gap-2 rounded border border-destructive/40 bg-destructive/10 p-4 text-sm"
         >
-          <p className="font-semibold">{strings.errors.genericTitle}</p>
+          <p className="font-semibold">
+            {this.props.title ?? strings.errors.genericTitle}
+          </p>
           <p className="text-xs text-muted-foreground">{error.message}</p>
           <button
             type="button"

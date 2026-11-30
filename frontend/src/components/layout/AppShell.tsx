@@ -174,11 +174,9 @@ export function AppShell({
               {strings.nav.commandPalette}
             </span>
             <kbd className="ml-auto hidden rounded border bg-muted px-1 py-0.5 text-[0.625rem] font-mono sm:inline">
-              {/* FP24-II: useKeyboard's `meta:true` matches Cmd on macOS,
-                  Ctrl on Windows, Super on Linux. The kbd label adapts so
-                  Linux/Windows users see "Ctrl+K" instead of the macOS
-                  glyph for a key that doesn't fire the chord on their
-                  platform. */}
+              {/* useKeyboard's `meta:true` takes Cmd or Ctrl on any
+                  platform; the label shows the key this platform's
+                  users expect. */}
               {typeof navigator !== "undefined" &&
               /Mac|iPhone|iPad/i.test(navigator.platform)
                 ? strings.cmdK.shortcutMac
