@@ -11,7 +11,7 @@ import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from mame_curator.copy.bios import resolve_bios_dependencies
 from mame_curator.copy.controller import CopyController
@@ -125,31 +125,50 @@ def _run_copy(
             break
         _copy_item(plan, short, role, state=state, on_progress=on_progress, data_dir=data_dir)
 
-    # A cancel means no OVERWRITE clear-out.
-    if (
-        plan.conflict_strategy is ConflictStrategy.OVERWRITE
-        and plan.delete_existing_zips
-        and not plan.dry_run
-        and not ctl.should_cancel()
-    ):
-        recycle_unwritten_zips(plan, state, data_dir=data_dir)
-
+    # mame-curator-1274: the cancel is read once, here. A cancel after this
+    # point does not stop the run's finish.
     cancelled_mid = ctl.should_cancel()
-    if cancelled_mid and ctl.recycle_partial and not plan.dry_run:
-        recycle_partial_copy(state, data_dir=data_dir)
-
-    # Write playlist (skip when dry-run or cancelled-mid-flight).
-    if not plan.dry_run and not cancelled_mid:
-        # Only replacements that arrived are recorded, so only their old
-        # entries leave the playlist (mame-curator-1230).
-        replaced = frozenset(r.old_short for r in state.overwritten)
-        old_items = kept_playlist["items"] if kept_playlist is not None else []
-        entries, kept = build_playlist_entries(
-            plan, state.succeeded, state.skipped, old_items, replaced
-        )
-        write_lpl(plan.playlist_file, entries, kept=kept, base=kept_playlist)
+    if cancelled_mid:
+        # Nothing old was moved and the playlist is not written, so the old
+        # playlist still names files that are there, and no entry was replaced.
+        state.overwritten.clear()
+        if ctl.recycle_partial and not plan.dry_run:
+            recycle_partial_copy(state, data_dir=data_dir)
+    elif not plan.dry_run:
+        _write_playlist(plan, state, kept_playlist)
+        # Old files go only after the new playlist is written, so a failed
+        # write leaves the old playlist naming files still there.
+        if plan.conflict_strategy is ConflictStrategy.OVERWRITE and plan.delete_existing_zips:
+            recycle_unwritten_zips(plan, state, data_dir=data_dir)
+        _recycle_replaced(plan, state, data_dir=data_dir)
 
     return finish_report(plan, state, plan_summary, cancelled=cancelled_mid, data_dir=data_dir)
+
+
+def _write_playlist(plan: CopyPlan, state: RunState, kept_playlist: dict[str, Any] | None) -> None:
+    """Write the run's playlist; only replacements that arrived drop their old entries.
+
+    Only arrived replacements are recorded (mame-curator-1230).
+    """
+    replaced = frozenset(r.old_short for r in state.overwritten)
+    old_items = kept_playlist["items"] if kept_playlist is not None else []
+    entries, kept = build_playlist_entries(
+        plan, state.succeeded, state.skipped, old_items, replaced
+    )
+    write_lpl(plan.playlist_file, entries, kept=kept, base=kept_playlist)
+
+
+def _recycle_replaced(plan: CopyPlan, state: RunState, *, data_dir: Path) -> None:
+    """REPLACE_AND_RECYCLE: move each replaced game's old zip, after the playlist is written."""
+    for record in state.overwritten:
+        decision = plan.append_decisions.get(record.new_short)
+        if decision is None or decision.kind is not AppendDecisionKind.REPLACE_AND_RECYCLE:
+            continue
+        if not is_safe_short_name(record.old_short):
+            continue  # warned when the replacement was recorded
+        old_zip = zip_path(plan.dest_dir, record.old_short)
+        if old_zip.exists():
+            recycle_and_record(old_zip, "REPLACE_AND_RECYCLE", state, data_dir=data_dir)
 
 
 def _record_unfinished(
@@ -230,7 +249,7 @@ def _copy_item(
     # The old version goes only once the new one is in place, so a failed
     # copy never loses the game (mame-curator-1230).
     if decision is not None and arrived:
-        _replace_existing(plan, short, decision, state=state, data_dir=data_dir)
+        _replace_existing(short, decision, state=state)
 
 
 def _append_decision(plan: CopyPlan, short: str, role: _Role) -> AppendDecision | None:
@@ -247,17 +266,12 @@ def _append_decision(plan: CopyPlan, short: str, role: _Role) -> AppendDecision 
     return plan.append_decisions.get(short)
 
 
-def _replace_existing(
-    plan: CopyPlan,
-    short: str,
-    decision: AppendDecision,
-    *,
-    state: RunState,
-    data_dir: Path,
-) -> None:
-    """REPLACE / REPLACE_AND_RECYCLE: record the replaced entry, recycle its zip if asked.
+def _replace_existing(short: str, decision: AppendDecision, *, state: RunState) -> None:
+    """REPLACE / REPLACE_AND_RECYCLE: record the replaced entry.
 
     Without `replaces`, no record is made (the winner still copies normally).
+    The old zip is recycled by `_recycle_replaced`, after the playlist is
+    written (mame-curator-1274).
     """
     if decision.replaces is None:
         return
@@ -265,12 +279,6 @@ def _replace_existing(
     state.overwritten.append(OverwriteRecord(old_short=replaced_short, new_short=short))
     if not is_safe_short_name(replaced_short):
         state.warnings.append(f"not recycling {replaced_short!r}: not a plain game name")
-        return
-    if decision.kind is not AppendDecisionKind.REPLACE_AND_RECYCLE:
-        return
-    old_zip = zip_path(plan.dest_dir, replaced_short)
-    if old_zip.exists() and not plan.dry_run:
-        recycle_and_record(old_zip, "REPLACE_AND_RECYCLE", state, data_dir=data_dir)
 
 
 def _copy_file(

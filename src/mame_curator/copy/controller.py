@@ -61,10 +61,13 @@ class CopyController:
             self._resume_event.set()
 
     def cancel(self, *, recycle_partial: bool = False) -> None:
-        """Sticky cancel; wakes any paused waiter so it can exit."""
+        """Sticky cancel; wakes any paused waiter so it can exit.
+
+        A recycle request is sticky too: a later cancel cannot turn it off.
+        """
         with self._lock:
             self._cancel_flag = True
-            self._recycle_partial = recycle_partial
+            self._recycle_partial = self._recycle_partial or recycle_partial
             self._state = CopyControlState.CANCELLING
             self._resume_event.set()
 

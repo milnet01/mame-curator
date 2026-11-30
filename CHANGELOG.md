@@ -17,6 +17,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-11-30 Fixed — How a copy run ends (mame-curator-1274)
+
+- **A cancelled copy, or one whose playlist cannot be saved, no longer leaves the playlist naming games moved to the recycle bin.**
+  Old games are now recycled only after the new playlist is saved, and a
+  cancelled copy recycles no old game.
+
+- **Clearing the drive keeps the old file of a game or BIOS the copy could not copy.**
+  Before, a BIOS whose new copy failed was removed, which left every game
+  that needs it unplayable.
+
+- **A second Cancel no longer undoes a request to remove the copied files, and a game named twice is copied once.**
+
 ### 2026-11-30 Fixed — The 2026-11-30 code review's serious findings (mame-curator-1273)
 
 - **"Why this version?" no longer names a version your filters removed.**

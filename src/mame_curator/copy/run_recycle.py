@@ -8,7 +8,7 @@ from pathlib import Path
 from mame_curator.copy.errors import CopyError
 from mame_curator.copy.recyclebin import recycle_file
 from mame_curator.copy.run_state import RunState
-from mame_curator.copy.types import CopyOutcome, CopyOutcomeStatus, CopyPlan, RecycleRecord
+from mame_curator.copy.types import CopyOutcome, CopyPlan, RecycleRecord
 
 logger = logging.getLogger(__name__)
 
@@ -34,12 +34,11 @@ def recycle_and_record(path: Path, reason: str, state: RunState, *, data_dir: Pa
 
 
 def recycle_unwritten_zips(plan: CopyPlan, state: RunState, *, data_dir: Path) -> None:
-    """OVERWRITE with delete_existing_zips: recycle every dest zip this run did not write."""
-    # Idempotently skipped files are this run's files too (already
-    # present and current); recycling them would leave the new
-    # playlist pointing at missing zips.
-    ours = [*state.succeeded]
-    ours += [o for o in state.skipped if o.status is CopyOutcomeStatus.SKIPPED_IDEMPOTENT]
+    """OVERWRITE with delete_existing_zips: recycle every dest zip the plan does not name."""
+    # Every planned file is this run's: one copied or already current is in
+    # the new playlist, and one that failed or had no source keeps its old
+    # copy, which may be a BIOS the copied games need (mame-curator-1274).
+    ours = [*state.succeeded, *state.skipped, *state.failed]
     wrote = {o.dst.name for o in ours}
     # mame-curator-1137: a FAT or exFAT drive may list a file this run wrote
     # under the old entry's spelling (`Pacman.zip` for `pacman.zip`), so a

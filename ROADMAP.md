@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: mame-curator=1284 -->
+<!-- ants-roadmap-id-high-water: mame-curator=1285 -->
 
 <!-- mame-roadmap-format: 1 -->
 
@@ -5345,7 +5345,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).
   Lanes: backend, frontend.
 
-- 📋 [mame-curator-1274] **Fix the copy run's ordering and clear-out findings from the 2026-11-30 code review.**
+- ✅ [mame-curator-1274] **Fix the copy run's ordering and clear-out findings from the 2026-11-30 code review.**
   Group `copy-run` of the 2026-11-30 review-code run.
   Quotes, premises and suggested fixes are in the lane files at
   /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-11-30/
@@ -5358,6 +5358,16 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   - RC30-01-9 [LOW] copy/controller.py:67: second cancel overwrites recycle_partial
   - RC30-01-10 [LOW] copy/runner.py:120: duplicate winners not deduplicated; report lists not disjoint, duplicate playlist entries
   - RC30-01-11 [LOW] copy/run_recycle.py:81: doc side: completeness invariant does not exempt CANCELLED reports
+  Resolved 2026-11-30, all seven fixed. The run's ending is decided by one
+  cancel read after the last file; a run not cancelled writes the playlist
+  first, then the OVERWRITE clear-out and the REPLACE_AND_RECYCLE moves
+  (RC30-01-1, -2, -3). A cancelled run moves no old file and reports no
+  overwritten entries. The clear-out spares every planned file's zip
+  (RC30-01-5, per the user's ruling). A recycle request survives a later
+  cancel (RC30-01-9). CopyPlan drops a repeated winner (RC30-01-10).
+  copy/spec.md amended, cancelled reports included (RC30-01-11). Tests:
+  tests/copy/test_mame_curator_1274_copy_run_order.py. The sweep found a
+  neighbouring older defect, filed as mame-curator-1285.
   **Layman:** Make a copy that is cancelled or fails part-way leave the playlist and your games in a safe state.
   Kind: review-fix.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).
@@ -5525,6 +5535,21 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Kind: review-fix.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).
   Lanes: frontend.
+
+- 📋 [mame-curator-1285] **Stop a cancel's partial recycle removing a zip the old playlist still names.**
+  Found next door while sweeping mame-curator-1274; it predates that fix.
+  copy/run_recycle.py recycle_partial_copy recycles every SUCCEEDED
+  outcome. A SUCCEEDED copy can have replaced an older, different zip of
+  the same name already at the destination (copy_one overwrites it when
+  the idempotency test fails). A cancelled run writes no playlist, so the
+  old playlist still names that zip, which is now in the recycle bin.
+  Not fixed in 1274: it needs a decision. The old version is already
+  gone once copy_one replaced it, so the choices are to keep such a file
+  on a recycle_partial cancel, or to drop its entry from the old playlist.
+  **Layman:** Cancelling a copy and asking to remove what it copied can still take away a game the old playlist lists.
+  Kind: review-fix.
+  Source: close-findings sweep of mame-curator-1274, 2026-11-30.
+  Lanes: backend.
 
 ## Considered / under research (no target date)
 

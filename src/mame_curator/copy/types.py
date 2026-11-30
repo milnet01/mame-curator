@@ -13,7 +13,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Discriminator
+from pydantic import BaseModel, ConfigDict, Discriminator, field_validator
 
 from mame_curator.parser.listxml import BIOSChainEntry
 from mame_curator.parser.models import Machine
@@ -185,6 +185,12 @@ class CopyPlan(BaseModel):
     append_decisions: dict[str, AppendDecision] = {}
     delete_existing_zips: bool = False
     dry_run: bool = False
+
+    @field_validator("winners")
+    @classmethod
+    def _drop_repeated_winners(cls, winners: tuple[str, ...]) -> tuple[str, ...]:
+        """A winner named twice is kept once, at its first place (mame-curator-1274)."""
+        return tuple(dict.fromkeys(winners))
 
     @property
     def playlist_file(self) -> Path:

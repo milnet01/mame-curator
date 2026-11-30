@@ -188,7 +188,7 @@ When `plan.playlist_file` exists at preflight time, the caller (CLI or API) choo
 | Strategy | Behaviour |
 |---|---|
 | `APPEND` | Merge new entries into existing playlist; per-entry conflicts (below) resolved per `plan.append_decisions: dict[str, AppendDecision]` |
-| `OVERWRITE` | Discard existing playlist entirely; if `plan.delete_existing_zips=True`, every existing dest `.zip` this run did not copy or find already current (`SKIPPED_IDEMPOTENT`) is moved to the recycle bin, and one that cannot be moved stays and becomes a report warning. A file counts as this run's by name or by being the same file, since a FAT or exFAT drive may list it under an old entry's spelling (mame-curator-1137); new entries written |
+| `OVERWRITE` | Discard existing playlist entirely; if `plan.delete_existing_zips=True`, every existing dest `.zip` the plan does not name is moved to the recycle bin once the new playlist is written. A planned file that failed or had no source keeps its old copy, which may be a BIOS the copied games need (mame-curator-1274). One that cannot be moved stays and becomes a report warning. A file counts as planned by name or by being the same file, since a FAT or exFAT drive may list it under an old entry's spelling (mame-curator-1137); new entries written |
 | `CANCEL` | `run_copy` returns `CopyReport.status = CANCELLED_PLAYLIST_CONFLICT`; no writes; no recycling. The exception is a no-op re-run, which goes ahead: every winner is already at dest (`already_copied`) and every entry of the existing playlist names a winner. A re-run with fewer winners is not a no-op, since the rewrite would drop the others (mame-curator-1230). The API's `check_playlist_conflict` applies the same test before the worker starts. |
 
 For `APPEND`, each new winner is checked against the existing entries (matched by `path` basename, i.e. short-name + `.zip`):
@@ -217,7 +217,7 @@ Semantics:
 
 - `KEEP_EXISTING` — winner is recorded in `CopyReport.skipped_existing_version`; not copied; existing playlist entry untouched. `replaces` is ignored.
 - `REPLACE` — winner is copied (atomic); old playlist entry (matched by `replaces`) is replaced with new; **old `.zip` stays on disk untouched** (per design § 6.4 — explicit confirmation is required to delete). `replaces` is required.
-- `REPLACE_AND_RECYCLE` — winner is copied (atomic); **only once it is at dst** (copied, or already current) is the old playlist entry (matched by `replaces`) replaced and the old `.zip` (`<replaces>.zip`) moved; a failed copy leaves both (mame-curator-1230). The old `.zip` is moved to `data/recycle/<session_id>/<old-short>.zip`; recycled file recorded in `CopyReport.recycled` and one `file_recycled` activity event is emitted. `replaces` is required. An old `.zip` that cannot be moved, for any reason including a refused recycle lock, stays where it is and becomes a report warning; the winner is still copied (mame-curator-1192).
+- `REPLACE_AND_RECYCLE` — winner is copied (atomic); **only once it is at dst** (copied, or already current) is the old playlist entry (matched by `replaces`) replaced and the old `.zip` (`<replaces>.zip`) moved; a failed copy leaves both (mame-curator-1230). The move waits until the new playlist is written, and a cancelled run makes none (mame-curator-1274). The old `.zip` is moved to `data/recycle/<session_id>/<old-short>.zip`; recycled file recorded in `CopyReport.recycled` and one `file_recycled` activity event is emitted. `replaces` is required. An old `.zip` that cannot be moved, for any reason including a refused recycle lock, stays where it is and becomes a report warning; the winner is still copied (mame-curator-1192).
 
 **Caller responsibility for conflict detection.** Same-parent-group cross-version conflict detection requires the cloneof map (P02 produces it; the runner does not carry it). The CLI / API caller is responsible for:
 
@@ -312,8 +312,9 @@ Contract (testable per `test_pause_holds_at_file_boundary`, `test_cancel_with_ke
 - **Cancel transitions to `CANCELLING`** which `run_copy` checks via `controller.should_cancel()` after each `copy_one` (and inside `wait_if_paused`). On cancel:
   - `recycle_partial=False` (default): copies completed so far stay; `run_copy` returns `CopyReport.status = CANCELLED`; no recycling.
   - `recycle_partial=True`: every successfully-copied file from the current session is moved to recycle (via `recycle_file(reason="CANCELLED_RECYCLE_PARTIAL")`); report records the recycled set; one `copy_aborted` activity event with `details.recycled_count = N`. A file that cannot be moved stays at the destination, stays in `succeeded`, and becomes a report warning (mame-curator-1230).
+- **How the run ends is decided once, by reading the cancel after the last file** (mame-curator-1274). A cancel after that point does not stop the run. A run not cancelled writes its playlist first and recycles old files after, so a failed write leaves the old playlist naming files still there. A cancelled run writes no playlist and moves no old file, so its report's `overwritten` is empty.
 - **No mid-file cancellation** — design constraint. A `KeyboardInterrupt` mid-`copy_one` is the only way to stop in-flight; the `.tmp` is cleaned up but the rest of the session is left in whatever state it reached.
-- **Threading discipline** — `CopyController` is thread-safe via the `threading.Event`. Concurrent `pause()` and `resume()` calls collapse to "last call wins" by design. `cancel()` is sticky — it cannot be undone (a sticky `_cancel_flag: bool` set once and never cleared).
+- **Threading discipline** — `CopyController` is thread-safe via the `threading.Event`. Concurrent `pause()` and `resume()` calls collapse to "last call wins" by design. `cancel()` is sticky — it cannot be undone (a sticky `_cancel_flag: bool` set once and never cleared). So is its recycle request: a later `cancel()` without `recycle_partial` does not turn it off (mame-curator-1274).
 
 ## Activity log
 
@@ -409,7 +410,7 @@ class CopyReport(BaseModel):
     warnings: tuple[str, ...]                         # BIOSResolutionWarnings + preflight non-fatals + override warnings
 ```
 
-**Completeness invariant** (testable per `test_copy_report_completeness`): every entry of `plan.winners | bios_set` appears in exactly one of `succeeded`, `skipped`, or `failed`. The lists are disjoint and their union covers the plan. An `ERROR` report is the exception: it lists only the files finished before the crash.
+**Completeness invariant** (testable per `test_copy_report_completeness`): every entry of `plan.winners | bios_set` appears in exactly one of `succeeded`, `skipped`, or `failed`. The lists are disjoint and their union covers the plan. Two exceptions: an `ERROR` report lists only the files finished before the crash, and a cancelled report (`CANCELLED`, `CANCELLED_PLAYLIST_CONFLICT`) only the files reached, less those a `recycle_partial` cancel moved, which are in `recycled`.
 
 **Sorting**: every tuple is sorted in canonical order (`short_name` for outcomes, `path` for recycle records, the replaced short name for overwrite records) for byte-identical determinism; the `ERROR` report too, which also carries `chd_missing` (mame-curator-1230).
 
@@ -422,7 +423,7 @@ The input to `run_copy`:
 ```python
 class CopyPlan(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
-    winners: tuple[str, ...]                          # from FilterResult.winners (post-session-slice)
+    winners: tuple[str, ...]                          # from FilterResult.winners (post-session-slice); a repeat is dropped
     machines: dict[str, Machine]                      # for description -> .lpl label
     bios_chain: dict[str, BIOSChainEntry]             # from parse_listxml(...).bios_chain
     chd_required: frozenset[str]                      # from parse_listxml(...).disks
