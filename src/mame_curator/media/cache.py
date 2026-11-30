@@ -25,6 +25,7 @@ from urllib.parse import urlparse
 import httpx
 
 from mame_curator._atomic import fsync_parent_dir
+from mame_curator._http import BodyTooLarge, refused_scheme, stream_capped
 
 logger = logging.getLogger(__name__)
 
@@ -33,8 +34,6 @@ logger = logging.getLogger(__name__)
 # for fanart while putting a hard ceiling on accidental OOMs from a
 # misconfigured or malicious upstream.
 DEFAULT_MAX_BYTES = 16 * 1024 * 1024
-
-_ALLOWED_URL_SCHEMES = frozenset({"http", "https"})
 
 # mame-curator-1225: the cached file's suffix picks the MIME type it is served
 # with, and the URL comes from upstream JSON. Only picture suffixes survive, so
@@ -124,15 +123,11 @@ async def fetch_with_cache(
     before any network call; caps the body at ``max_bytes`` (default
     16 MiB) — both abort with ``MediaFetchError``; streams chunks
     straight to the tmp file instead of buffering ``resp.content``.
-    Mirrors the streaming-cap pattern from ``downloads.py`` (same
-    ``BodyTooLarge: …`` log-line prefix; control flow differs because
-    media has no mirror list — failures raise immediately).
+    The scheme guard and the capped stream are ``_http``'s, shared with
+    ``downloads.py``; media has no mirror list, so failures raise at once.
     """
-    # FP27 B4: scheme check first, before any I/O. file:// / data: /
-    # ftp: URLs would otherwise be processed by httpx and might leak
-    # filesystem-path semantics.
-    scheme = urlparse(url).scheme
-    if scheme not in _ALLOWED_URL_SCHEMES:
+    scheme = refused_scheme(url)
+    if scheme is not None:
         raise MediaFetchError(f"unsupported scheme: {scheme!r} for {url!r}")
 
     path = cache_path_for(url, cache_dir)
@@ -175,7 +170,6 @@ async def download_into(
         path.parent.mkdir(parents=True, exist_ok=True)
         fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
         tmp = Path(tmp_name)
-        total = 0
         with os.fdopen(fd, "wb") as out:
             async with client.stream("GET", url) as resp:
                 if resp.status_code == 404:
@@ -184,13 +178,11 @@ async def download_into(
                     raise MediaFetchError(f"upstream {resp.status_code} for {url!r}")
                 if accept is not None:
                     accept(resp, url)
-                async for chunk in resp.aiter_bytes(chunk_size=64 * 1024):
-                    total += len(chunk)
-                    if total > max_bytes:
-                        msg = f"BodyTooLarge: {url}: streamed {total} bytes exceeds cap {max_bytes}"
-                        logger.warning("media/cache: %s", msg)
-                        raise MediaFetchError(msg)
-                    out.write(chunk)
+                try:
+                    total = await stream_capped(resp, out, url=url, max_bytes=max_bytes)
+                except BodyTooLarge as exc:
+                    logger.warning("media/cache: %s", exc)
+                    raise MediaFetchError(str(exc)) from exc
             out.flush()
             os.fsync(out.fileno())
         if total == 0:

@@ -23,6 +23,7 @@ from mame_curator.media import (
     Kind,
     MediaSource,
     MediaSourceRegistry,
+    SourceDeps,
     SourceDisabledFlag,
     TokenBucket,
     build_registry,
@@ -299,16 +300,22 @@ def _limiter() -> TokenBucket:
     return TokenBucket(rate=10.0, capacity=10)
 
 
-def test_build_registry_constructs_configured_plus_baseline(tmp_path: Path) -> None:
-    """``build_registry`` builds the named sources + the libretro baseline."""
-    reg = build_registry(
-        configured=("arcadeDB",),
+def _deps(tmp_path: Path) -> SourceDeps:
+    return SourceDeps(
         cache_dir=tmp_path,
         arcadedb_limiter=_limiter(),
         wikipedia_limiter=_limiter(),
         mobygames_limiter=_limiter(),
         mobygames_disabled=SourceDisabledFlag(),
         snap_dir=tmp_path / "snaps",
+    )
+
+
+def test_build_registry_constructs_configured_plus_baseline(tmp_path: Path) -> None:
+    """``build_registry`` builds the named sources + the libretro baseline."""
+    reg = build_registry(
+        configured=("arcadeDB",),
+        deps=_deps(tmp_path),
     )
     # arcadeDB covers boxart; libretro auto-appended.
     assert [s.name for s in reg.chain_for("boxart")] == ["arcadeDB", "libretro"]
@@ -325,12 +332,7 @@ def test_build_registry_omits_unconfigured_mobygames(
     with caplog.at_level(logging.WARNING):
         reg = build_registry(
             configured=("libretro",),
-            cache_dir=tmp_path,
-            arcadedb_limiter=_limiter(),
-            wikipedia_limiter=_limiter(),
-            mobygames_limiter=_limiter(),
-            mobygames_disabled=SourceDisabledFlag(),
-            snap_dir=tmp_path / "snaps",
+            deps=_deps(tmp_path),
         )
     assert [s.name for s in reg.chain_for("boxart")] == ["libretro"]
     assert not any("MobyGames" in r.message for r in caplog.records)

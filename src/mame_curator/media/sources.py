@@ -135,7 +135,7 @@ class ProgettoSnapsSource:
     ``file://`` URL when ``<snap_dir>/<machine.name>.png`` exists, else
     ``None``. The orchestrator's ``file://`` short-circuit (P10 spec §
     "Orchestrator amendment") returns the path directly without routing
-    through ``fetch_with_cache`` (whose ``_ALLOWED_URL_SCHEMES`` guard
+    through ``fetch_with_cache`` (whose http/https scheme guard
     rejects ``file://`` by design).
 
     ``disabled_reason`` is set at construction if ``snap_dir`` doesn't

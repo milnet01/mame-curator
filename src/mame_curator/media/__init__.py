@@ -64,8 +64,8 @@ P10 chunk 7 (registry + orchestrator):
 - ``resolve_image`` — the orchestrator: walks the chain, serves the first
   hit, handles the ``file://`` short-circuit for the local snap pack.
 - ``build_registry`` — composition root that constructs the configured
-  sources with the app-state limiters + disabled flag injected. Both live
-  in ``resolve.py``.
+  sources from one ``SourceDeps`` (the app-state limiters, disabled flag and
+  folders). Both live in ``resolve.py``.
 
 P10 chunk 8 (Wikipedia flavor-text endpoint):
 
@@ -120,7 +120,12 @@ from mame_curator.media.mobygames import (
     mobygames_key_path,
 )
 from mame_curator.media.rate_limit import MediaRateLimited, TokenBucket
-from mame_curator.media.resolve import build_all_sources, build_registry, resolve_image
+from mame_curator.media.resolve import (
+    SourceDeps,
+    build_all_sources,
+    build_registry,
+    resolve_image,
+)
 from mame_curator.media.sources import (
     ArcadeDBSource,
     Kind,
@@ -165,6 +170,7 @@ __all__ = [
     "MobyGamesSource",
     "ProgettoSnapsSource",
     "RetroArchThumbnailsSource",
+    "SourceDeps",
     "SourceDisabledFlag",
     "TokenBucket",
     "WikipediaExtract",

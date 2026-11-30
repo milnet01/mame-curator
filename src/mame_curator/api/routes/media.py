@@ -33,6 +33,7 @@ from mame_curator.media import (
     MediaError,
     MediaSource,
     MediaSourceRegistry,
+    SourceDeps,
     WikipediaExtract,
     build_all_sources,
     build_registry,
@@ -85,16 +86,14 @@ async def media_wiki(
         return None
 
 
-def request_registry(request: Request, world: WorldState) -> MediaSourceRegistry:
-    """The configured sources for one request, sharing the app's rate limits.
+def _source_deps(request: Request, world: WorldState) -> SourceDeps:
+    """The sources' dependencies for one request, sharing the app's rate limits.
 
     P10 chunk 7: per-source token buckets + the MobyGames disabled flag live
-    on app.state (process-wide); build_registry injects them into the
-    per-request source instances. The media proxy and the picture routes
-    (mame-curator-1146) both build their chain here.
+    on app.state (process-wide). The configured registry and the readiness
+    list both build from this, so they read the same folders and key.
     """
-    return build_registry(
-        configured=world.config.media.sources,
+    return SourceDeps(
         cache_dir=world.config.media.cache_dir,
         arcadedb_limiter=request.app.state.arcadedb_limiter,
         wikipedia_limiter=request.app.state.wikipedia_limiter,
@@ -110,6 +109,15 @@ def request_registry(request: Request, world: WorldState) -> MediaSourceRegistry
         esde_media_dir=world.config.media.esde_media_dir,
         retroarch_thumbnails_dir=world.config.media.retroarch_thumbnails_dir,
     )
+
+
+def request_registry(request: Request, world: WorldState) -> MediaSourceRegistry:
+    """The configured sources for one request.
+
+    The media proxy and the picture routes (mame-curator-1146) both build
+    their chain here.
+    """
+    return build_registry(configured=world.config.media.sources, deps=_source_deps(request, world))
 
 
 def require_in_chain(registry: MediaSourceRegistry, source: str, kind: Kind) -> None:
@@ -275,22 +283,7 @@ def media_sources(request: Request, world: WorldState = Depends(get_world)) -> S
     sources in ``media.sources`` order first, then any unconfigured known
     sources alphabetised.
     """
-    sources = build_all_sources(
-        cache_dir=world.config.media.cache_dir,
-        arcadedb_limiter=request.app.state.arcadedb_limiter,
-        wikipedia_limiter=request.app.state.wikipedia_limiter,
-        mobygames_limiter=request.app.state.mobygames_limiter,
-        mobygames_disabled=request.app.state.mobygames_disabled,
-        # mame-curator-1081: readiness must reflect the configured pack folder
-        # too, else Settings → Media shows progettoSnaps disabled while the
-        # media-proxy route (which now reads snaps_dir) serves it, or vice versa.
-        snap_dir=world.config.media.snaps_dir / "snap",
-        # mame-curator-1105: read the key from the config's data dir.
-        secrets_dir=world.data_dir / "secrets",
-        # mame-curator-1126: art ES-DE / RetroArch already scraped.
-        esde_media_dir=world.config.media.esde_media_dir,
-        retroarch_thumbnails_dir=world.config.media.retroarch_thumbnails_dir,
-    )
+    sources = build_all_sources(_source_deps(request, world))
     configured = world.config.media.sources
     ordered = [n for n in configured if n in sources]
     ordered += sorted(n for n in sources if n not in configured)

@@ -72,7 +72,7 @@ Source files under `src/mame_curator/media/`:
 | `wikipedia_image.py` | `WikipediaImageSource`: the game's page's infobox image, boxart only (mame-curator-1255). Own file for the same size cap. |
 | `wikipedia.py` | `WikipediaExtract` (frozen), `resolve_wikipedia_extract`. |
 | `wikipedia_titles.py` | `candidate_titles`, `is_game_page`, `_canonicalise_wikipedia_title`, `_WIKIPEDIA_REST_SUMMARY_BASE`: which page is a game's, for both Wikipedia lookups (mame-curator-1140). Own file for the same size cap. |
-| `resolve.py` | `resolve_image` (orchestrator), `answer_from` (one prepared source's answer), `build_registry`, `build_all_sources`. The composition root — constructs concrete sources with injected deps. |
+| `resolve.py` | `resolve_image` (orchestrator), `answer_from` (one prepared source's answer), `SourceDeps`, `build_registry`, `build_all_sources`. The composition root — constructs concrete sources with injected deps. |
 | `misses.py` | `resolve_image_remembered`, `forget_misses`, `miss_marker`, `MISS_DAYS` (mame-curator-1143). |
 | `candidates.py` | `resolve_pair`, `resolve_image_found`, `list_candidates`, `LIMITED_SOURCES`, `Found`, `CandidateList`, `file_digest` (mame-curator-1146). |
 | `__init__.py` | Re-exports the public surface; defines `_build_user_agent`. |
@@ -103,6 +103,7 @@ Re-exported from `mame_curator.media.__init__` (`__all__`):
 | `MISS_DAYS` | `int` | `misses.py` |
 | `Found` / `CandidateList` | frozen dataclasses | `candidates.py` |
 | `file_digest` | function | `candidates.py` |
+| `SourceDeps` | frozen dataclass | `resolve.py` |
 | `build_registry` | function | `resolve.py` |
 | `build_all_sources` | function | `resolve.py` |
 | `resolve_wikipedia_extract` | async function | `wikipedia.py` |
@@ -357,21 +358,30 @@ non-essential), means no page by that title, and the next title is tried.
 A `JSONDecodeError` **raises** `MediaFetchError` after unlinking the poisoned
 slot (parse-before-trust — see § "Source contracts" for the full two-class model).
 
-### `build_registry(*, configured, cache_dir, arcadedb_limiter, wikipedia_limiter, mobygames_limiter, mobygames_disabled, snap_dir=_DEFAULT_SNAP_DIR) -> MediaSourceRegistry`
+### `SourceDeps`
+
+A frozen dataclass holding what the composition root injects into the
+concrete sources: `cache_dir`, the three token buckets (`arcadedb_limiter`,
+`wikipedia_limiter`, `mobygames_limiter`), the `mobygames_disabled` flag,
+`snap_dir` (default `_DEFAULT_SNAP_DIR`), `secrets_dir` (default
+`data/secrets`), and `esde_media_dir` / `retroarch_thumbnails_dir` (default
+`None`, which leaves those sources off). The API route builds one per request
+from `app.state` and the config, passing `world.config.media.snaps_dir /
+"snap"` so the progettoSnaps read-path tracks the configured pack folder
+(mame-curator-1081), and the two scraped-art folders the same way
+(mame-curator-1126). The configured registry and the readiness list are both
+built from that one value.
+
+### `build_registry(*, configured, deps) -> MediaSourceRegistry`
 
 The composition root for the image chain. Constructs **only** the sources
-named in `configured` (∪ the `libretro` baseline), injecting the app-state
-limiters + the `SourceDisabledFlag`, and wraps them in a `MediaSourceRegistry`.
-Building only the configured subset means dropping `mobyGames` from
-`media.sources` also suppresses its keyless-startup WARNING. Keeping the
-factory in `media/` (deps passed explicitly) honours the anti-jump rule.
-`snap_dir` defaults to `_DEFAULT_SNAP_DIR` for direct callers, but the API
-route passes `world.config.media.snaps_dir / "snap"` so the progettoSnaps
-read-path tracks the configured pack folder (mame-curator-1081). It passes
-`media.esde_media_dir` and `media.retroarch_thumbnails_dir` the same way
-(mame-curator-1126); both default to `None`, which leaves those sources off.
+named in `configured` (∪ the `libretro` baseline) from `deps`, and wraps them
+in a `MediaSourceRegistry`. Building only the configured subset means dropping
+`mobyGames` from `media.sources` also suppresses its keyless-startup WARNING.
+Keeping the factory in `media/` (deps passed explicitly) honours the anti-jump
+rule.
 
-### `build_all_sources(*, cache_dir, arcadedb_limiter, wikipedia_limiter, mobygames_limiter, mobygames_disabled, snap_dir=_DEFAULT_SNAP_DIR) -> dict[str, MediaSource]`
+### `build_all_sources(deps) -> dict[str, MediaSource]`
 
 Constructs **every** known source regardless of config — the readiness
 endpoint must report every source's real state, including ones the user

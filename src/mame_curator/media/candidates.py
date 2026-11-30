@@ -16,21 +16,27 @@ import hashlib
 import logging
 from dataclasses import dataclass
 from pathlib import Path
+from typing import get_args
 
 import httpx
 
 from mame_curator.media import resolve as _resolve
 from mame_curator.media.cache import MediaFetchError
+from mame_curator.media.mobygames import MobyGamesSource
 from mame_curator.media.rate_limit import MediaRateLimited
-from mame_curator.media.sources import Kind, MediaSource, MediaSourceRegistry
+from mame_curator.media.sources import ArcadeDBSource, Kind, MediaSource, MediaSourceRegistry
+from mame_curator.media.wikipedia_image import WikipediaImageSource
 from mame_curator.parser.models import Machine
 
 logger = logging.getLogger(__name__)
 
 # The sources with a token bucket: each `prepare` spends from a limit.
-LIMITED_SOURCES: frozenset[str] = frozenset({"arcadeDB", "wikipediaImage", "mobyGames"})
+LIMITED_SOURCES: frozenset[str] = frozenset(
+    {ArcadeDBSource.name, WikipediaImageSource.name, MobyGamesSource.name}
+)
 
-_KINDS: tuple[Kind, ...] = ("boxart", "title", "snap")
+# Walked in `Kind`'s order: boxart, title, snap.
+_KINDS: tuple[Kind, ...] = get_args(Kind)
 
 
 @dataclass(frozen=True)
@@ -74,11 +80,13 @@ async def resolve_pair(
     candidate, or the upstream 404s. Raises ``MediaRateLimited`` and
     ``MediaFetchError``; callers decide.
     """
-    found = _in_chain(registry, source, kind)
-    if found is None:
+    chain_source = _in_chain(registry, source, kind)
+    if chain_source is None:
         return None
-    await found.prepare(machine, client=client)
-    return await _resolve.answer_from(found, machine, kind, cache_dir=cache_dir, client=client)
+    await chain_source.prepare(machine, client=client)
+    return await _resolve.answer_from(
+        chain_source, machine, kind, cache_dir=cache_dir, client=client
+    )
 
 
 async def resolve_image_found(

@@ -117,6 +117,12 @@ def test_media_sources_reads_configured_snaps_dir(client: Any, tmp_path: Path) -
     ps = _rows_by_name(client.get("/api/media/sources"))["progettoSnaps"]
     assert ps["enabled"] is False  # default path is no longer consulted
 
+    # The configured folder itself is not the pack: PNGs live under its snap/.
+    (tmp_path / "custom-snaps").mkdir()
+    (tmp_path / "custom-snaps" / "pacman.png").write_bytes(b"\x89PNG")
+    ps_parent = _rows_by_name(client.get("/api/media/sources"))["progettoSnaps"]
+    assert ps_parent["enabled"] is False
+
     # A pack at the CONFIGURED folder (custom-snaps/snap, CWD-relative) enables it.
     custom_snap = tmp_path / "custom-snaps" / "snap"
     custom_snap.mkdir(parents=True)

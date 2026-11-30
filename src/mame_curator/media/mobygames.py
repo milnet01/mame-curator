@@ -167,7 +167,7 @@ class MobyGamesSource:
             global _missing_key_warned
             if not _missing_key_warned:
                 _missing_key_warned = True
-                logger.warning("media/sources: MobyGames disabled — %s", _MOBYGAMES_NO_KEY_REASON)
+                logger.warning("media/mobygames: MobyGames disabled — %s", _MOBYGAMES_NO_KEY_REASON)
         else:
             self._api_key = key
             self.disabled_reason = None
@@ -198,7 +198,7 @@ class MobyGamesSource:
         # unusable for no security gain.
         if sys.platform != "win32" and st.st_mode & 0o077 != 0:
             logger.warning(
-                "media/sources: MobyGames key file %s has insecure mode %04o "
+                "media/mobygames: MobyGames key file %s has insecure mode %04o "
                 "(must be 0600); ignoring it",
                 keyfile,
                 stat.S_IMODE(st.st_mode),
@@ -212,7 +212,7 @@ class MobyGamesSource:
             # crash __init__ → build_registry → 500 every media request. Treat
             # an unreadable key the same as a missing one. (FP34 M1)
             logger.warning(
-                "media/sources: MobyGames key file %s is unreadable; ignoring it",
+                "media/mobygames: MobyGames key file %s is unreadable; ignoring it",
                 keyfile,
             )
             return None
@@ -260,7 +260,7 @@ class MobyGamesSource:
             if self._disabled_flag.reason is None:
                 self._disabled_flag.reason = _MOBYGAMES_BAD_KEY_REASON
                 logger.warning(
-                    "media/sources: MobyGames rejected the API key (HTTP %d); "
+                    "media/mobygames: MobyGames rejected the API key (HTTP %d); "
                     "disabling for this process — %s",
                     status,
                     _MOBYGAMES_BAD_KEY_REASON,
@@ -301,7 +301,9 @@ class MobyGamesSource:
             cache_file.parent.mkdir(parents=True, exist_ok=True)
             cache_file.write_text(json.dumps(body), encoding="utf-8")
         except OSError:
-            logger.warning("media/sources: could not cache a MobyGames response at %s", cache_file)
+            logger.warning(
+                "media/mobygames: could not cache a MobyGames response at %s", cache_file
+            )
 
     async def prepare(
         self,

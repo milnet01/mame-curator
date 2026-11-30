@@ -1,16 +1,16 @@
 """HTTP download primitive: sha256-verified, atomic, with retry and manual fallback.
 
-Used by P07 INI refresh and P08 setup wizard. The caller supplies the
-``httpx.AsyncClient`` (project convention — see ``media/cache.py``) so a single
-client is reused across many downloads.
+The caller supplies the ``httpx.AsyncClient`` (project convention — see
+``media/cache.py``) so a single client is reused across many downloads.
 
 Contract:
 
 - Returns the destination ``Path`` on success.
 - Returns ``ManualFallback`` (sentinel) on total failure — caller surfaces the
   URL to the user for manual download.
-- Atomic via ``_atomic.atomic_write_bytes`` — destination is never partially
-  written; checksum-failed bodies are dropped before any write happens.
+- Atomic: streams into a ``.tmp`` sibling, checks the sha256, then renames, so
+  the destination is never partially written. A body that fails the check has
+  its ``.tmp`` deleted and never reaches the destination.
 - Retry with exponential backoff on network errors; a checksum mismatch does
   NOT retry the same URL (a server serving the wrong file won't fix itself)
   but DOES try the next mirror.
@@ -26,28 +26,17 @@ import os
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import urlparse
 
 import httpx
 
 from mame_curator._atomic import fsync_parent_dir
+from mame_curator._http import ALLOWED_URL_SCHEMES, BodyTooLarge, refused_scheme, stream_capped
 
 logger = logging.getLogger(__name__)
-
-# FP20-F: schemes accepted by ``download()``. Everything else (file, data,
-# ftp, javascript, gopher, …) raises ``InvalidUrlError`` at function entry
-# before any ``httpx.AsyncClient.get`` call. A misconfigured transport
-# could otherwise let ``file://`` exfiltrate local content or ``data:``
-# inject arbitrary bodies.
-_ALLOWED_URL_SCHEMES = frozenset({"http", "https"})
 
 
 class DownloadError(Exception):
     """Base class for download failures."""
-
-
-class ChecksumMismatch(DownloadError):
-    """Downloaded file's sha256 didn't match the expected value."""
 
 
 class InvalidUrlError(DownloadError):
@@ -55,11 +44,11 @@ class InvalidUrlError(DownloadError):
 
 
 def _check_scheme(u: str) -> None:
-    scheme = urlparse(u).scheme.lower()
-    if scheme not in _ALLOWED_URL_SCHEMES:
+    scheme = refused_scheme(u)
+    if scheme is not None:
         raise InvalidUrlError(
             f"download(): URL scheme {scheme!r} not allowed (expected one of "
-            f"{sorted(_ALLOWED_URL_SCHEMES)}): {u!r}"
+            f"{sorted(ALLOWED_URL_SCHEMES)}): {u!r}"
         )
 
 
@@ -142,35 +131,19 @@ async def download(
                         except ValueError:
                             pass  # malformed header; fall through to streaming cap
                     # FP27 B3: stream chunks straight into the `.tmp`
-                    # sibling instead of buffering into RAM. Peak
-                    # working set drops from ~2x body size at the
-                    # prior `b"".join` call to ~chunk_size + httpx
-                    # overhead. Sha256 is verified incrementally as
-                    # bytes flow past.
+                    # sibling instead of buffering into RAM. Sha256 is
+                    # verified incrementally as bytes flow past.
                     hasher = hashlib.sha256() if sha256 is not None else None
-                    total = 0
-                    aborted = False
-                    tmp_handle = tmp.open("wb")
                     try:
-                        async for chunk in response.aiter_bytes(chunk_size=64 * 1024):
-                            total += len(chunk)
-                            if total > max_bytes:
-                                last_error = (
-                                    f"BodyTooLarge: {u}: streamed {total} "
-                                    f"bytes exceeds cap {max_bytes}"
-                                )
-                                logger.warning("downloads: %s", last_error)
-                                aborted = True
-                                break
-                            tmp_handle.write(chunk)
-                            if hasher is not None:
-                                hasher.update(chunk)
-                        if not aborted:
+                        with tmp.open("wb") as tmp_handle:
+                            await stream_capped(
+                                response, tmp_handle, url=u, max_bytes=max_bytes, hasher=hasher
+                            )
                             tmp_handle.flush()
                             os.fsync(tmp_handle.fileno())
-                    finally:
-                        tmp_handle.close()
-                    if aborted:
+                    except BodyTooLarge as e:
+                        last_error = str(e)
+                        logger.warning("downloads: %s", last_error)
                         with contextlib.suppress(OSError):
                             tmp.unlink(missing_ok=True)
                         break  # next mirror

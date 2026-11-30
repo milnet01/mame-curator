@@ -18,10 +18,10 @@ import contextlib
 import logging
 from collections.abc import Callable
 from pathlib import Path
-from urllib.parse import urlparse
 
 import httpx
 
+from mame_curator._http import refused_scheme
 from mame_curator.media.cache import (
     MediaFetchError,
     cache_path_for,
@@ -35,8 +35,6 @@ logger = logging.getLogger(__name__)
 # 5x headroom while putting a hard ceiling on accidental OOMs from a
 # misconfigured upstream that streams MB of HTML on a soft-404.
 DEFAULT_TEXT_MAX_BYTES = 256 * 1024
-
-_ALLOWED_URL_SCHEMES = frozenset({"http", "https"})
 
 
 __all__ = ["DEFAULT_TEXT_MAX_BYTES", "fetch_text_with_cache"]
@@ -62,8 +60,8 @@ async def fetch_text_with_cache(
     ``download_into``'s: a unique tmp file and ``os.replace``, so concurrent
     fetches of one URL never tear the slot.
     """
-    scheme = urlparse(url).scheme
-    if scheme not in _ALLOWED_URL_SCHEMES:
+    scheme = refused_scheme(url)
+    if scheme is not None:
         raise MediaFetchError(f"unsupported scheme: {scheme!r} for {url!r}")
 
     path = cache_path_for(url, cache_dir)
