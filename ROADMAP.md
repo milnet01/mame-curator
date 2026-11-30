@@ -5272,7 +5272,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Kind: test.
   Source: gate-warning 2026-11-26 (mame-curator-1239 push).
 
-- 📋 [mame-curator-1270] **Refuse a repeated name in region_priority and media.sources.**
+- ✅ [mame-curator-1270] **Refuse a repeated name in region_priority and media.sources.**
   Neither `FilterConfig.region_priority` (filter/config.py) nor
   `MediaConfig.sources` (api/schemas.py) refuses a repeated name.
   `ArrowReorderList` keys its rows by name, so a repeat gives two rows one
@@ -5281,6 +5281,9 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   config.yaml has no such guard. Fix: a validator on each that refuses a
   repeat, or drops it with a warning; decide which against
   versioning-overrides (a config that loaded before must still load).
+  Shipped 2026-11-30 in dd4a046: a repeat is dropped after its first
+  place with a warning, not refused, so a config that loaded before still
+  loads (versioning-overrides). One helper, filter.config.drop_repeats.
   **Layman:** A region or picture source written twice in config.yaml is not caught, and the Settings reorder list then misbehaves.
   Kind: fix.
   Source: mame-curator-1242 RR-11-2 premise check 2026-11-26.

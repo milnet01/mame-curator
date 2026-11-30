@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-11-30 Fixed — A region or picture source written twice in config.yaml (mame-curator-1270)
+
+- **A region or picture source listed twice in config.yaml now keeps only its first place, with a warning in the log, so the Settings reorder lists behave.**
+
 ### 2026-11-30 Fixed — An overwrite copy to a FAT or exFAT stick keeps the games it copied (mame-curator-1137)
 
 - **An overwrite copy that clears out old games no longer risks sending a game it just copied to the recycle bin on a USB stick that ignores upper and lower case in file names.**
