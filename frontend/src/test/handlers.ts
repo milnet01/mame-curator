@@ -20,6 +20,17 @@ export const baseHandlers: Parameters<typeof setupServer> = [
   // tests don't hit an unhandled request. Tests that assert the About text
   // override this with their own server.use(...).
   http.get("/media/:name/wiki", () => HttpResponse.json(null)),
+  // mame-curator-1249: the drawer also loads why its version was picked and
+  // the game's notes; default to one candidate and no notes.
+  http.get("/api/games/:name/explanation", ({ params }) =>
+    HttpResponse.json({
+      short_name: params.name,
+      parent: params.name,
+      candidates: [params.name],
+      hits: [],
+    }),
+  ),
+  http.get("/api/games/:name/notes", () => HttpResponse.json({ notes: "" })),
   // mame-curator-1158: every useCopySession asks on mount whether a copy is
   // still in flight; default to "none". Reconnect tests override it.
   http.get("/api/copy/current", () => HttpResponse.json(null)),

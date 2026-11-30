@@ -318,6 +318,7 @@ export const strings = {
     candidatesConsidered: (names: string[]) =>
       `Candidates considered: ${names.join(", ")}`,
     notesLabel: "Notes",
+    notesLoadFailed: "Your notes for this game could not be loaded.",
     notesPlaceholder: "Notes (saved automatically when you click away)…",
     flyerAlt: (description: string) => `Box art for ${description}`,
     /** mame-curator-1143 — a game with no picture. The 7 days is the

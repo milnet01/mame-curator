@@ -663,7 +663,8 @@ EXPECTED_PYTEST_DECLARATIONS = 1418
 # Bumped 2026-11-30 (mame-curator-1248): Settings saves and the year range.
 # 835 → 844.
 # Bumped 2026-11-30 (mame-curator-1251): schema parity, the page table. 844 → 846.
-EXPECTED_VITEST_DECLARATIONS = 846
+# Bumped 2026-11-30 (mame-curator-1249 CR-09-1): notes and why-picked. 846 → 849.
+EXPECTED_VITEST_DECLARATIONS = 849
 
 # Match both ``def test_…`` and ``async def test_…`` so async tests can't
 # be silently dropped by a typo'd import without firing this guard.
