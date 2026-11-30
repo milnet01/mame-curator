@@ -17,6 +17,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-11-30 Fixed — Settings saves and the Library year range (mame-curator-1248)
+
+- **Two quick Settings changes no longer undo each other: each change now saves only the setting it changed.**
+
+- **Changing a filter in Settings or the guide, or saving, deleting or switching a session, now refreshes the Library's games, counts and version lists.**
+
+- **A year can be typed in Settings' "Drop games before/after year" fields; it saves once, when you leave the field or press Enter.**
+
+- **Moving only the left end of the Library's year slider no longer hides games from 2026 on; an end left at its edge sets no limit.**
+
+- **A featured tile now shows the same games its count promised, and a session saved without touching the year slider no longer limits years.**
+
+- **A review mark that fails to save now puts back only that game's mark, not marks made on other games meanwhile.**
+
 ### 2026-11-30 Changed — Picture and update code tidied (mame-curator-1246, mame-curator-1247)
 
 The 2026-11-11 readability fixes to the code that finds game pictures and downloads updates. Nothing you see changes.

@@ -4972,7 +4972,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Kind: review-fix.
   Source: review-code + review-readability 2026-11-11 (tree 401db7a).
 
-- 📋 [mame-curator-1248] **Fix the Settings save and year-range findings from the 2026-11-11 code review.**
+- ✅ [mame-curator-1248] **Fix the Settings save and year-range findings from the 2026-11-11 code review.**
   Group `settings-saves-year` of mame-curator-1225. Quotes and premises are in the
   findings ledger, /mnt/Emulators/.claude/Scratchpad/MAME_Curator/
   close-findings-2026-11-11/ledger.json (not in the repo).
@@ -4986,6 +4986,12 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   - CR-09-3 [MEDIUM] fe/pages/useLibraryController.ts:346 (`handleSaveSession`, higher in the same file since 2026-11-21): Saving a session without touching the slider stores the 1975-2025 default range, hiding games the view showed. Fix: reuse `yearsChosen` and save `null` when it is false.
   RL-57 fixed 2026-11-26 in mame-curator-1242: PathRow became PathField,
   which saves only a change on pick as on blur.
+  Shipped 2026-11-30 in 20ab092. All seven open findings fixed, each with a
+  test seen red first. The 2025 cap lived in libraryPageHelpers.ts
+  DEFAULT_FILTERS, not FiltersSidebar.tsx:34. The default range is now the
+  slider's own ends, and an end at its edge sets no limit
+  (frontend/src/lib/yearRange.ts). Every config PATCH sends only the
+  changed keys. The P14 spec's rollback example was amended to match.
   **Layman:** Some Settings changes are not saved as shown, and the year range misbehaves at its edges.
   Kind: review-fix.
   Source: review-code + review-readability 2026-11-11 (tree 401db7a).
