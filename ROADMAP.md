@@ -5233,11 +5233,13 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Kind: chore.
   Source: gate-run-mame-curator-1238-2026-11-26.
 
-- 📋 [mame-curator-1267] **Replace the stale line numbers in test_fp28_validate_paths_retroarch.py's docstring.**
+- ✅ [mame-curator-1267] **Replace the stale line numbers in test_fp28_validate_paths_retroarch.py's docstring.**
   The module docstring cites `api/routes/config.py:60-83` and
   `api/routes/games.py:275`; both moved long ago (found in the
   mame-curator-1238 sweep, 2026-11-26). Fix: name `_validate_paths` and
   `games.launch_game` instead.
+  Shipped 2026-11-30 in 05a9f16: the docstring names _validate_paths and
+  launch_game.
   **Layman:** A test's description points at code by line numbers that are no longer right.
   Kind: doc-fix.
   Source: close-findings-sweep-mame-curator-1238-2026-11-26.
@@ -5284,7 +5286,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: mame-curator-1242 RR-11-2 premise check 2026-11-26.
   Lanes: filter, api, frontend.
 
-- 📋 [mame-curator-1271] **Fix the dead paths, symbol and quote in the P14 review-state spec.**
+- ✅ [mame-curator-1271] **Fix the dead paths, symbol and quote in the P14 review-state spec.**
   `python3 ~/.claude/tools/check-doc.py docs/specs/P14-review-state.md`
   reports eight dead references: `data/state.yaml` twice,
   `tests/copy/test_types.py`, `tests/api/test_games_routes.py`,
@@ -5293,6 +5295,10 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   `test_replace_world_review_state_param_passes_through_field`, and a
   quote not in GameCard.test.tsx. Point each at what exists now, or say
   it is a runtime path.
+  Shipped 2026-11-30 in 05a9f16. All twelve dead references fixed; the
+  round-trip test the spec named is now written (test_full_round_trip),
+  and the e2e test and rebuild script are said to be planned and
+  unwritten.
   **Layman:** The review-state design note points at some files and tests that have moved or been renamed.
   Kind: doc-fix.
   Source: mame-curator-1244 sweep 2026-11-30.
