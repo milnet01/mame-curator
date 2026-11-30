@@ -17,6 +17,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-11-30 Fixed — The 2026-11-30 code review's serious findings (mame-curator-1273)
+
+- **"Why this version?" no longer names a version your filters removed.**
+  The explanation now uses the filter's own record of which versions
+  competed, so a version dropped by a filter is never shown as a
+  candidate or a winner.
+
+- **Switching a picture source off in Settings no longer hides it.**
+  The source list refreshes after every picture-settings change, so a
+  source you turn off moves to the "off" list and can be turned back on.
+
+- **A damaged compressed playlist can no longer use up memory.**
+  Both kinds of compressed RetroArch playlist are held to the size their
+  header declares, and a header declaring a zero-size chunk is refused.
+
+- **Picture downloads refuse more ways of naming your own computer.**
+  Short address forms such as 127.1 and a trailing-dot localhost are
+  refused like 127.0.0.1 already was.
+
 ### 2026-11-30 Added — Settings shows which MAME version wrote the listxml (mame-curator-1262)
 
 - **Settings → Paths now says which MAME version wrote your listxml file, so a file from a different MAME version than your game list is easy to spot.**

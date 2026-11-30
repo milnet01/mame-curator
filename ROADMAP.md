@@ -5327,7 +5327,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: gate-warning 2026-11-30 (mame-curator-1249 full Vitest run under load).
   Lanes: frontend.
 
-- 📋 [mame-curator-1273] **Fix the two serious findings and two safety limits from the 2026-11-30 code review.**
+- ✅ [mame-curator-1273] **Fix the two serious findings and two safety limits from the 2026-11-30 code review.**
   Group `fix-now` of the 2026-11-30 review-code run.
   Quotes, premises and suggested fixes are in the lane files at
   /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-11-30/
@@ -5336,6 +5336,10 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   - RC30-10-1 [HIGH] components/settings/MediaTab.tsx:43: media-source readiness not refreshed after a sources PATCH; toggled source vanishes or shows twice
   - RC30-01-4 [MEDIUM] copy/playlist.py:99: security: a limit/check can be bypassed (details in the ledger)
   - RC30-04-1 [MEDIUM] media/cache.py:66: security: a limit/check can be bypassed (details in the ledger)
+  Shipped 2026-11-30 in 741c8ab, 4e1d95c, 0f4db8f and a45520e. All four
+  findings fixed, each with a test seen red first and each part of each
+  fix mutated red. copy/spec.md and media/spec.md amended to name the new
+  refusals. The other 68 findings are queued under 1274-1284.
   **Layman:** The game explanation and the picture-source list show wrong results, and two safety limits can be got round.
   Kind: review-fix.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).
