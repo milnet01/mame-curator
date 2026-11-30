@@ -295,7 +295,9 @@ describe("LibraryPage views", () => {
         String(tile.query.yearTo),
       ),
     );
-    expect(seen.at(-1)?.searchParams.get("year_min")).toBe("1975");
+    // mame-curator-1248 (RL-46): the tile sets no lower year, so none is
+    // sent, as the tile's own count sends none.
+    expect(seen.at(-1)?.searchParams.has("year_min")).toBe(false);
   });
 
   // mame-curator-1210: where the page scrolls as a whole, the Library still

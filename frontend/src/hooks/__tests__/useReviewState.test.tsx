@@ -69,6 +69,49 @@ describe("useReviewStateSet — optimistic update", () => {
   });
 });
 
+describe("useReviewStateSet — a failure beside another change", () => {
+  // mame-curator-1248 (CR-08-6): a failed change undoes its own game only, so
+  // a change to another game made meanwhile stays.
+  it("undoes only its own game when it fails", async () => {
+    let failNow!: () => void;
+    const gate = new Promise<void>((resolve) => (failNow = resolve));
+    server.use(
+      http.post("/api/state", async ({ request }) => {
+        const body = (await request.json()) as { short_name: string };
+        if (body.short_name === "galaga") {
+          await gate;
+          return HttpResponse.json(
+            { code: "game_not_found", detail: "no", fields: [] },
+            { status: 404 },
+          );
+        }
+        return HttpResponse.json({ entries: {} });
+      }),
+    );
+    const { qc, wrapper } = renderWithClient();
+    qc.setQueryData(["reviewState"], { entries: { galaga: "reviewed" } });
+    const { result } = renderHook(
+      () => ({ first: useReviewStateSet(), second: useReviewStateSet() }),
+      { wrapper },
+    );
+
+    result.current.first.mutate({ short_name: "galaga", state: "skipped" });
+    await waitFor(() =>
+      expect(qc.getQueryData(["reviewState"])).toEqual({
+        entries: { galaga: "skipped" },
+      }),
+    );
+    result.current.second.mutate({ short_name: "pacman", state: "reviewed" });
+    await waitFor(() => expect(result.current.second.isSuccess).toBe(true));
+    failNow();
+    await waitFor(() => expect(result.current.first.isError).toBe(true));
+
+    expect(qc.getQueryData(["reviewState"])).toEqual({
+      entries: { galaga: "reviewed", pacman: "reviewed" },
+    });
+  });
+});
+
 describe("useReviewStateClear — optimistic update", () => {
   it("removes the entry from the cache in onMutate", async () => {
     server.use(

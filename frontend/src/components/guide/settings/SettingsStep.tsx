@@ -5,11 +5,12 @@
 import type { ComponentProps } from "react";
 import { GuideStep } from "../GuideStep";
 import type { AppConfigResponse } from "@/api/types";
+import type { ConfigPatch } from "@/hooks/useConfig";
 import { strings } from "@/strings";
 
 /** A choice made on a topic's screen, and the words that say what it did. */
 export interface Change {
-  patch: Partial<AppConfigResponse>;
+  patch: ConfigPatch;
   saved: string;
   /** A second line under `saved`, where one is owed. */
   note?: string;

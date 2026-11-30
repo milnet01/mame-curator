@@ -276,9 +276,7 @@ describe("GuidePage steps", () => {
     await press(user, new RegExp(`^${g.compilations.yes}`));
     await press(user, keepLanguages);
     await heading(/This finds/);
-    expect(seen.patches).toEqual([
-      { filters: { ...appConfig.filters, drop_multigame: true } },
-    ]);
+    expect(seen.patches).toEqual([{ filters: { drop_multigame: true } }]);
   });
 
   it("mame-curator-1216: a saved answer counts the games again", async () => {
@@ -335,7 +333,6 @@ describe("GuidePage steps", () => {
     expect(seen.patches).toEqual([
       {
         filters: {
-          ...appConfig.filters,
           keep_languages: ["English", "Japanese"],
         },
       },
@@ -361,9 +358,7 @@ describe("GuidePage steps", () => {
 
     await press(user, keepLanguages);
     await heading(/This finds/);
-    expect(seen.patches).toEqual([
-      { filters: { ...kept, keep_languages: [] } },
-    ]);
+    expect(seen.patches).toEqual([{ filters: { keep_languages: [] } }]);
   });
 
   it("mame-curator-1217: languages already in use move on without saving", async () => {
@@ -813,6 +808,7 @@ describe("GuidePage steps", () => {
       http.get("/api/fs/home", () => HttpResponse.json({ path: "/home/me" })),
       http.get("/api/fs/drive-roots", () => HttpResponse.json({ roots: [] })),
       http.get("/api/fs/allowed-roots", () => HttpResponse.json({ roots: [] })),
+      http.get("/api/fs/roots", () => HttpResponse.json({ roots: [] })),
       http.get("/api/fs/list", ({ request }) => {
         const path = new URL(request.url).searchParams.get("path");
         if (path === "/mnt/dest") {
@@ -849,9 +845,8 @@ describe("GuidePage steps", () => {
     await press(user, g.where.choose);
     await press(user, strings.settings.fsBrowserUseDirectory);
     await vi.waitFor(() => expect(seen.patches).toHaveLength(1));
-    expect(seen.patches[0]).toMatchObject({
-      paths: { dest_roms: "/mnt/dest", source_roms: "/mnt/roms" },
-    });
+    // mame-curator-1248 (CR-10-1): only the folder that changed.
+    expect(seen.patches[0]).toEqual({ paths: { dest_roms: "/mnt/dest" } });
   });
 
   it("Stop asks whether to keep or remove the files, and Pause says how to leave", async () => {

@@ -97,7 +97,6 @@ export function SetupWizard() {
     patch.mutate(
       {
         paths: {
-          ...paths,
           source_roms,
           source_dat,
           dest_roms,

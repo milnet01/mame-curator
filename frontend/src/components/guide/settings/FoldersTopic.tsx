@@ -73,7 +73,7 @@ export function FoldersTopic({ config, onChoose, onBack }: TopicProps) {
       return;
     }
     onChoose({
-      patch: { paths: { ...paths, [folder]: path } },
+      patch: { paths: { [folder]: path } },
       saved: about.saved(path),
       same: path === paths[folder],
     });

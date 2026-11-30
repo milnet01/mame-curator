@@ -43,7 +43,7 @@ export function WhereStep({
     }
     setError(null);
     patch.mutate(
-      { paths: { ...paths, dest_roms } },
+      { paths: { dest_roms } },
       {
         onSuccess: () => {
           void queryClient.invalidateQueries({ queryKey: ["setup", "check"] });

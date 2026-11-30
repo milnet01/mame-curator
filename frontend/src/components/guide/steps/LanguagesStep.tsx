@@ -4,7 +4,6 @@
  * to config before the next step counts the games.
  */
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { GuideStep } from "../GuideStep";
 import { LanguagePicker } from "../LanguagePicker";
 import { useConfig, useConfigPatch } from "@/hooks/useConfig";
@@ -28,7 +27,6 @@ export function LanguagesStep({
   const config = useConfig();
   // quiet: the step moves on or says what went wrong, so no toast repeats it.
   const patch = useConfigPatch({ quiet: true });
-  const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const filters = config.data?.filters;
 
@@ -41,13 +39,9 @@ export function LanguagesStep({
     }
     setError(null);
     patch.mutate(
-      { filters: { ...filters, keep_languages: next } },
+      { filters: { keep_languages: next } },
       {
-        onSuccess: () => {
-          // The server filtered again, so a count read before is stale.
-          void queryClient.invalidateQueries({ queryKey: ["games"] });
-          onNext();
-        },
+        onSuccess: onNext,
         onError: (err) => setError(apiErrorMessage(err)),
       },
     );

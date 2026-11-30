@@ -9,12 +9,7 @@ import { LibrarySearchBox } from "./LibrarySearchBox";
 import { SaveSessionDialog } from "./SaveSessionDialog";
 import { strings } from "@/strings";
 import type { LibraryFacets, ReviewStateFilter } from "@/api/types";
-
-/** Year-range slider extents. Earliest MAME machine is 1971; max
- *  pulled from the user's stats / DAT (FP11 § D6) — until that wiring
- *  lands, default to currentYear so the slider doesn't misclamp. */
-const YEAR_MIN = 1971;
-const YEAR_MAX_FALLBACK = new Date().getFullYear();
+import { YEAR_MAX, YEAR_MIN } from "@/lib/yearRange";
 
 export interface FilterSidebarState {
   search: string;
@@ -48,9 +43,6 @@ interface FiltersSidebarProps {
   value: FilterSidebarState;
   onChange: (next: FilterSidebarState) => void;
   onSaveSession: (name: string) => void;
-  /** Optional bounds passed from the library data (max year in the
-   *  visible set). Falls back to currentYear when absent. */
-  yearBounds?: { min: number; max: number };
   /** FP17: facet values (genres / publishers / developers / letters)
    *  drawn from /api/library/facets. Falls back to empty arrays before
    *  the hook resolves so the sidebar still renders. */
@@ -68,7 +60,6 @@ export function FiltersSidebar({
   value,
   onChange,
   onSaveSession,
-  yearBounds,
   facets,
 }: FiltersSidebarProps) {
   // The search box's debounce adds the search to the filters as they are
@@ -88,8 +79,6 @@ export function FiltersSidebar({
     onChange({ ...value, yearRange: [range[0]!, range[1]!] });
   };
 
-  const yearMin = yearBounds?.min ?? YEAR_MIN;
-  const yearMax = yearBounds?.max ?? YEAR_MAX_FALLBACK;
   const switchLabel: Record<(typeof SWITCH_KEYS)[number], string> = {
     onlyContested: strings.library.filters.onlyContested,
     onlyOverridden: strings.library.filters.onlyOverridden,
@@ -118,8 +107,8 @@ export function FiltersSidebar({
           id="filters-year"
           value={value.yearRange}
           onValueChange={handleYearChange}
-          min={yearMin}
-          max={yearMax}
+          min={YEAR_MIN}
+          max={YEAR_MAX}
           step={1}
         />
       </div>

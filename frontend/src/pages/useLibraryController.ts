@@ -20,6 +20,7 @@ import { useConfig, useConfigPatch } from "@/hooks/useConfig";
 import { useSessions, useSessionUpsert } from "@/hooks/useSessions";
 import { useSetupCheck } from "@/hooks/useSetupCheck";
 import { toastApiError } from "@/lib/apiErrorToast";
+import { sessionYearRange } from "@/lib/yearRange";
 import { strings } from "@/strings";
 import type { GameCard, LayoutName, Session, ThemeName } from "@/api/types";
 import {
@@ -95,12 +96,10 @@ export function useLibraryController(cart: UseCartResult) {
   );
 
   const handleLayout = (next: LayoutName) => {
-    if (!config.data) return;
-    patch.mutate({ ui: { ...config.data.ui, layout: next } });
+    patch.mutate({ ui: { layout: next } });
   };
   const handleTheme = (next: ThemeName) => {
-    if (!config.data) return;
-    patch.mutate({ ui: { ...config.data.ui, theme: next } });
+    patch.mutate({ ui: { theme: next } });
   };
 
   // FP24-LL: toggling a tile off must NOT wipe non-tile-driven filter
@@ -153,7 +152,7 @@ export function useLibraryController(cart: UseCartResult) {
   // the "only" switches are not saved.
   const handleSaveSession = (name: string) => {
     const session: Session = {
-      include_year_range: filters.yearRange,
+      include_year_range: sessionYearRange(filters.yearRange),
       include_genres: filters.genre ? [filters.genre] : [],
       include_publishers: filters.publisher ? [filters.publisher] : [],
       include_developers: filters.developer ? [filters.developer] : [],

@@ -10,6 +10,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
 import { toast } from "sonner";
 
 import type { AppConfigResponse } from "@/api/types";
+import type { ConfigPatch } from "@/hooks/useConfig";
 import { strings } from "@/strings";
 import { http, HttpResponse, server } from "@/test/handlers";
 import { SettingsGuidePage } from "../SettingsGuidePage";
@@ -38,7 +39,7 @@ const refused = () =>
 
 /** Serves the config; each PATCH answers as `replies` says, in turn. */
 function serve(...replies: (() => Response)[]) {
-  const patches: Partial<AppConfigResponse>[] = [];
+  const patches: ConfigPatch[] = [];
   const entry = (name: string) => ({
     name,
     path: `${HOME}/${name}`,
@@ -50,7 +51,7 @@ function serve(...replies: (() => Response)[]) {
   server.use(
     http.get("/api/config", () => HttpResponse.json(config)),
     http.patch("/api/config", async ({ request }) => {
-      patches.push((await request.json()) as Partial<AppConfigResponse>);
+      patches.push((await request.json()) as ConfigPatch);
       const reply = replies.shift();
       return reply ? reply() : HttpResponse.json(config);
     }),
@@ -148,9 +149,7 @@ describe("the Settings guide", () => {
 
     await press(user, t.leaveOut.no);
     await heading(t.leaveOut.included(adults.name));
-    expect(patches).toEqual([
-      { filters: { ...config.filters, drop_mature: false } },
-    ]);
+    expect(patches).toEqual([{ filters: { drop_mature: false } }]);
     // The screen says it, so no message pops up as well.
     expect(toast.success).not.toHaveBeenCalled();
     await press(user, t.changeMore);
@@ -170,9 +169,7 @@ describe("the Settings guide", () => {
     await heading(t.leaveOut.question(compilations.inSentence));
     await press(user, starting(t.leaveOut.yes));
     await heading(t.leaveOut.leftOut(compilations.name));
-    expect(patches).toEqual([
-      { filters: { ...config.filters, drop_multigame: true } },
-    ]);
+    expect(patches).toEqual([{ filters: { drop_multigame: true } }]);
   });
 
   it("keeps only the languages ticked (mame-curator-1217)", async () => {
@@ -189,9 +186,7 @@ describe("the Settings guide", () => {
     await press(user, starting("English"));
     await press(user, strings.guide.languages.done);
     await heading(languages.saved(["English"]));
-    expect(patches).toEqual([
-      { filters: { ...config.filters, keep_languages: ["English"] } },
-    ]);
+    expect(patches).toEqual([{ filters: { keep_languages: ["English"] } }]);
   });
 
   it("saves nothing when the choice is the setting in use", async () => {
@@ -221,7 +216,6 @@ describe("the Settings guide", () => {
     expect(patches).toEqual([
       {
         filters: {
-          ...config.filters,
           region_priority: ["Europe", "World", "USA"],
         },
       },
@@ -238,9 +232,7 @@ describe("the Settings guide", () => {
     );
     await press(user, starting(t.cart.options.never));
     await heading(t.cart.saved.never);
-    expect(patches).toEqual([
-      { ui: { ...config.ui, cart_clear_on_copy: "never" } },
-    ]);
+    expect(patches).toEqual([{ ui: { cart_clear_on_copy: "never" } }]);
   });
 
   it("copies games to a newly chosen folder", async () => {
@@ -258,9 +250,7 @@ describe("the Settings guide", () => {
     expect(screen.getByText(config.paths.dest_roms)).toBeInTheDocument();
     await pickFolder(user, "copied");
     await heading(t.folders.destSaved(`${HOME}/copied`));
-    expect(patches).toEqual([
-      { paths: { ...config.paths, dest_roms: `${HOME}/copied` } },
-    ]);
+    expect(patches).toEqual([{ paths: { dest_roms: `${HOME}/copied` } }]);
   });
 
   it("refuses the games folder as the copy folder, before saving", async () => {

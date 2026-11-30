@@ -18,6 +18,7 @@ import {
   UpdatesTab,
   type UpdateActions,
 } from "@/components/settings/UpdatesTab";
+import type { ConfigPatch } from "@/hooks/useConfig";
 import { strings } from "@/strings";
 import type {
   AppConfigResponse,
@@ -67,7 +68,7 @@ const SECTION_KEYS = [
 
 interface SettingsPageProps {
   config: AppConfigResponse;
-  onPatch: (patch: Partial<AppConfigResponse>) => void;
+  onPatch: (patch: ConfigPatch) => void;
   onSnapshotRestore: (id: string) => void;
   /** R36 update-check payload — when present, drives the Updates banner. */
   updateInfo?: AppUpdateInfo;
@@ -117,7 +118,7 @@ export function SettingsPage({
   backupImported = false,
 }: SettingsPageProps) {
   const updateUi = <K extends keyof UiCfg>(key: K, value: UiCfg[K]) => {
-    onPatch({ ui: { ...config.ui, [key]: value } });
+    onPatch({ ui: { [key]: value } });
   };
   // FP12 § A: generic so chip-list (string[]) and toggle (boolean) fields
   // share one helper. P06's original boolean-only signature blocked the
@@ -126,25 +127,25 @@ export function SettingsPage({
     key: K,
     value: FilterCfg[K],
   ) => {
-    onPatch({ filters: { ...config.filters, [key]: value } });
+    onPatch({ filters: { [key]: value } });
   };
   const updateMedia = <K extends keyof AppConfigResponse["media"]>(
     key: K,
     value: AppConfigResponse["media"][K],
   ) => {
-    onPatch({ media: { ...config.media, [key]: value } });
+    onPatch({ media: { [key]: value } });
   };
   const updatePaths = <K extends keyof AppConfigResponse["paths"]>(
     key: K,
     value: AppConfigResponse["paths"][K],
   ) => {
-    onPatch({ paths: { ...config.paths, [key]: value } });
+    onPatch({ paths: { [key]: value } });
   };
   const updateUpdates = <K extends keyof UpdatesCfg>(
     key: K,
     value: UpdatesCfg[K],
   ) => {
-    onPatch({ updates: { ...config.updates, [key]: value } });
+    onPatch({ updates: { [key]: value } });
   };
 
   // DS02 D1 — Settings active-tab persists in the URL `?tab=…` so

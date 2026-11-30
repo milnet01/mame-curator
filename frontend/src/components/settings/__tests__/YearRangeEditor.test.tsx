@@ -70,8 +70,10 @@ describe("YearRangeEditor", () => {
     // input's value in one onChange; user.type('2000') would fire onChange
     // per keystroke ('2','20','200','2000'), so toHaveBeenLastCalledWith(2000)
     // would assert against an intermediate-keystroke parse, not the final
-    // value. This is the canonical RTL idiom for controlled inputs.
+    // value. This is the canonical RTL idiom for controlled inputs. The year
+    // saves when the field is left (mame-curator-1248), hence the blur.
     fireEvent.change(input, { target: { value: "2000" } });
+    fireEvent.blur(input);
     expect(onBeforeChange).toHaveBeenLastCalledWith(2000);
   });
 
@@ -126,6 +128,47 @@ describe("YearRangeEditor", () => {
     expect(onAfterChange).toHaveBeenCalledWith(2026);
   });
 
+  // mame-curator-1248 (CR-10-2): a year is saved once, when typing ends. It
+  // used to be clamped and saved on every key, so "1985" could not be typed.
+  it("saves a typed year once, when the field is left", async () => {
+    const user = userEvent.setup();
+    const onBeforeChange = vi.fn();
+    render(
+      <YearRangeEditor
+        before={1990}
+        after={null}
+        onBeforeChange={onBeforeChange}
+        onAfterChange={() => {}}
+        {...bounds}
+      />,
+    );
+    const input = screen.getByLabelText("Drop games before year");
+    await user.tripleClick(input);
+    await user.keyboard("1985");
+    expect(input).toHaveValue(1985);
+    expect(onBeforeChange).not.toHaveBeenCalled();
+    await user.tab();
+    expect(onBeforeChange.mock.calls).toEqual([[1985]]);
+  });
+
+  it("saves a typed year on Enter, clamped to the bounds", async () => {
+    const user = userEvent.setup();
+    const onAfterChange = vi.fn();
+    render(
+      <YearRangeEditor
+        before={null}
+        after={2000}
+        onBeforeChange={() => {}}
+        onAfterChange={onAfterChange}
+        {...bounds}
+      />,
+    );
+    const input = screen.getByLabelText("Drop games after year");
+    await user.tripleClick(input);
+    await user.keyboard("9999{Enter}");
+    expect(onAfterChange.mock.calls).toEqual([[2026]]);
+  });
+
   it("sets min and max attributes on both inputs", () => {
     render(
       <YearRangeEditor
@@ -159,6 +202,7 @@ describe("YearRangeEditor", () => {
     // mame-curator-1074: fireEvent.change retained (see the typed-year test
     // above) — clearing a controlled input is a single atomic value change.
     fireEvent.change(input, { target: { value: "" } });
+    fireEvent.blur(input);
     expect(onBeforeChange).toHaveBeenLastCalledWith(null);
   });
 });

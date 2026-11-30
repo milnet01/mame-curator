@@ -9,19 +9,16 @@ import { type FilterSidebarState } from "@/components/library/FiltersSidebar";
 import { useGamesList, type GamesQuery } from "@/hooks/useGames";
 import { strings } from "@/strings";
 import type { GameCard, GamesPage } from "@/api/types";
-import { DEFAULT_FILTERS, fetchTileCount } from "./libraryPageHelpers";
+import { yearLimits } from "@/lib/yearRange";
+import { fetchTileCount } from "./libraryPageHelpers";
 
 export function useLibraryGames(filters: FilterSidebarState) {
-  // mame-curator-1150: year bounds leave out games with no year, so the
-  // untouched default range sends none.
-  const yearsChosen =
-    filters.yearRange[0] !== DEFAULT_FILTERS.yearRange[0] ||
-    filters.yearRange[1] !== DEFAULT_FILTERS.yearRange[1];
   const query: Omit<GamesQuery, "page"> = {
     pageSize: 200,
     search: filters.search,
-    yearFrom: yearsChosen ? filters.yearRange[0] : undefined,
-    yearTo: yearsChosen ? filters.yearRange[1] : undefined,
+    // mame-curator-1150: a year limit leaves out games with no year, so an
+    // end left at its edge sends none.
+    ...yearLimits(filters.yearRange),
     letter: filters.letter ?? undefined,
     genre: filters.genre ?? undefined,
     publisher: filters.publisher ?? undefined,

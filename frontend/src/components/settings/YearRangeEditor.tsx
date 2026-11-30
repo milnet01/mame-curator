@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -35,6 +36,27 @@ function YearField({
   max,
 }: YearFieldProps) {
   const enabled = value !== null;
+  // mame-curator-1248 (CR-10-2): only while typing, as `PathField` keeps one,
+  // so a year can be typed through values outside the bounds ("1" on the way
+  // to "1985") and is saved once.
+  const [draft, setDraft] = useState<string | null>(null);
+
+  const commit = () => {
+    if (draft === null) return;
+    setDraft(null);
+    if (draft === "") {
+      onChange(null);
+      return;
+    }
+    // FP13 § E2: guard against NaN (paste of "abc") and clamp out-of-range
+    // values (paste of "1850" or "9999"). HTML `min`/`max` are spinner-only
+    // constraints, not validation.
+    const n = Number(draft);
+    if (Number.isNaN(n)) return;
+    const clamped = Math.min(max, Math.max(min, Math.round(n)));
+    if (clamped !== value) onChange(clamped);
+  };
+
   return (
     <div className="flex items-center gap-2">
       <Label htmlFor={id} className="flex-1">
@@ -51,20 +73,12 @@ function YearField({
         min={min}
         max={max}
         step={1}
-        value={value ?? ""}
+        value={draft ?? value ?? ""}
         disabled={!enabled}
-        onChange={(e) => {
-          const raw = e.target.value;
-          if (raw === "") {
-            onChange(null);
-            return;
-          }
-          // FP13 § E2: guard against NaN (paste of "abc") and clamp out-of-
-          // range values (paste of "1850" or "9999"). HTML `min`/`max` are
-          // spinner-only constraints, not validation.
-          const n = Number(raw);
-          if (Number.isNaN(n)) return;
-          onChange(n < min ? min : n > max ? max : n);
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit();
         }}
         className="w-24"
       />

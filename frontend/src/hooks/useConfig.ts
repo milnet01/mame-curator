@@ -20,6 +20,31 @@ import { useApiQuery } from "./useApi";
 const KEY = ["config"] as const;
 const SNAPSHOTS_KEY = ["config", "snapshots"] as const;
 
+type ConfigSection =
+  "paths" | "server" | "filters" | "media" | "ui" | "updates" | "fs";
+
+/**
+ * A PATCH body: in each section, only the settings that change. The server
+ * merges it key by key, so a key left out keeps the value it has there, even
+ * one saved after this page last read the config (mame-curator-1248 CR-10-1).
+ */
+export type ConfigPatch = {
+  [S in ConfigSection]?: Partial<AppConfigResponse[S]>;
+};
+
+/**
+ * Reload everything the filters decide: the games, the Library's facets, the
+ * stats and every version list (mame-curator-1248 CR-08-1). Run after any save
+ * that changes the filters or the session in use.
+ */
+export function reloadFilterResults(qc: QueryClient): Promise<unknown> {
+  return Promise.all(
+    [["games"], ["library"], ["stats"], ["alternatives"]].map((queryKey) =>
+      qc.invalidateQueries({ queryKey }),
+    ),
+  );
+}
+
 /** How long a save stays busy waiting for the page to catch up. */
 export const REFRESH_LIMIT_MS = 30_000;
 
@@ -65,13 +90,14 @@ export function useConfig() {
 export function useConfigPatch({ quiet = false }: { quiet?: boolean } = {}) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (patch: Partial<AppConfigResponse>) =>
+    mutationFn: (patch: ConfigPatch) =>
       apiRequest<AppConfigResponse>("/api/config", AppConfigResponseSchema, {
         method: "PATCH",
         body: patch,
       }),
-    onSuccess: async (next) => {
+    onSuccess: async (next, patch) => {
       await storeReply(qc, next);
+      if (patch.filters) void reloadFilterResults(qc);
       // Each PATCH writes a fresh snapshot server-side (R15 contract);
       // invalidate so the Snapshots tab reflects the new entry on next read.
       qc.invalidateQueries({ queryKey: SNAPSHOTS_KEY });

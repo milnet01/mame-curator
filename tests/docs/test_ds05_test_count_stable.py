@@ -657,7 +657,9 @@ EXPECTED_PYTEST_DECLARATIONS = 1400
 # sends the tile's filters. 833 → 834.
 # Bumped 2026-11-30 (mame-curator-1244 RR-08-2/RR-08-6): ErrorBoundary's
 # title, and LoadingStatus rendered. 834 → 835.
-EXPECTED_VITEST_DECLARATIONS = 835
+# Bumped 2026-11-30 (mame-curator-1248): Settings saves and the year range.
+# 835 → 844.
+EXPECTED_VITEST_DECLARATIONS = 844
 
 # Match both ``def test_…`` and ``async def test_…`` so async tests can't
 # be silently dropped by a typo'd import without firing this guard.

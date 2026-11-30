@@ -84,13 +84,30 @@ describe("LibraryPage: saving a session", () => {
     await waitFor(() =>
       expect(sent).toEqual([
         {
-          include_year_range: [1975, 2000],
+          // mame-curator-1248 (RL-46): the tile sets no lower year, so
+          // the range starts at the slider's own end.
+          include_year_range: [1971, 2000],
           include_genres: [],
           include_publishers: ["Capcom"],
           include_developers: [],
         },
       ]),
     );
+  });
+
+  // mame-curator-1248 (CR-09-3): an untouched slider limits no years.
+  it("saves no year range when the slider was not moved", async () => {
+    const user = userEvent.setup();
+    const sent = serveSessions();
+    server.use(
+      http.get("/api/games", () => HttpResponse.json(makeGamesPage([pacman]))),
+      ...libraryPageBaseHandlers(),
+    );
+    renderPage();
+    await screen.findByTestId("library-grid");
+    await saveAs(user, "everything");
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({ include_year_range: null });
   });
 
   it("saves even when settings have not loaded", async () => {

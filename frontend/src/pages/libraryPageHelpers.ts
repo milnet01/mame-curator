@@ -7,12 +7,13 @@ import type { FilterSidebarState } from "@/components/library/FiltersSidebar";
 import { apiRequest } from "@/api/client";
 import { GamesPageSchema, type GamesPage } from "@/api/types";
 import { toQueryString } from "@/hooks/useGames";
+import { OPEN_YEAR_RANGE } from "@/lib/yearRange";
 import type { GuideSelection } from "@/lib/fetchGameNames";
 import { strings } from "@/strings";
 
 export const DEFAULT_FILTERS: FilterSidebarState = {
   search: "",
-  yearRange: [1975, 2025],
+  yearRange: OPEN_YEAR_RANGE,
   letter: null,
   genre: null,
   publisher: null,

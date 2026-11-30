@@ -469,14 +469,19 @@ useMutation({
   mutationFn: postReviewState,
   onMutate: async (body) => {
     await queryClient.cancelQueries({ queryKey: ['reviewState'] })
-    const prev = queryClient.getQueryData<StateView>(['reviewState'])
+    const was = queryClient.getQueryData<StateView>(['reviewState'])
+      ?.entries[body.short_name]
     queryClient.setQueryData<StateView>(['reviewState'], (old) =>
-      updateLocally(old, body),
+      putMark(old, body.short_name, body.state),
     )
-    return { prev }
+    return { shortName: body.short_name, was }
   },
-  onError: (_err, _body, ctx) => {
-    if (ctx?.prev) queryClient.setQueryData(['reviewState'], ctx.prev)
+  // Puts back this game's mark only, so a change to another game made
+  // meanwhile stays.
+  onError: (_err, _body, undo) => {
+    if (undo) queryClient.setQueryData<StateView>(['reviewState'], (old) =>
+      putMark(old, undo.shortName, undo.was),
+    )
     toast.error(strings.library.stateUpdateFailed)
   },
   onSettled: () => queryClient.invalidateQueries({ queryKey: ['reviewState'] }),

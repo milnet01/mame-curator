@@ -17,7 +17,6 @@ export function RegionTopic({ config, onChoose, onBack }: TopicProps) {
     onChoose({
       patch: {
         filters: {
-          ...config.filters,
           region_priority: [region, ...regions.filter((r) => r !== region)],
         },
       },
@@ -53,7 +52,7 @@ export function CartTopic({ config, onChoose, onBack }: TopicProps) {
   const inUse = config.ui.cart_clear_on_copy;
   const choose = (policy: CartPolicy) =>
     onChoose({
-      patch: { ui: { ...config.ui, cart_clear_on_copy: policy } },
+      patch: { ui: { cart_clear_on_copy: policy } },
       saved: strings.guide.settings.cart.saved[policy],
       same: policy === inUse,
     });

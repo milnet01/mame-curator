@@ -62,7 +62,7 @@ export function LeaveOutTopic({ config, onChoose, onBack }: TopicProps) {
           current={filters.keep_languages}
           onSave={(next) =>
             onChoose({
-              patch: { filters: { ...filters, keep_languages: next } },
+              patch: { filters: { keep_languages: next } },
               saved: strings.guide.settings.leaveOut.languages.saved(next),
               same: sameLanguages(next, filters.keep_languages),
             })
@@ -75,7 +75,7 @@ export function LeaveOutTopic({ config, onChoose, onBack }: TopicProps) {
   const about = strings.guide.settings.leaveOut.kinds[kind];
   const choose = (leaveOut: boolean) =>
     onChoose({
-      patch: { filters: { ...filters, [kind]: leaveOut } },
+      patch: { filters: { [kind]: leaveOut } },
       saved: leaveOut
         ? strings.guide.settings.leaveOut.leftOut(about.name)
         : strings.guide.settings.leaveOut.included(about.name),
