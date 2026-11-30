@@ -27,32 +27,23 @@ import type {
   SetupCheck,
   Snapshot,
 } from "@/api/types";
+import {
+  CardsPerRowHintSchema,
+  CartClearOnCopySchema,
+  SortKeySchema,
+} from "@/api/types";
+import { YEAR_MAX, YEAR_MIN } from "@/lib/yearRange";
 
 type FilterCfg = AppConfigResponse["filters"];
 type UiCfg = AppConfigResponse["ui"];
 type UpdatesCfg = AppConfigResponse["updates"];
-type DefaultSort = UiCfg["default_sort"];
 type CardsPerRowHint = UiCfg["cards_per_row_hint"];
-type CartClearOnCopy = UiCfg["cart_clear_on_copy"];
 type CardsPerRowKey = keyof typeof strings.settings.cardsPerRowOptions;
 
-const DEFAULT_SORT_VALUES: readonly DefaultSort[] = [
-  "name",
-  "year",
-  "manufacturer",
-  "rating",
-];
-
-const CARDS_PER_ROW_VALUES: readonly CardsPerRowHint[] = ["auto", 4, 5, 6, 8];
-
-const CART_CLEAR_VALUES: readonly CartClearOnCopy[] = [
-  "always",
-  "on_success",
-  "never",
-];
-
-const ARCADE_FLOOR_YEAR = 1971;
-const CURRENT_YEAR = new Date().getFullYear();
+// mame-curator-1251 (RR-09-9): each list is its schema's own.
+const DEFAULT_SORT_VALUES = SortKeySchema.options;
+const CARDS_PER_ROW_VALUES = CardsPerRowHintSchema.options.map((o) => o.value);
+const CART_CLEAR_VALUES = CartClearOnCopySchema.options;
 
 const SECTION_KEYS = [
   "paths",
@@ -336,8 +327,8 @@ export function SettingsPage({
           <FiltersTab
             filters={config.filters}
             onChange={updateFilters}
-            minYear={ARCADE_FLOOR_YEAR}
-            maxYear={CURRENT_YEAR}
+            minYear={YEAR_MIN}
+            maxYear={YEAR_MAX}
           />
         </TabsContent>
 
@@ -386,7 +377,7 @@ export function SettingsPage({
             onChange={(v) =>
               updateUi(
                 "cards_per_row_hint",
-                v === "auto" ? "auto" : (Number(v) as 4 | 5 | 6 | 8),
+                v === "auto" ? "auto" : (Number(v) as CardsPerRowHint),
               )
             }
           />

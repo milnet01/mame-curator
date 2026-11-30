@@ -25,19 +25,26 @@ export const DEFAULT_FILTERS: FilterSidebarState = {
   reviewState: "all",
 };
 
-/** The filters a featured tile owns; everything else in `prev` stays put. */
+/**
+ * The filters a featured tile owns, set from `tile`, or cleared with `null`;
+ * everything else in `prev` stays put. One list for both, so switching a
+ * tile off clears what switching it on set (mame-curator-1251 RR-09-6).
+ */
 export function filtersForTile(
-  tile: (typeof strings.library.featured.tiles)[number],
+  tile: (typeof strings.library.featured.tiles)[number] | null,
   prev: FilterSidebarState,
 ): FilterSidebarState {
+  const query: Partial<
+    (typeof strings.library.featured.tiles)[number]["query"]
+  > = tile?.query ?? {};
   return {
     ...prev,
-    publisher: tile.query.publisher ?? null,
-    developer: tile.query.developer ?? null,
-    genre: tile.query.genre ?? null,
+    publisher: query.publisher ?? null,
+    developer: query.developer ?? null,
+    genre: query.genre ?? null,
     yearRange: [
-      tile.query.yearFrom ?? DEFAULT_FILTERS.yearRange[0],
-      tile.query.yearTo ?? DEFAULT_FILTERS.yearRange[1],
+      query.yearFrom ?? DEFAULT_FILTERS.yearRange[0],
+      query.yearTo ?? DEFAULT_FILTERS.yearRange[1],
     ],
   };
 }

@@ -73,12 +73,13 @@ export function apiErrorMessage(err: unknown): string {
   if (err.code === "config_invalid" && err.fields.length > 0) {
     return refusedSettingWords(err);
   }
-  const friendly =
-    strings.errors.byCode[err.code as keyof typeof strings.errors.byCode];
   if (err.code === "copy_names_unknown" && err.fields.length > 0) {
-    return `${friendly} ${err.fields.map((f) => f.msg).join(", ")}`;
+    const names = err.fields.map((f) => f.msg).join(", ");
+    return `${strings.errors.byCode.copy_names_unknown} ${names}`;
   }
-  return friendly ?? err.detail;
+  // mame-curator-1251 (RL-37): a code the catalogue lacks reads as undefined.
+  const byCode: Partial<Record<string, string>> = strings.errors.byCode;
+  return byCode[err.code] ?? err.detail;
 }
 
 /** The server's own words for a refusal, else `fallback`. For a form whose

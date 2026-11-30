@@ -104,20 +104,13 @@ export function useLibraryController(cart: UseCartResult) {
 
   // FP24-LL: toggling a tile off must NOT wipe non-tile-driven filter
   // state (search box, letter, the various "only X" toggles). Reset
-  // only the fields the tile owns (publisher / developer / genre /
-  // yearRange) — everything else stays put.
+  // only the fields the tile owns (`filtersForTile`).
   const handleTileSelect = (tileId: string) => {
     const tile = strings.library.featured.tiles.find((t) => t.id === tileId);
     if (!tile) return;
     if (activeTileId === tileId) {
       setActiveTileId(null);
-      setFilters((prev) => ({
-        ...prev,
-        publisher: null,
-        developer: null,
-        genre: null,
-        yearRange: DEFAULT_FILTERS.yearRange,
-      }));
+      setFilters((prev) => filtersForTile(null, prev));
       return;
     }
     setActiveTileId(tileId);

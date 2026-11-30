@@ -8,21 +8,15 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { strings } from "@/strings";
-import type { ThemeName } from "@/api/types";
+import { ThemeNameSchema, type ThemeName } from "@/api/types";
 
 interface ThemeSwitcherProps {
   value: ThemeName;
   onChange: (theme: ThemeName) => void;
 }
 
-const THEME_ORDER: ThemeName[] = [
-  "dark",
-  "light",
-  "double_dragon",
-  "pacman",
-  "sf2",
-  "neogeo",
-];
+// mame-curator-1251 (RR-07-3): the schema's own list, in its order.
+const THEME_ORDER = ThemeNameSchema.options;
 
 export function ThemeSwitcher({ value, onChange }: ThemeSwitcherProps) {
   return (

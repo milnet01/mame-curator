@@ -992,7 +992,7 @@ export const strings = {
         "The server returned an unexpected shape. Refresh and try again.",
       response_not_json: "The server response was not JSON.",
       internal: "The backend hit an unexpected error.",
-    } as Record<string, string>,
+    },
   },
 
   notes: {

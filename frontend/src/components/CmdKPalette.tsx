@@ -13,7 +13,10 @@ import { strings } from "@/strings";
 // FP27 A5: dropped 'games' and 'settings'. Zero production producers
 // ever populated those sections; only test fixtures did. Re-adding
 // them is a one-line per call-site change. See docs/specs/FP27-zombie-features-data-integrity.md § A5.
-export type CmdKSection = "actions" | "help";
+// eslint-disable-next-line react-refresh/only-export-components -- SECTION_ORDER is the post-FP27 contract surface; A5 test imports it
+export const SECTION_ORDER = ["actions", "help"] as const;
+/** mame-curator-1251 (RR-08-5): the sections, from `SECTION_ORDER` alone. */
+export type CmdKSection = (typeof SECTION_ORDER)[number];
 
 export interface CmdKItem {
   id: string;
@@ -31,9 +34,6 @@ interface CmdKPaletteProps {
   onSelect: (value: string, item: CmdKItem) => void;
 }
 
-// eslint-disable-next-line react-refresh/only-export-components -- SECTION_ORDER is the post-FP27 contract surface; A5 test imports it
-export const SECTION_ORDER: CmdKSection[] = ["actions", "help"];
-
 export function CmdKPalette({
   open,
   onOpenChange,
@@ -45,10 +45,9 @@ export function CmdKPalette({
   // off `items` identity — caller is expected to keep the array
   // stable across renders.
   const grouped = useMemo(() => {
-    const out: Record<CmdKSection, CmdKItem[]> = {
-      actions: [],
-      help: [],
-    };
+    const out = Object.fromEntries(
+      SECTION_ORDER.map((section) => [section, [] as CmdKItem[]]),
+    ) as Record<CmdKSection, CmdKItem[]>;
     for (const item of items) out[item.section].push(item);
     return out;
   }, [items]);

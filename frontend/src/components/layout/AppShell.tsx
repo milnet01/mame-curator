@@ -1,17 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { NavLink } from "react-router";
-import {
-  Activity,
-  BarChart,
-  BookOpen,
-  Compass,
-  Layers,
-  MoreHorizontal,
-  Search,
-  Settings,
-  ShoppingCart,
-  type LucideIcon,
-} from "lucide-react";
+import { MoreHorizontal, Search, ShoppingCart } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,6 +16,7 @@ import {
 } from "@/lib/textSize";
 import { cn } from "@/lib/utils";
 import { strings } from "@/strings";
+import { PAGES } from "./pages";
 
 interface AppShellProps {
   children: ReactNode;
@@ -35,25 +25,8 @@ interface AppShellProps {
   onOpenCart: () => void;
 }
 
-interface NavItem {
-  to: string;
-  label: string;
-  icon: LucideIcon;
-  end?: boolean;
-}
-
-const PRIMARY: NavItem[] = [
-  { to: "/start", label: strings.guide.nav.startHere, icon: Compass },
-  { to: "/", label: strings.nav.library, icon: Layers, end: true },
-  { to: "/settings", label: strings.nav.settings, icon: Settings },
-  { to: "/help", label: strings.nav.help, icon: BookOpen },
-];
-
-const MORE: NavItem[] = [
-  { to: "/sessions", label: strings.nav.sessions, icon: Layers },
-  { to: "/activity", label: strings.nav.activity, icon: Activity },
-  { to: "/stats", label: strings.nav.stats, icon: BarChart },
-];
+const PRIMARY = PAGES.filter((page) => page.menu === "header");
+const MORE = PAGES.filter((page) => page.menu === "more");
 
 // FP24-C: the Cart entry was a NavLink to="/" so on Library it lit up
 // active simultaneously with Library and clicking re-navigated home
@@ -83,10 +56,10 @@ export function AppShell({
       <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2">
         <p className="text-lg font-semibold">{strings.app.name}</p>
         <nav className="flex flex-wrap items-center gap-1 text-sm">
-          {PRIMARY.map(({ to, label, icon: Icon, end }) => (
+          {PRIMARY.map(({ path, label, icon: Icon, end }) => (
             <NavLink
-              key={to}
-              to={to}
+              key={path}
+              to={path}
               end={end}
               className={({ isActive }) =>
                 cn(
@@ -121,10 +94,10 @@ export function AppShell({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-48">
-              {MORE.map(({ to, label, icon: Icon }) => (
-                <DropdownMenuItem key={to} asChild>
+              {MORE.map(({ path, label, icon: Icon }) => (
+                <DropdownMenuItem key={path} asChild>
                   <NavLink
-                    to={to}
+                    to={path}
                     className={({ isActive }) =>
                       cn(
                         "flex items-center gap-2 rounded px-2 py-1.5",

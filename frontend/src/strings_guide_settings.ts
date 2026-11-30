@@ -2,7 +2,7 @@
  * mame-curator-1147 — the Settings guide's text, re-exported as
  * `strings.guide.settings` by `strings_guide.ts`.
  */
-type CartPolicy = "always" | "on_success" | "never";
+import type { CartClearOnCopy as CartPolicy } from "@/api/types";
 
 export const settingsGuideStrings = {
   entry: "Change a setting, step by step",

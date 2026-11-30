@@ -171,13 +171,15 @@ export type SortKey = "name" | "year" | "manufacturer" | "rating";
 
 export type CardsPerRowHint = "auto" | 4 | 5 | 6 | 8;
 
+export type CartClearOnCopy = "always" | "on_success" | "never";
+
 export interface UiConfig {
   theme: ThemeName;
   layout: LayoutName;
   default_sort: SortKey;
   show_alternatives_indicator: boolean;
   cards_per_row_hint: CardsPerRowHint;
-  cart_clear_on_copy: "always" | "on_success" | "never";
+  cart_clear_on_copy: CartClearOnCopy;
 }
 
 export interface UpdatesConfig {
@@ -394,11 +396,13 @@ export interface StatePostRequest {
 
 /**
  * Frontend-only badge kind for the review-state badges (mirror of the
- * three storage values). Distinct from `Badge` because the existing
- * five-value enum is emitted by the backend and policed by the
- * bidirectional type-sync gate; review-state badges are rendered from
- * the locally cached `StateView`, so adding them to `Badge` would fail
- * the gate (no backend emitter).
+ * three storage values). Distinct from `Badge`, whose values the backend
+ * emits; review-state badges are rendered from the locally cached
+ * `StateView`. The type-sync gate (`tools/check_api_types_sync.py`) checks
+ * interface field NAMES only, so the value lists in `type` unions and
+ * `z.enum`s are not checked against the server: keep `Badge` and its
+ * schema in step with `api/schemas_games.py` by hand (mame-curator-1251
+ * RR-07-1). `schemaParity.ts` checks each union against its schema.
  */
 export type ReviewBadgeKind = "reviewed" | "skipped" | "needs-decision";
 

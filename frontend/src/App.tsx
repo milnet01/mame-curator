@@ -44,6 +44,7 @@ import { isGuideSeen } from "@/lib/guideState";
 import { reloadOnceIfMissing } from "@/lib/lazyPage";
 import { loadFailed } from "@/lib/queryFailure";
 import { UpdateStartupToast } from "@/components/UpdateStartupToast";
+import { PAGES } from "@/components/layout/pages";
 import {
   useIniApply,
   useIniPreview,
@@ -110,50 +111,12 @@ const SettingsGuidePage = lazy(
 
 const queryClient = createAppQueryClient();
 
-const PALETTE_ITEMS: CmdKItem[] = [
-  {
-    id: "go-start-here",
-    section: "actions",
-    label: strings.guide.nav.goStartHere,
-    value: "nav:/start",
-  },
-  {
-    id: "go-library",
-    section: "actions",
-    label: strings.cmdK.goTo.library,
-    value: "nav:/",
-  },
-  {
-    id: "go-sessions",
-    section: "actions",
-    label: strings.cmdK.goTo.sessions,
-    value: "nav:/sessions",
-  },
-  {
-    id: "go-activity",
-    section: "actions",
-    label: strings.cmdK.goTo.activity,
-    value: "nav:/activity",
-  },
-  {
-    id: "go-stats",
-    section: "actions",
-    label: strings.cmdK.goTo.stats,
-    value: "nav:/stats",
-  },
-  {
-    id: "go-settings",
-    section: "actions",
-    label: strings.cmdK.goTo.settings,
-    value: "nav:/settings",
-  },
-  {
-    id: "go-help",
-    section: "actions",
-    label: strings.cmdK.goTo.help,
-    value: "nav:/help",
-  },
-];
+const PALETTE_ITEMS: CmdKItem[] = PAGES.map((page) => ({
+  id: `go-${page.id}`,
+  section: "actions",
+  label: page.goTo,
+  value: `nav:${page.path}`,
+}));
 
 /**
  * Map a project theme to a Sonner theme variant. Sonner only knows
@@ -593,6 +556,7 @@ export function ShellWithPalette() {
               <LoadingStatus message={strings.loading.generic} padding="p-8" />
             }
           >
+            {/* Each page in components/layout/pages.ts needs its Route here. */}
             <Routes>
               <Route
                 path="/"

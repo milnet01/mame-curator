@@ -4,11 +4,11 @@
  */
 import { GuideAction } from "../GuideAction";
 import { ChoiceLabel, SettingsStep, type TopicProps } from "./SettingsStep";
-import type { AppConfigResponse } from "@/api/types";
+import { CartClearOnCopySchema, type CartClearOnCopy } from "@/api/types";
 import { strings } from "@/strings";
 
-type CartPolicy = AppConfigResponse["ui"]["cart_clear_on_copy"];
-const CART_POLICIES: readonly CartPolicy[] = ["always", "on_success", "never"];
+type CartPolicy = CartClearOnCopy;
+const CART_POLICIES = CartClearOnCopySchema.options;
 
 export function RegionTopic({ config, onChoose, onBack }: TopicProps) {
   const regions = config.filters.region_priority;

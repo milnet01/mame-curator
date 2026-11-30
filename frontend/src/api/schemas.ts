@@ -233,6 +233,8 @@ export const CardsPerRowHintSchema = z.union([
   z.literal(8),
 ]);
 
+export const CartClearOnCopySchema = z.enum(["always", "on_success", "never"]);
+
 export const UiConfigSchema = z
   .object({
     theme: ThemeNameSchema,
@@ -240,9 +242,7 @@ export const UiConfigSchema = z
     default_sort: SortKeySchema,
     show_alternatives_indicator: z.boolean(),
     cards_per_row_hint: CardsPerRowHintSchema,
-    cart_clear_on_copy: z
-      .enum(["always", "on_success", "never"])
-      .default("on_success"),
+    cart_clear_on_copy: CartClearOnCopySchema.default("on_success"),
   })
   .strict();
 
