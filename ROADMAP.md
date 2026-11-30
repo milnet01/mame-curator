@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: mame-curator=1272 -->
+<!-- ants-roadmap-id-high-water: mame-curator=1284 -->
 
 <!-- mame-roadmap-format: 1 -->
 
@@ -5325,6 +5325,201 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   **Layman:** A few tests print "no handler for this request" warnings when the computer is busy.
   Kind: test.
   Source: gate-warning 2026-11-30 (mame-curator-1249 full Vitest run under load).
+  Lanes: frontend.
+
+- 📋 [mame-curator-1273] **Fix the two serious findings and two safety limits from the 2026-11-30 code review.**
+  Group `fix-now` of the 2026-11-30 review-code run.
+  Quotes, premises and suggested fixes are in the lane files at
+  /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-11-30/
+  and the ledger close-findings-2026-11-30/ledger.json beside it (not in the repo).
+  - RC30-05-1 [HIGH] api/routes/games.py:395: explanation recomputes over the whole family incl. Phase-A-dropped versions instead of contested_groups' survivors
+  - RC30-10-1 [HIGH] components/settings/MediaTab.tsx:43: media-source readiness not refreshed after a sources PATCH; toggled source vanishes or shows twice
+  - RC30-01-4 [MEDIUM] copy/playlist.py:99: security: a limit/check can be bypassed (details in the ledger)
+  - RC30-04-1 [MEDIUM] media/cache.py:66: security: a limit/check can be bypassed (details in the ledger)
+  **Layman:** The game explanation and the picture-source list show wrong results, and two safety limits can be got round.
+  Kind: review-fix.
+  Source: review-code 2026-11-30 (range 0f014e9^..7756281).
+  Lanes: backend, frontend.
+
+- 📋 [mame-curator-1274] **Fix the copy run's ordering and clear-out findings from the 2026-11-30 code review.**
+  Group `copy-run` of the 2026-11-30 review-code run.
+  Quotes, premises and suggested fixes are in the lane files at
+  /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-11-30/
+  and the ledger close-findings-2026-11-30/ledger.json beside it (not in the repo).
+  User ruling 2026-11-30 on RC30-01-5: change the code, not the spec. The OVERWRITE clear-out spares the destination zip of any planned winner or BIOS that FAILED or was SKIPPED_MISSING_SOURCE.
+  - RC30-01-1 [MEDIUM] copy/runner.py:137: cancel read twice; cancel during clear-out leaves old playlist pointing at recycled zips
+  - RC30-01-2 [MEDIUM] copy/runner.py:135: recycle runs before write_lpl; playlist write failure leaves dangling entries
+  - RC30-01-3 [MEDIUM] copy/runner.py:233: REPLACE_AND_RECYCLE moves old zip mid-run; a later cancel never updates the playlist
+  - RC30-01-5 [MEDIUM] copy/run_recycle.py:50: OVERWRITE clear-out recycles dest copy of failed/missing-source item, incl. needed BIOS
+  - RC30-01-9 [LOW] copy/controller.py:67: second cancel overwrites recycle_partial
+  - RC30-01-10 [LOW] copy/runner.py:120: duplicate winners not deduplicated; report lists not disjoint, duplicate playlist entries
+  - RC30-01-11 [LOW] copy/run_recycle.py:81: doc side: completeness invariant does not exempt CANCELLED reports
+  **Layman:** Make a copy that is cancelled or fails part-way leave the playlist and your games in a safe state.
+  Kind: review-fix.
+  Source: review-code 2026-11-30 (range 0f014e9^..7756281).
+  Lanes: backend.
+
+- 📋 [mame-curator-1275] **Fix the copy code's edge-case findings from the 2026-11-30 code review.**
+  Group `copy-edges` of the 2026-11-30 review-code run.
+  Quotes, premises and suggested fixes are in the lane files at
+  /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-11-30/
+  and the ledger close-findings-2026-11-30/ledger.json beside it (not in the repo).
+  - RC30-01-6 [LOW] copy/preflight.py:73: preflight can raise raw OSError despite never-raises contract
+  - RC30-01-7 [LOW] copy/run_recycle.py:49: glob *.zip case-sensitivity differs by OS; .ZIP files survive clear-out on Linux/macOS
+  - RC30-01-8 [LOW] copy/recyclebin.py:314: cross-drive recycle has no free-space check on data drive
+  - RC30-01-12 [LOW] copy/playlist.py:55: doc side: spec write_lpl signature omits kept/base
+  - RC30-01-13 [LOW] copy/run_recycle.py:29: DAT/filesystem names logged unquoted (control-char log injection)
+  - RC30-01-14 [LOW] copy/preflight.py:104: free_space_gap 0 conflates unknown with no shortfall
+  **Layman:** Small copy faults: upper-case .ZIP names, a missing free-space check, and error handling.
+  Kind: review-fix.
+  Source: review-code 2026-11-30 (range 0f014e9^..7756281).
+  Lanes: backend.
+
+- 📋 [mame-curator-1276] **Fix the file-saving helper findings from the 2026-11-30 code review.**
+  Group `atomic` of the 2026-11-30 review-code run.
+  Quotes, premises and suggested fixes are in the lane files at
+  /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-11-30/
+  and the ledger close-findings-2026-11-30/ledger.json beside it (not in the repo).
+  - RC30-02-1 [MEDIUM] _atomic.py:45: fsync errors (EIO/ENOSPC) suppressed, then rename replaces good file
+  - RC30-02-2 [MEDIUM] _atomic.py:53: no retry for transient Windows access-denied on os.replace
+  - RC30-02-3 [LOW] _atomic.py:26: resolve() raises RuntimeError on symlink loop under 3.12; callers catch only OSError
+  - RC30-02-4 [LOW] _http.py:49: byte cap has no overall time deadline; slow-drip body holds request open
+  - RC30-02-5 [LOW] _atomic.py:4: docstring 'the one deliberate exception' is false; downloads and media cache also tmp+rename
+  - RC30-04-7 [LOW] media/mobygames.py:301: MobyGames JSON cache write is not atomic
+  **Layman:** Make saving a file never replace a good copy with a damaged one, and cope with Windows file locks.
+  Kind: review-fix.
+  Source: review-code 2026-11-30 (range 0f014e9^..7756281).
+  Lanes: backend.
+
+- 📋 [mame-curator-1277] **Fix the app-update and rollback findings from the 2026-11-30 code review.**
+  Group `updates` of the 2026-11-30 review-code run.
+  Quotes, premises and suggested fixes are in the lane files at
+  /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-11-30/
+  and the ledger close-findings-2026-11-30/ledger.json beside it (not in the repo).
+  User ruling 2026-11-30 on RC30-10-2: Roll back gets a confirmation dialog. Fix docs/design.md § 6.7 ("one click") to match § 8 and coding-standards § 4.
+  - RC30-03-1 [MEDIUM] updates/app.py:300: rollback hard-resets to previous_commit without checking HEAD still equals recorded to_commit
+  - RC30-03-2 [MEDIUM] api/routes/updates.py:254: update record written only after merge and sync; interrupted update leaves no or stale rollback record
+  - RC30-03-3 [MEDIUM] api/routes/updates.py:257: second or no-op apply overwrites previous_commit, losing the rollback point
+  - RC30-03-4 [LOW] api/routes/updates.py:229: record-write failure swallowed; caller not told rollback is unavailable
+  - RC30-03-5 [LOW] api/routes/updates_ini.py:191: INI apply activity write raises after world swap, diverging from _keep_record
+  - RC30-03-6 [LOW] api/routes/updates_ini.py:185: failure after _replace_all leaves new INIs on disk without put-back
+  - RC30-03-7 [LOW] updates/app.py:359: OSError while hashing escapes as 500 and leaves .partial behind
+  - RC30-03-8 [LOW] api/routes/updates.py:147: dev check runs git fetch outside update_lock
+  - RC30-03-9 [LOW] downloads.py:170: 408/429 treated as permanent 4xx, no retry
+  - RC30-10-2 [MEDIUM] components/settings/UpdatesTab.tsx:140: app rollback runs with no AlertDialog confirmation, contrary to design §8
+  - RC30-10-3 [MEDIUM] components/settings/UpdatesTab.tsx:126: Releases link missing on check failure, update_no_asset and update_unverifiable (1010 §6)
+  - RC30-03-10 [LOW] updates/spec.md:126: doc-side: downloaded field meaning contradicts spec edge case and code
+  - RC30-03-11 [LOW] updates/spec.md:19: doc-side: 'Both operations' and layering lines out of date
+  **Layman:** Make updating and rolling back the app safe if interrupted, and ask before a rollback.
+  Kind: review-fix.
+  Source: review-code 2026-11-30 (range 0f014e9^..7756281).
+  Lanes: backend, frontend.
+
+- 📋 [mame-curator-1278] **Fix the picture-lookup findings from the 2026-11-30 code review.**
+  Group `media` of the 2026-11-30 review-code run.
+  Quotes, premises and suggested fixes are in the lane files at
+  /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-11-30/
+  and the ledger close-findings-2026-11-30/ledger.json beside it (not in the repo).
+  - RC30-04-2 [MEDIUM] media/mobygames.py:372: non-iterable platforms/covers raises TypeError that escapes the chain as a 500
+  - RC30-04-3 [LOW] media/wikipedia_titles.py:26: quote() leaves '/' in Wikipedia REST title, so slash titles 404
+  - RC30-04-4 [LOW] media/cache_text.py:110: unguarded unlink lets OSError 500 the never-500 wiki route
+  - RC30-04-5 [LOW] media/candidates.py:175: OSError from vanished local file aborts list_candidates (also resolve.py:123, cache.py:138)
+  - RC30-04-6 [LOW] media/resolve.py:122: file:// to path drops netloc, so Windows UNC local folders always miss
+  - RC30-04-8 [LOW] media/sources.py:282: doc-side: 1146 spec says limited prepare spends a token on cached lookup; false since 1235
+  - RC30-04-9 [LOW] media/cache_text.py:26: doc-side: media/spec.md stale on _http import, scheme-guard copy, file:// edge case
+  **Layman:** Stop odd data from picture sources crashing a lookup, and find pictures on Windows network shares.
+  Kind: review-fix.
+  Source: review-code 2026-11-30 (range 0f014e9^..7756281).
+  Lanes: backend.
+
+- 📋 [mame-curator-1279] **Fix the web-service and spec-wording findings from the 2026-11-30 code review.**
+  Group `api-docs` of the 2026-11-30 review-code run.
+  Quotes, premises and suggested fixes are in the lane files at
+  /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-11-30/
+  and the ledger close-findings-2026-11-30/ledger.json beside it (not in the repo).
+  - RC30-05-2 [LOW] api/routes/stubs.py:50: module-level _last_probe cache has no test reset hook (coding-standards §3)
+  - RC30-05-3 [LOW] docs/specs/P14-review-state.md:397: doc-side: says /api/games order is alphabetical by short_name and default_sort unread; code orders by ui.default_sort
+  - RC30-05-4 [LOW] api/spec.md:718: doc-side: calls routes/stubs.py 'wizard-check stubs'; module says nothing in it is a stub
+  **Layman:** Bring two specs into line with the web service, and let tests reset a cached check.
+  Kind: review-fix.
+  Source: review-code 2026-11-30 (range 0f014e9^..7756281).
+  Lanes: backend.
+
+- 📋 [mame-curator-1280] **Fix the screen-frame findings from the 2026-11-30 code review.**
+  Group `shell` of the 2026-11-30 review-code run.
+  Quotes, premises and suggested fixes are in the lane files at
+  /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-11-30/
+  and the ledger close-findings-2026-11-30/ledger.json beside it (not in the repo).
+  - RC30-06-1 [MEDIUM] components/layout/ErrorBoundary.tsx:46: route boundary Retry cannot recover a React.lazy chunk-load failure; no reload offered
+  - RC30-06-2 [LOW] App.tsx:604: Toaster and UpdateStartupToast sit outside any ErrorBoundary despite comments claiming coverage
+  - RC30-06-3 [LOW] App.tsx:130: Sonner theme falls back to system while ThemeProvider falls back to dark
+  - RC30-06-4 [LOW] docs/specs/P06-frontend-mvp.md: P06 CmdKPalette sources, routes.tsx and route table are stale against code (doc-side)
+  **Layman:** Let a page that failed to load be reloaded, and keep the theme consistent.
+  Kind: review-fix.
+  Source: review-code 2026-11-30 (range 0f014e9^..7756281).
+  Lanes: frontend.
+
+- 📋 [mame-curator-1281] **Fix the settings-save and cart-storage findings from the 2026-11-30 code review.**
+  Group `data` of the 2026-11-30 review-code run.
+  Quotes, premises and suggested fixes are in the lane files at
+  /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-11-30/
+  and the ledger close-findings-2026-11-30/ledger.json beside it (not in the repo).
+  - RC30-07-1 [MEDIUM] api/schemas.ts:439: Notes max(4096) counts UTF-16 units, server counts code points; valid notes fail to load or save
+  - RC30-07-2 [MEDIUM] hooks/useConfig.ts:93: config PATCH mutations unserialised; reordered requests or replies lose or show stale settings
+  - RC30-07-3 [LOW] hooks/useReviewState.ts:84: review-state mutations unserialised; same-game marks can land out of order
+  - RC30-07-4 [LOW] hooks/useCart.ts:87: shared localStorage key makes multi-tab carts overwrite each other despite 'per-tab independent'
+  - RC30-07-5 [LOW] hooks/useCart.ts:82: P15 §4.1 describes addedAt and useEffect persistence the code does not have (doc side)
+  **Layman:** Make quick settings changes save in order, and stop long notes failing to save.
+  Kind: review-fix.
+  Source: review-code 2026-11-30 (range 0f014e9^..7756281).
+  Lanes: frontend.
+
+- 📋 [mame-curator-1282] **Fix the Library copy-flow findings from the 2026-11-30 code review.**
+  Group `lib-copy` of the 2026-11-30 review-code run.
+  Quotes, premises and suggested fixes are in the lane files at
+  /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-11-30/
+  and the ledger close-findings-2026-11-30/ledger.json beside it (not in the repo).
+  - RC30-08-1 [MEDIUM] pages/useLibraryCopy.ts:105: copy-end cart.clear() wipes games added during the copy
+  - RC30-08-2 [MEDIUM] pages/useCopyWindow.ts:12: copy failing while window hidden gives no notice
+  - RC30-08-3 [LOW] pages/useLibraryCopy.ts:40: dry run skips the validate step Copy uses; stale name fails whole dry run
+  - RC30-08-4 [LOW] pages/useVersionChoice.ts:54: choosing the added-as version sets a self-referencing variant badge
+  - RC30-08-5 [LOW] pages/useCopyWindow.ts:15: dismissing a lost copy unlocks Copy while old job may run
+  - RC30-08-6 [LOW] lib/apiErrorToast.ts:103: dedup map keyed on free-text detail grows unbounded, comment claims closed set
+  **Layman:** Keep games added to the cart during a copy, and say when a hidden copy failed.
+  Kind: review-fix.
+  Source: review-code 2026-11-30 (range 0f014e9^..7756281).
+  Lanes: frontend.
+
+- 📋 [mame-curator-1283] **Fix the Library browsing and year-range findings from the 2026-11-30 code review.**
+  Group `lib-browse` of the 2026-11-30 review-code run.
+  Quotes, premises and suggested fixes are in the lane files at
+  /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-11-30/
+  and the ledger close-findings-2026-11-30/ledger.json beside it (not in the repo).
+  User ruling 2026-11-30 on RC30-09-5: the slider's untouched upper end means no limit, and a saved session stores it as open, not as the current year.
+  - RC30-09-1 [MEDIUM] components/library/useLibraryGridKeys.ts:77: pending walkthrough advance pulls focus/scroll into grid after user left by mouse
+  - RC30-09-2 [LOW] components/library/LibraryGamesState.tsx:21: next-page fetch failure replaces all loaded cards with error panel
+  - RC30-09-3 [LOW] components/alternatives/WinnerDetails.tsx:32: explanation query error and loading render nothing
+  - RC30-09-4 [LOW] components/library/LibrarySearchBox.tsx:35: Clear filters can leave unsent draft in box; stale `sent` blocks sync
+  - RC30-09-5 [LOW] lib/yearRange.ts:32: session saves untouched upper edge as current year, hiding later-year games
+  - RC30-09-6 [LOW] components/library/useLibraryGridKeys.ts:89: design.md keyboard section says j/k/o/Enter unwired; code wires them (doc wrong)
+  - RC30-10-4 [LOW] components/settings/YearRangeEditor.tsx:47: unparsable number input reads as empty and silently disables the year filter
+  - RC30-10-5 [LOW] components/settings/YearRangeEditor.tsx:101: user-facing strings hardcoded outside strings module (YearRangeEditor, ArrowReorderList)
+  **Layman:** Stop focus jumping, keep loaded games on a page error, and make an untouched year end mean no limit.
+  Kind: review-fix.
+  Source: review-code 2026-11-30 (range 0f014e9^..7756281).
+  Lanes: frontend.
+
+- 📋 [mame-curator-1284] **Fix the setup-wizard findings from the 2026-11-30 code review.**
+  Group `guide` of the 2026-11-30 review-code run.
+  Quotes, premises and suggested fixes are in the lane files at
+  /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-11-30/
+  and the ledger close-findings-2026-11-30/ledger.json beside it (not in the repo).
+  - RC30-11-1 [MEDIUM] components/guide/steps/SetupWizard.tsx:122: repeat-press refetch runs after mutation settles, so Back/exit/action are live and not busy for up to 30s
+  - RC30-11-2 [LOW] components/guide/steps/SetupWizard.tsx:142: Back offered during dat-check; late result shows alert and moves focus on step 1
+  - RC30-11-3 [LOW] components/guide/steps/WhereStep.tsx:46: doc-side: specs 1144 §4.4 and 1145 §4.3 describe a ...config.paths spread the code deliberately omits
+  **Layman:** Keep the setup wizard's buttons busy while a check runs.
+  Kind: review-fix.
+  Source: review-code 2026-11-30 (range 0f014e9^..7756281).
   Lanes: frontend.
 
 ## Considered / under research (no target date)
