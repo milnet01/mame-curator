@@ -17,6 +17,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-11-30 Added — Notes, "Why was this picked?", the cart's size and two Settings that now work (mame-curator-1249)
+
+- **A game's side panel now has a notes box, saved when you click away, and a "Why was this picked?" section explaining the version in use.**
+
+- **The cart bar shows the total size of the games in the cart, for example "12 games · 1.4 GB".**
+
+- **Settings' "Default sort order" now orders the Library by name, year, maker or rating. "Name" means the game's title, so the Library's usual order is now by title.**
+
+- **Settings' "Show alternatives indicator" now hides or shows the mark on games that have other versions.**
+
 ### 2026-11-30 Changed — Each list of choices is written once (mame-curator-1251)
 
 - **The app's pages, theme names, sort orders, cards-per-row values and cart settings are each listed in one place, so the menus and settings cannot fall out of step.**

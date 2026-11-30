@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: mame-curator=1271 -->
+<!-- ants-roadmap-id-high-water: mame-curator=1272 -->
 
 <!-- mame-roadmap-format: 1 -->
 
@@ -4996,7 +4996,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Kind: review-fix.
   Source: review-code + review-readability 2026-11-11 (tree 401db7a).
 
-- 📋 [mame-curator-1249] **Finish or remove the half-built features the 2026-11-11 code review found.**
+- ✅ [mame-curator-1249] **Finish or remove the half-built features the 2026-11-11 code review found.**
   Group `unused-features` of mame-curator-1225. Quotes and premises are in the
   findings ledger, /mnt/Emulators/.claude/Scratchpad/MAME_Curator/
   close-findings-2026-11-11/ledger.json (not in the repo).
@@ -5004,6 +5004,11 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   - CR-08-4 (+RR-08-11) [LOW] fe/hooks/useCart.ts:187 (`totalBytes`, lower in the same file since 2026-11-18): useCart.totalBytes is always 0, though P15 promises a cart size in the bottom bar. USER DECIDED 2026-11-16: build it; the bottom bar shows the chosen games' total size.
   - CR-07-13 [LOW] api/routes/copy.py:179,218: /api/copy/history and /report have no frontend caller; whether a UI was promised is unknown. ASK USER: Was a copy-history UI promised, or is the Activity page its replacement?
   - CR-07-2 [HIGH] api/schemas.py:162-163: Settings offers default_sort and show_alternatives_indicator, and nothing reads them. Fix: The user changes the setting, it saves, and nothing happens. Fix: wire the sort (a `sort=` query parameter, or sort on the client) and the alternatives indicator on `GameCard`, or remove both from Settings. Removal still keeps the keys readable, under versioning-overrides item 1. USER DECIDED 2026-11-11: make Default sort and the other-versions mark work.
+  Shipped 2026-11-30: notes and why-picked in a3e83d2, the cart's size in
+  2790668, Default sort and the alternatives mark in 85e88f3, each with
+  tests seen red first. CR-07-13 dismissed: the user decided 2026-11-30
+  that the Activity page is enough, so no copy-history screen is built.
+  "Name" sort now orders by title, not short name.
   **Layman:** Some features are built but never shown; two you decided to show, two need your answer.
   Kind: review-fix.
   Source: review-code + review-readability 2026-11-11 (tree 401db7a).
@@ -5287,6 +5292,19 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Kind: doc-fix.
   Source: mame-curator-1244 sweep 2026-11-30.
   Lanes: docs.
+
+- 📋 [mame-curator-1272] **Give the last few tests their own reply for requests a busy machine lets out early.**
+  A full Vitest run on a loaded machine (2026-11-30) printed MSW "intercepted a
+  request without a matching request handler" for GET /api/fs/home, GET
+  /api/fs/list?path=/mnt/dest and GET /api/help/index, once each, in the
+  GuidePage, App_route_failures and App_page_file_lost tests. The suite
+  still passed. mame-curator-1249 gave the frequent ones (allowed-roots,
+  roots, snapshots, validate) default replies in src/test/handlers.ts; these
+  three need a reply in their own tests, or a default there.
+  **Layman:** A few tests print "no handler for this request" warnings when the computer is busy.
+  Kind: test.
+  Source: gate-warning 2026-11-30 (mame-curator-1249 full Vitest run under load).
+  Lanes: frontend.
 
 ## Considered / under research (no target date)
 
