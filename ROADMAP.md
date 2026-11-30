@@ -4931,7 +4931,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Kind: review-fix.
   Source: review-code + review-readability 2026-11-11 (tree 401db7a).
 
-- 📋 [mame-curator-1246] **Make the picture and update code easier to follow (2026-11-11 readability review) (part 1 of 2).**
+- ✅ [mame-curator-1246] **Make the picture and update code easier to follow (2026-11-11 readability review) (part 1 of 2).**
   Group `rd-media-updates` of mame-curator-1225. Quotes and premises are in the
   findings ledger, /mnt/Emulators/.claude/Scratchpad/MAME_Curator/
   close-findings-2026-11-11/ledger.json (not in the repo).
@@ -4944,11 +4944,14 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   - RR-03-7 [LOW] media/candidates.py:33: This is a hand copy of the `Kind` list (`sources.py:53`). Fix: build it from `typing.get_args(Kind)`.
   - RR-03-20 [LOW] media/candidates.py:77: `found` holds a picture source here. Fix: rename it `chain_source`.
   - RR-03-15 [LOW] media/mobygames.py:169: All five MobyGames log lines (169, 200, 214, 259, 287) begin `media/sources:`, but the code lives in `media/mobygames.py`. Fix: use the `media/mobygames:` prefix.
+  Resolved 2026-11-30 in a4284a7: all nine findings fixed. Scheme guard
+  and capped stream in the new _http.py; SourceDeps shared by the media
+  routes; LIMITED_SOURCES and _KINDS derived; ChecksumMismatch deleted.
   **Layman:** Tidying so someone new can follow and change the picture and update code.
   Kind: review-fix.
   Source: review-code + review-readability 2026-11-11 (tree 401db7a).
 
-- 📋 [mame-curator-1247] **Make the picture and update code easier to follow (2026-11-11 readability review) (part 2 of 2).**
+- ✅ [mame-curator-1247] **Make the picture and update code easier to follow (2026-11-11 readability review) (part 2 of 2).**
   Group `rd-media-updates` of mame-curator-1225. Quotes and premises are in the
   findings ledger, /mnt/Emulators/.claude/Scratchpad/MAME_Curator/
   close-findings-2026-11-11/ledger.json (not in the repo).
@@ -4962,6 +4965,9 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   - RR-03-18 [LOW] updates/app.py:342: `download()` already accepts `sha256=`, but `download_bundle` re-hashes the file itself and never says why. Fix: one comment giving the reason.
   - RR-03-4 [MEDIUM] updates/ini.py:47: Two hand-kept tables use the same five INI file names: `INI_DEFAULT_SOURCES` (lines 37-43) and this one. Fix: keep one table mapping each file name to its URL and config field, and build both names from it.
   - RR-03-10 [MEDIUM] updates/snaps.py:50: The comment calls this "Default destination root", but nothing reads it. Fix: delete it, or point the comment at `MediaConfig.snaps_dir`.
+  Resolved 2026-11-30: RR-03-6 and RR-03-14 in a4284a7, the other eight
+  in 3ecb1e2. fetch_json_object and summary_url shared; one INI table;
+  _REMOTE/_DEV_BRANCH; DEFAULT_DEST deleted.
   **Layman:** Tidying so someone new can follow and change the picture and update code.
   Kind: review-fix.
   Source: review-code + review-readability 2026-11-11 (tree 401db7a).

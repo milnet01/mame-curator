@@ -17,6 +17,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-11-30 Changed — Picture and update code tidied (mame-curator-1246, mame-curator-1247)
+
+The 2026-11-11 readability fixes to the code that finds game pictures and downloads updates. Nothing you see changes.
+
+- **The check that only web addresses are downloaded, and the download size limit, now live in one place instead of three.**
+
+- **The picture sources' settings travel as one bundle, so the picture list and the Settings → Media page can no longer read different folders.**
+
+- **Reading a picture site's reply, the list of INI files, and the update channel's branch name are each written once.**
+
+- **Several misleading comments and log labels are corrected, and two tests now check the snap folder and the mature.ini address.**
+
 ### 2026-11-30 Changed — App text catalogue comments corrected (mame-curator-1245)
 
 Part 2 of the 2026-11-11 readability fixes to the app's frame, menus and data code. Nothing you see changes.
