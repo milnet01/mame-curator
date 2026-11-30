@@ -17,6 +17,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-11-30 Changed — App text catalogue comments corrected (mame-curator-1245)
+
+Part 2 of the 2026-11-11 readability fixes to the app's frame, menus and data code. Nothing you see changes.
+
+- **The notes in the files that hold the app's wording now sit on the entry they describe and name all three of those files.**
+
+- **An unused "Could not reach the backend" message is removed; the app already shows its own network-failure message instead.**
+
 ### 2026-11-30 Changed — App frame and data code tidied (mame-curator-1244)
 
 Part 1 of the 2026-11-11 readability fixes to the app's frame, menus and data code. Nothing you see changes.

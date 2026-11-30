@@ -4913,7 +4913,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Kind: review-fix.
   Source: review-code + review-readability 2026-11-11 (tree 401db7a).
 
-- 📋 [mame-curator-1245] **Make the screen frame and data code easier to follow (2026-11-11 readability review) (part 2 of 2).**
+- ✅ [mame-curator-1245] **Make the screen frame and data code easier to follow (2026-11-11 readability review) (part 2 of 2).**
   Group `rd-fe-shell-data` of mame-curator-1225. Quotes and premises are in the
   findings ledger, /mnt/Emulators/.claude/Scratchpad/MAME_Curator/
   close-findings-2026-11-11/ledger.json (not in the repo).
@@ -4923,6 +4923,10 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   - RR-07-6 [LOW] fe/strings_internal.ts:895: This describes `cross_site_blocked` (line 925) but sits above `update_in_progress`, under the update codes' comment. Fix: move it to `cross_site_blocked`.
   - RR-07-8 [LOW] fe/strings_internal.ts:9: No `errorByCode` exists; the map is `errors.byCode`. Fix: write `errors.byCode`.
   - RR-07-4 [MEDIUM] fe/strings_internal.ts:935: The `network` code has two messages that say different things. Fix: delete `byCode.network`, or mark it as unused.
+  Resolved 2026-11-30 in d45fa06: all six findings fixed. Both catalogue
+  headers name all three modules; the byCode, updateChannelOptions and
+  cross_site_blocked comments sit on their entries; byCode.network
+  deleted (apiErrorToast.ts handles network first).
   **Layman:** Tidying of the app's frame, menus and the code that fetches data.
   Kind: review-fix.
   Source: review-code + review-readability 2026-11-11 (tree 401db7a).
