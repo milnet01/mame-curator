@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-11-30 Changed — Each list of choices is written once (mame-curator-1251)
+
+- **The app's pages, theme names, sort orders, cards-per-row values and cart settings are each listed in one place, so the menus and settings cannot fall out of step.**
+
+- **Two new checks fail the build when the app's idea of a server reply, or of a list of allowed values, stops matching the server's.**
+
 ### 2026-11-30 Fixed — Updating the app, the snap pack and downloads fail safely (mame-curator-1250)
 
 - **A file the server says is missing (404) is no longer asked for four times over; the download moves straight to the next mirror.**

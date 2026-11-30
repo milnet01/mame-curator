@@ -5037,7 +5037,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Kind: review-fix.
   Source: review-code + review-readability 2026-11-11 (tree 401db7a).
 
-- 📋 [mame-curator-1251] **Keep the app's repeated value lists in step (2026-11-11 code review).**
+- ✅ [mame-curator-1251] **Keep the app's repeated value lists in step (2026-11-11 code review).**
   Group `value-list-sync` of mame-curator-1225. Quotes and premises are in the
   findings ledger, /mnt/Emulators/.claude/Scratchpad/MAME_Curator/
   close-findings-2026-11-11/ledger.json (not in the repo).
@@ -5051,6 +5051,12 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   - RR-09-6 [LOW] fe/pages/useLibraryController.ts:184-190 (`handleTileSelect`, higher in the same file since 2026-11-21): When a tile is switched off, this resets the tile's own fields from a second hand-kept list. Fix: one exported list of the fields a tile owns, used by both.
   - RR-07-14 [LOW] fe/strings_guide_settings.ts:5: This is a separate copy of `UiConfig.cart_clear_on_copy`. Fix: use `UiConfig["cart_clear_on_copy"]` here and build the value arrays from the schema's options.
   - RR-04-4 [MEDIUM] api/schemas_copy.py:57: The nine job-event names are kept by hand in three places, which currently match: Fix: add a comment at each copy naming the other two (or generate the lists from one source).
+  Shipped 2026-11-30 in e27f2db. All ten findings fixed. The lists come
+  from one source each: components/layout/pages.ts, and each schema's
+  options. Two new checks guard drift: api/schemaParity.ts (tsc) ties each
+  zod schema to its type, and tests/api/test_mame_curator_1251_value_lists.py
+  compares each z.enum with the server's list. RR-04-4's remedy was
+  comments; the test replaces them.
   **Layman:** The same list of choices is written in two places and the copies have drifted.
   Kind: review-fix.
   Source: review-code + review-readability 2026-11-11 (tree 401db7a).
