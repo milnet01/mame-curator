@@ -21,7 +21,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from mame_curator.api.schemas_games import NOTE_MAX_CHARS
-from mame_curator.filter.config import FilterConfig
+from mame_curator.filter.config import FilterConfig, drop_repeats
 from mame_curator.media import Kind  # P10 chunk 9 — source-chain kind vocabulary
 
 # ---------------------------------------------------------------------------
@@ -118,6 +118,11 @@ class MediaConfig(BaseModel):
         "wikipediaImage",
         "mobyGames",
     )
+
+    @field_validator("sources")
+    @classmethod
+    def _one_of_each_source(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        return drop_repeats(value, "media.sources")
 
 
 # P10 chunk 9 — media source readiness surface (GET /api/media/sources) +

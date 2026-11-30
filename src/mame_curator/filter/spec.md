@@ -186,6 +186,9 @@ class FilterConfig(BaseModel):
     prefer_good_driver: bool = True
 ```
 
+A region named twice in `region_priority` is dropped after its first place,
+with a warning; the config still loads (`drop_repeats`, mame-curator-1270).
+
 ## Heuristic regexes
 
 ### Region detection (`heuristics.region_of`)

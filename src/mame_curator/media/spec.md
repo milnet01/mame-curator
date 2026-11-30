@@ -580,7 +580,9 @@ The following are **caller-side** and live outside `media/`:
   `arcadedb_rate_limit_per_min`, `mobygames_rate_limit_per_min`) + the
   `SourceReadinessRow` / `SourceReadiness` / `SourceSecret` wire models —
   `api/schemas.py`. No code reads `fetch_videos`. It stays so existing
-  `config.yaml` files still load; Settings no longer shows it.
+  `config.yaml` files still load; Settings no longer shows it. A source named
+  twice in `sources` is dropped after its first place, with a warning
+  (mame-curator-1270).
 - **Lifespan wiring** — the shared `httpx.AsyncClient` (UA header, `timeout=10`,
   `follow_redirects=True`), the three `TokenBucket`s, and the
   `SourceDisabledFlag` are constructed on `app.state` in `api/app.py`.

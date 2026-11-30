@@ -2,7 +2,25 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict
+import logging
+
+from pydantic import BaseModel, ConfigDict, field_validator
+
+logger = logging.getLogger(__name__)
+
+
+def drop_repeats(values: tuple[str, ...], field: str) -> tuple[str, ...]:
+    """``values`` with each repeat dropped, keeping the first; warns once.
+
+    For a list that names things in order (mame-curator-1270): Settings' reorder
+    list keys its rows by name. Dropped rather than refused, so a config.yaml
+    that loaded before still loads (docs/standards/versioning-overrides.md).
+    """
+    kept = tuple(dict.fromkeys(values))
+    if len(kept) < len(values):
+        repeated = sorted({v for v in values if values.count(v) > 1})
+        logger.warning("%s names %s more than once; the later ones are dropped", field, repeated)
+    return kept
 
 
 class FilterConfig(BaseModel):
@@ -30,6 +48,12 @@ class FilterConfig(BaseModel):
     keep_languages: tuple[str, ...] = ()
 
     region_priority: tuple[str, ...] = ("World", "USA", "Europe", "Japan", "Asia", "Brazil")
+
+    @field_validator("region_priority")
+    @classmethod
+    def _one_of_each_region(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        return drop_repeats(value, "filters.region_priority")
+
     preferred_genres: tuple[str, ...] = ()
     preferred_publishers: tuple[str, ...] = ()
     preferred_developers: tuple[str, ...] = ()
