@@ -17,6 +17,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-11-30 Fixed — Updating the app, the snap pack and downloads fail safely (mame-curator-1250)
+
+- **A file the server says is missing (404) is no longer asked for four times over; the download moves straight to the next mirror.**
+
+- **A checksum written in capitals now matches, and a download that cannot be moved into place reports a manual download instead of an error.**
+
+- **The first snap-pack refresh into folders that do not exist yet now works, an interrupted unpack leaves no half-written picture, and the roughly 500 MB pack is deleted once unpacked.**
+
+- **When git itself fails during an update or a roll-back, the app now says so instead of calling it a refused merge.**
+
+- **A roll-back whose record cannot be saved still reports that it rolled back, and a failed app download leaves no partial file behind.**
+
+- **An INI refresh previewed before a settings change asks you to preview again, instead of undoing that change when applied.**
+
 ### 2026-11-30 Fixed — Settings saves and the Library year range (mame-curator-1248)
 
 - **Two quick Settings changes no longer undo each other: each change now saves only the setting it changed.**

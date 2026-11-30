@@ -5008,7 +5008,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Kind: review-fix.
   Source: review-code + review-readability 2026-11-11 (tree 401db7a).
 
-- 📋 [mame-curator-1250] **Fix the update, snap-pack and download findings from the 2026-11-11 code review.**
+- ✅ [mame-curator-1250] **Fix the update, snap-pack and download findings from the 2026-11-11 code review.**
   Group `updates-snaps-downloads` of mame-curator-1225. Quotes and premises are in the
   findings ledger, /mnt/Emulators/.claude/Scratchpad/MAME_Curator/
   close-findings-2026-11-11/ledger.json (not in the repo).
@@ -5028,6 +5028,11 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   - RL-17 [LEAD] updates/snaps.py:143: the roughly 500 MB `pS_snap_fullset.zip` is never deleted after extraction.
   - CR-04-5 (+RL-18) [MEDIUM] updates/snaps.py:208-213: Snap PNGs are written directly, so an interrupted extract leaves truncated files later runs skip forever. Fix: write to a temp file beside it, then `os.replace`.
   - CR-04-8 [MEDIUM] updates/snaps.py:86: The snap index fetch has no retry and no network-error handling. Fix: catch `httpx.HTTPError` and either report it in `error` or retry it.
+  Shipped 2026-11-30 in 131c39f. 15 findings fixed, each with a test seen
+  red first. CR-04-8 dismissed: updates/spec.md makes a failed index fetch
+  a raise by design, and the refresh-snaps CLI reports it in one line.
+  New error code update_git_failed (500). Contracts amended first:
+  updates/spec.md, api/spec.md and the 1010 spec's INV-12.
   **Layman:** Faults in updating the app, fetching the snap pack and downloading files.
   Kind: review-fix.
   Source: review-code + review-readability 2026-11-11 (tree 401db7a).
