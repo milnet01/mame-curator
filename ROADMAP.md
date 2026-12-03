@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: mame-curator=1286 -->
+<!-- ants-roadmap-id-high-water: mame-curator=1287 -->
 
 <!-- mame-roadmap-format: 1 -->
 
@@ -5417,7 +5417,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).
   Lanes: backend.
 
-- 📋 [mame-curator-1276] **Fix the file-saving helper findings from the 2026-11-30 code review.**
+- ✅ [mame-curator-1276] **Fix the file-saving helper findings from the 2026-11-30 code review.**
   Group `atomic` of the 2026-11-30 review-code run.
   Quotes, premises and suggested fixes are in the lane files at
   /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-11-30/
@@ -5428,6 +5428,16 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   - RC30-02-4 [LOW] _http.py:49: byte cap has no overall time deadline; slow-drip body holds request open
   - RC30-02-5 [LOW] _atomic.py:4: docstring 'the one deliberate exception' is false; downloads and media cache also tmp+rename
   - RC30-04-7 [LOW] media/mobygames.py:301: MobyGames JSON cache write is not atomic
+  2026-12-03, close-findings: all six fixed, each with a test seen red
+  (tests/test_mame_curator_1276_atomic.py). RC30-02-1: _atomic.fsync_file
+  tolerates only "not supported" (shared with copy/executor). RC30-02-2:
+  _atomic._replace retries on Windows. RC30-02-3: _resolve maps 3.12's
+  RuntimeError to OSError(ELOOP). RC30-02-4: stream_capped(deadline_s) via
+  asyncio.timeout; the media download passes 120 s, downloads.py none
+  (large files on slow links; httpx's read timeout bounds a full stall).
+  RC30-02-5: docstring corrected. RC30-04-7: atomic MobyGames cache write.
+  Sweep left: 1278 annotated (MobyGames' own read loop), 1287 filed
+  (streaming writers' Windows retry).
   **Layman:** Make saving a file never replace a good copy with a damaged one, and cope with Windows file locks.
   Kind: review-fix.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).
@@ -5469,6 +5479,11 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   - RC30-04-6 [LOW] media/resolve.py:122: file:// to path drops netloc, so Windows UNC local folders always miss
   - RC30-04-8 [LOW] media/sources.py:282: doc-side: 1146 spec says limited prepare spends a token on cached lookup; false since 1235
   - RC30-04-9 [LOW] media/cache_text.py:26: doc-side: media/spec.md stale on _http import, scheme-guard copy, file:// edge case
+  2026-12-03, found by mame-curator-1276's sweep: MobyGamesSource._read_capped
+  (media/mobygames.py) reads its reply in its own loop with a byte cap but
+  no overall time limit, so a slow-drip reply can hold the lookup open.
+  1276 gave stream_capped a deadline_s (asyncio.timeout) and the shared
+  picture/text download a 120 s limit; apply the same here.
   **Layman:** Stop odd data from picture sources crashing a lookup, and find pictures on Windows network shares.
   Kind: review-fix.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).
@@ -5577,6 +5592,19 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   **Layman:** Cancelling a copy and asking to remove what it copied can still take away a game the old playlist lists.
   Kind: review-fix.
   Source: close-findings sweep of mame-curator-1274, 2026-11-30.
+  Lanes: backend.
+
+- 📋 [mame-curator-1287] **Give the copy, downloads and media cache the Windows retry when a file is briefly locked.**
+  mame-curator-1276 added _atomic._replace, which retries os.replace on
+  Windows while a scanner or indexer holds the new file. The writers that
+  stream their own tmp file still call os.replace directly:
+  copy/executor.py (copy_one), media/cache.py (download_into),
+  downloads.py, updates/app.py and updates/snaps.py. Route them through
+  one shared retrying replace. Not done in 1276: outside the reviewed
+  findings, and the copy's replace sits inside its own error handling.
+  **Layman:** On Windows, copying a game or saving a picture no longer fails just because a virus scanner looked at the file at that moment.
+  Kind: fix.
+  Source: close-findings mame-curator-1276 sweep 2026-12-03.
   Lanes: backend.
 
 ## Considered / under research (no target date)

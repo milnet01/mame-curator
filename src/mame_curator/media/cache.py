@@ -26,7 +26,7 @@ from urllib.parse import urlparse
 import httpx
 
 from mame_curator._atomic import fsync_parent_dir
-from mame_curator._http import BodyTooLarge, refused_scheme, stream_capped
+from mame_curator._http import BodyTooLarge, BodyTooSlow, refused_scheme, stream_capped
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +35,8 @@ logger = logging.getLogger(__name__)
 # for fanart while putting a hard ceiling on accidental OOMs from a
 # misconfigured or malicious upstream.
 DEFAULT_MAX_BYTES = 16 * 1024 * 1024
+# A whole picture or text body must arrive within this (mame-curator-1276).
+DOWNLOAD_DEADLINE_S = 120.0
 
 # mame-curator-1225: the cached file's suffix picks the MIME type it is served
 # with, and the URL comes from upstream JSON. Only picture suffixes survive, so
@@ -196,8 +198,10 @@ async def download_into(
                 if accept is not None:
                     accept(resp, url)
                 try:
-                    total = await stream_capped(resp, out, url=url, max_bytes=max_bytes)
-                except BodyTooLarge as exc:
+                    total = await stream_capped(
+                        resp, out, url=url, max_bytes=max_bytes, deadline_s=DOWNLOAD_DEADLINE_S
+                    )
+                except (BodyTooLarge, BodyTooSlow) as exc:
                     logger.warning("media/cache: %s", exc)
                     raise MediaFetchError(str(exc)) from exc
             out.flush()

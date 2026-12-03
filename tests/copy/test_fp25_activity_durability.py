@@ -116,8 +116,8 @@ def test_fp25_b_fsync_oserror_suppressed(tmp_path: Path, monkeypatch: pytest.Mon
 
     The page-cache flush is best-effort: a failing fsync MUST NOT abort
     the append (the write itself succeeded; durability is defense-in-
-    depth). Mirrors the ``_atomic.py`` ``contextlib.suppress(OSError)``
-    pattern used by ``atomic_write_text``.
+    depth). ``_atomic.atomic_write_text`` differs: it replaces a whole file,
+    so it fails on any fsync error but "not supported" (mame-curator-1276).
     """
     log_path = tmp_path / "activity.jsonl"
 

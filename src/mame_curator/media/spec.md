@@ -49,8 +49,8 @@ disk. Specifically:
   real request (`CourtesyToken`, passed as the cache's `before_network`);
   a lookup the disk cache answers spends none (mame-curator-1235).
 
-The module depends on `parser/` (for `Machine`) and `_atomic.fsync_parent_dir`
-only. It MUST NOT import from `api/`, `filter/`, `copy/`, or `updates/` (the
+The module depends on `parser/` (for `Machine`), `_atomic` (file writes) and
+`_http` (the scheme guard and byte cap) only. It MUST NOT import from `api/`, `filter/`, `copy/`, or `updates/` (the
 four sibling top-level packages). The module is **HTTP-agnostic**: callers
 pass in a lifespan-managed `httpx.AsyncClient` and translate exceptions; route
 wiring, the `MediaConfig` schema, the readiness API, and the frontend all live
@@ -288,6 +288,9 @@ order:
   `application/octet-stream` → `MediaFetchError("not a picture ...")`, so a
   soft-404 page is never cached (mame-curator-1225).
 - streamed bytes exceed `max_bytes` → abort + `MediaFetchError("BodyTooLarge ...")`.
+- the body takes longer than `DOWNLOAD_DEADLINE_S` (120 s) to arrive → abort +
+  `MediaFetchError("BodyTooSlow ...")`, so a server sending a byte now and then
+  cannot hold the request open (mame-curator-1276).
 - 200 + empty body → `MediaFetchError("empty body ...")` (caching a zero-byte
   response would poison the slot forever — `raw.githubusercontent.com`
   rate-limit interstitials return `200 + Content-Length: 0`).
@@ -507,7 +510,7 @@ cover whose `scan_of` contains "front cover", else the first `image` at all
 (`http://` upgraded to `https://`). No Arcade version is no candidate. Both
 bodies go through the same status handling above and are cached in
 `<cache_dir>/mobygames/<sha256(key-free name)>.json` — its own sub-folder,
-because a keyed URL cannot name a file — written only after the
+because a keyed URL cannot name a file — written atomically, and only after the
 body parses and holds the expected list, so a malformed body raises
 `MediaFetchError` and is never cached. Built from the published API shape as
 Skyscraper's parser uses it; unverified against the live service, since no
@@ -552,6 +555,7 @@ bare `Exception`.
   candidate (mame-curator-1225).
 - `200 + empty body` → `MediaFetchError`, `.tmp` removed (poison-cache guard).
 - Body exceeds `max_bytes` mid-stream → abort + `MediaFetchError`, `.tmp` removed.
+- Body takes longer than `DOWNLOAD_DEADLINE_S` → abort + `MediaFetchError`, `.tmp` removed.
 - Non-UTF-8 text body → `MediaFetchError("decode failed ...")`, slot never written.
 - Malformed JSON / non-object body → poisoned slot unlinked, then raise
   (`prepare`) or, for the non-object case, `None` (`resolve_wikipedia_extract`).

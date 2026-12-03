@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-import errno
 import os
 import shutil
 import tempfile
@@ -11,7 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
-from mame_curator._atomic import fsync_parent_dir
+from mame_curator._atomic import fsync_file, fsync_parent_dir
 from mame_curator.copy.errors import CopyExecutionError
 from mame_curator.copy.types import CopyOutcome, CopyOutcomeStatus
 
@@ -21,8 +20,6 @@ _CHUNK = 1024 * 1024  # 1 MiB
 # saving change can move a FAT time by exactly one hour (mame-curator-1230).
 _MTIME_SLACK_S = 2.0
 _DST_SHIFT_S = 3600.0
-# fsync errors that mean "this filesystem does not do fsync", not a failed write.
-_FSYNC_UNSUPPORTED = frozenset({errno.EINVAL, errno.ENOTSUP, errno.EOPNOTSUPP})
 
 
 def _is_idempotent(src: Path, dst: Path) -> bool:
@@ -34,15 +31,6 @@ def _is_idempotent(src: Path, dst: Path) -> bool:
     return s.st_size == d.st_size and (
         gap <= _MTIME_SLACK_S or abs(gap - _DST_SHIFT_S) <= _MTIME_SLACK_S
     )
-
-
-def _fsync(fd: int) -> None:
-    """Flush ``fd`` to disk; a filesystem that does not support fsync is not an error."""
-    try:
-        os.fsync(fd)
-    except OSError as exc:
-        if exc.errno not in _FSYNC_UNSUPPORTED:
-            raise
 
 
 def _chunked_copy(src: Path, tmp: Path, total: int, progress: Callable[[int, int], None]) -> None:
@@ -62,7 +50,7 @@ def _chunked_copy(src: Path, tmp: Path, total: int, progress: Callable[[int, int
         # returned leaves dst pointing at an inode whose bytes never
         # reached the platter → zero-byte / truncated dst on reboot.
         fout.flush()
-        _fsync(fout.fileno())
+        fsync_file(fout.fileno())
     # Preserve mtime + permissions like shutil.copy2.
     shutil.copystat(src, tmp)
 

@@ -7,6 +7,7 @@ Each caller raises its own error type from these answers.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 from typing import BinaryIO
 from urllib.parse import urlparse
@@ -25,6 +26,10 @@ class BodyTooLarge(Exception):
     """A body grew past its byte cap; the message names the URL and the cap."""
 
 
+class BodyTooSlow(Exception):
+    """A body took longer than its deadline; the message names the URL and the limit."""
+
+
 def refused_scheme(url: str) -> str | None:
     """``url``'s scheme when it is not http or https, else ``None``."""
     scheme = urlparse(url).scheme
@@ -38,21 +43,28 @@ async def stream_capped(
     url: str,
     max_bytes: int,
     hasher: hashlib._Hash | None = None,
+    deadline_s: float | None = None,
 ) -> int:
     """Write ``response``'s body to ``out`` and return its size in bytes.
 
     Raises ``BodyTooLarge`` as soon as the running total passes
     ``max_bytes``, so an oversized body is never held in memory whole.
-    ``hasher``, when given, is fed every chunk written.
+    ``hasher``, when given, is fed every chunk written. ``deadline_s``, when
+    given, raises ``BodyTooSlow`` once the body has taken longer than that, so
+    a server sending a byte now and then cannot hold the request open.
     """
     total = 0
-    async for chunk in response.aiter_bytes(chunk_size=_CHUNK_BYTES):
-        total += len(chunk)
-        if total > max_bytes:
-            raise BodyTooLarge(
-                f"BodyTooLarge: {url}: streamed {total} bytes exceeds cap {max_bytes}"
-            )
-        out.write(chunk)
-        if hasher is not None:
-            hasher.update(chunk)
+    try:
+        async with asyncio.timeout(deadline_s):
+            async for chunk in response.aiter_bytes(chunk_size=_CHUNK_BYTES):
+                total += len(chunk)
+                if total > max_bytes:
+                    raise BodyTooLarge(
+                        f"BodyTooLarge: {url}: streamed {total} bytes exceeds cap {max_bytes}"
+                    )
+                out.write(chunk)
+                if hasher is not None:
+                    hasher.update(chunk)
+    except TimeoutError as exc:
+        raise BodyTooSlow(f"BodyTooSlow: {url}: body took longer than {deadline_s:g} s") from exc
     return total

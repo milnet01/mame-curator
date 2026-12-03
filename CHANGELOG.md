@@ -17,6 +17,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-03 Fixed — Saving files safely (mame-curator-1276)
+
+- **A disk error while saving settings, a playlist or a cache file now keeps the old file, instead of replacing it with one that may be damaged.**
+
+- **On Windows, a save waits briefly when a virus scanner or indexer is holding the file, instead of failing.**
+
+- **A folder link that points back at itself now gives a clear error on every Python version.**
+
+- **A picture or text download that trickles in for over two minutes is stopped.**
+  Before, a server sending a byte now and then could hold the download
+  open indefinitely.
+
+- **The MobyGames reply cache is saved the same safe way as other files.**
+
 ### 2026-11-30 Fixed — Copy edge cases (mame-curator-1275)
 
 - **The guide's check now says when it could not measure the drive's free space, instead of looking as if there were enough.**

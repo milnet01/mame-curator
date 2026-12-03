@@ -35,6 +35,7 @@ from urllib.parse import quote
 
 import httpx
 
+from mame_curator._atomic import atomic_write_text
 from mame_curator.media.cache import MediaFetchError
 from mame_curator.media.cache_text import DEFAULT_TEXT_MAX_BYTES
 from mame_curator.media.rate_limit import MediaRateLimited, TokenBucket
@@ -297,8 +298,7 @@ class MobyGamesSource:
     def _store(self, cache_name: str, body: object) -> None:
         cache_file = self._cache_file(cache_name)
         try:
-            cache_file.parent.mkdir(parents=True, exist_ok=True)
-            cache_file.write_text(json.dumps(body), encoding="utf-8")
+            atomic_write_text(cache_file, json.dumps(body))
         except OSError:
             logger.warning(
                 "media/mobygames: could not cache a MobyGames response at %s", cache_file
