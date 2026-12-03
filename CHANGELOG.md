@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-03 Fixed — Web-service spec wording (mame-curator-1279)
+
+- **The review-state and web-service specs now describe the Library's game order and the setup checks as the app actually works.**
+
 ### 2026-12-03 Fixed — Sturdier picture lookups (mame-curator-1278)
 
 - **Odd data from MobyGames no longer stops a game's card picture loading.**

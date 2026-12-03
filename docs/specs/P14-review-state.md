@@ -394,7 +394,7 @@ The header gains two siblings:
 - `ProgressChip` reads non-pending count from the games array currently rendered in the grid (after filtering) and renders `1,234 / 26,539 handled · 4.6%`. Counts are cheap (one pass over the slice already in memory).
 - `WalkthroughToggle` is a small `Switch` with the label "Walkthrough mode"; persists to `localStorage['mame-curator:walkthrough-mode']` (default `true`). Same pattern as the theme / layout switchers — no backend roundtrip.
 
-**No "Currently: A / 1980s" sub-chip in v1.** Earlier draft tied a contextual sub-chip to `LibraryPage`'s sort key, but `LibraryPage` has **no sort state today** (verified: no `sortKey` in the page component, no sort field in `useGames` `GamesQuery`, only a `default_sort` config preference that the page never reads). The sub-chip is deferred to a later phase that adds a sort selector. Until then, the walkthrough flow advances within the existing list order (alphabetical by short_name as returned by `GET /api/games`).
+**No "Currently: A / 1980s" sub-chip in v1.** Earlier draft tied a contextual sub-chip to `LibraryPage`'s sort key, but `LibraryPage` has **no sort state today** (verified: no `sortKey` in the page component, no sort field in `useGames` `GamesQuery`, only a `default_sort` config preference that the page never reads). The sub-chip is deferred to a later phase that adds a sort selector. Until then, the walkthrough flow advances within the existing list order: the order `GET /api/games` returns, which the server sets from `ui.default_sort`.
 
 ### Keyboard bindings — split by surface
 

@@ -723,7 +723,7 @@ references deleted bundle hashes.
 - Server launch / uvicorn lifecycle and the `serve` entrypoint — see
   `cli/spec.md` and `main.py`.
 - Help-doc content + the setup-wizard flow — `routes/help.py` serves
-  filesystem `docs/help/`, `routes/stubs.py` holds the wizard-check stubs;
+  filesystem `docs/help/`, `routes/stubs.py` holds the setup wizard's checks;
   neither is a Python package under `src/mame_curator/`.
 - Authentication / multi-user / remote access — the server is a
   single-user localhost tool; there is no auth layer by design.

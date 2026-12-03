@@ -50,6 +50,12 @@ def _probe_path(path: Path, *, kind: str, writable: bool = False) -> SetupPathSt
 _last_probe: tuple[tuple[str, int, int], bool] | None = None
 
 
+def _reset_probe_cache() -> None:
+    """Test hook — forget the last probe's answer (coding-standards § 3)."""
+    global _last_probe
+    _last_probe = None
+
+
 def _dat_parses(path: Path, world: WorldState) -> bool:
     """Does the DAT at ``path`` parse? Read it only if it changed since last asked.
 

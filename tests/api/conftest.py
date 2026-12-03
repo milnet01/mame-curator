@@ -20,6 +20,14 @@ from typing import Any
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def _reset_setup_probe_cache() -> None:
+    """Each test starts with no remembered DAT probe (``routes/stubs.py``)."""
+    from mame_curator.api.routes import stubs
+
+    stubs._reset_probe_cache()
+
+
 @pytest.fixture
 def configured_media_sources(request: pytest.FixtureRequest) -> list[str]:
     """The ``media.sources`` list baked into the test config.

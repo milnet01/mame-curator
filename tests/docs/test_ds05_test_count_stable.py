@@ -458,7 +458,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # Bumped 2026-12-03 (mame-curator-1276): file-saving helpers. 1448 → 1455.
 # Bumped 2026-12-03 (mame-curator-1277): update and rollback safety. 1455 → 1469.
 # Bumped 2026-12-03 (mame-curator-1278): picture-lookup review fixes. 1469 → 1477.
-EXPECTED_PYTEST_DECLARATIONS = 1477
+# Bumped 2026-12-03 (mame-curator-1279): the setup probe cache's reset hook. 1477 → 1478.
+EXPECTED_PYTEST_DECLARATIONS = 1478
 # Bumped 2026-05-17 (P14 chunk 7): +3 vitest declarations for the new
 # frontend/src/hooks/__tests__/useReviewState.test.tsx (optimistic
 # update + rollback + clear). 289 → 292.

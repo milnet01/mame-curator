@@ -127,3 +127,15 @@ def test_a_failed_read_is_not_kept(
     monkeypatch.setattr("mame_curator.api.routes.stubs.parse_dat", flaky_parse_dat)
     assert _dat_parses(client) is False
     assert _dat_parses(client) is True
+
+
+def test_probe_cache_has_a_reset_hook() -> None:
+    """mame-curator-1279: the module-level probe cache clears for test isolation.
+
+    coding-standards § 3 allows a module-level cache only with a test reset hook.
+    """
+    from mame_curator.api.routes import stubs
+
+    stubs._last_probe = (("x", 1, 1), True)
+    stubs._reset_probe_cache()
+    assert stubs._last_probe is None
