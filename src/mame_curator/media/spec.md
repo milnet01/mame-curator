@@ -301,9 +301,11 @@ the file); the wasted second download is accepted at single-user scale.
 
 ### `async fetch_text_with_cache(url, cache_dir, *, client, max_bytes=DEFAULT_TEXT_MAX_BYTES) -> str | None`
 
-The text / JSON sibling. `DEFAULT_TEXT_MAX_BYTES = 256 KiB`. Carries its own
-copy of the same `http`/`https` scheme guard (not imported from `cache.py`),
-plus the 404 sentinel, oversize / empty / network handling of `fetch_with_cache`.
+The text / JSON sibling. `DEFAULT_TEXT_MAX_BYTES = 256 KiB`. Shares
+`_http`'s `http`/`https` scheme guard with `fetch_with_cache`, and its 404
+sentinel and oversize / empty / network handling. A cache slot whose folder
+cannot be read raises `MediaFetchError` in both. In `fetch_json_object`, a
+slot that cannot be dropped stays and the call still raises `MediaFetchError`.
 Additionally validates UTF-8 **before** committing the cache file — a
 non-decodable body raises `MediaFetchError("decode failed ...")` and never
 poisons the slot. Returns the body as `str` so callers `json.loads` it
@@ -320,8 +322,8 @@ short-circuit (see below); else `fetch_with_cache` (swallow `MediaFetchError`
 
 **`file://` short-circuit** (local snap pack). `fetch_with_cache`'s scheme
 guard rejects `file://` by design, so the orchestrator serves the path
-directly via `Path(url2pathname(urlparse(url).path))` (`url2pathname` handles
-the Windows `/C:/…` form). Hardened (FP33 H1): **only the local sources
+directly via `file_url_to_path` (`url2pathname` handles the Windows `/C:/…`
+form, and a host other than `localhost` becomes a network-share path). Hardened (FP33 H1): **only the local sources
 (`_LOCAL_SOURCES`: `progettoSnaps`, `esde`, `retroarchThumbnails`) are
 trusted** to emit `file://`. A *network* source returning `file://` (e.g. a
 MITM injecting `file:///etc/passwd` on ArcadeDB's plaintext hop) is logged and
@@ -498,7 +500,8 @@ it must tell 401/403 (disable) from 429 (rate-limit) from other non-200s —
 distinctions the shared helper collapses into one generic `MediaFetchError` —
 and the API key rides in the query string, so every error / log message
 redacts it (`_redact`). It streams the body and refuses one over
-`DEFAULT_TEXT_MAX_BYTES`, like the shared helper. A 401/403 flips the injected `SourceDisabledFlag`
+`DEFAULT_TEXT_MAX_BYTES` or slower than `DOWNLOAD_DEADLINE_S`, like the shared
+helper. A 401/403 flips the injected `SourceDisabledFlag`
 (one WARNING; persists until restart); 429 → `MediaRateLimited`; 404 →
 no candidate.
 
@@ -561,9 +564,12 @@ bare `Exception`.
   (`prepare`) or, for the non-object case, `None` (`resolve_wikipedia_extract`).
   Nested-shape drift (a wrong-typed inner field) → silent no-match: no unlink,
   no raise.
-- A `file://` URL from any source other than `progettoSnaps` → logged + dropped.
-- A `progettoSnaps` pack file that vanishes between `url_for` and the serve →
-  falls through to the next source.
+- A `file://` URL from any source other than the local ones (`progettoSnaps`,
+  `esde`, `retroarchThumbnails`) → logged + dropped.
+- A local picture that vanishes or cannot be read between `url_for` and the
+  serve or the listing's digest → a miss, never an error.
+- A `file://` URL with a host other than `localhost` → a Windows network-share
+  path (`\\host\share\…`).
 - `snap_dir` that is a regular file / unreadable / execute-but-not-read → the
   source self-disables (`except OSError`), never crashes `build_registry`.
 - MobyGames key file unreadable / corrupt / TOCTOU-deleted after `stat` →
@@ -629,9 +635,10 @@ Also deferred (out of `media/`'s current scope):
 
 ## Anti-jump compliance
 
-- The only out-of-package symbols imported are `parser.models.Machine` and
-  `_atomic.fsync_parent_dir` (the `updates` snap-extraction path is named in a
-  comment for provenance, not imported) — the sibling-package import ban stated
+- The only out-of-package imports are `parser.models.Machine`, `_atomic`'s
+  file writers and `_http`'s scheme guard and capped stream (the `updates`
+  snap-extraction path is named in a comment for provenance, not imported) —
+  the sibling-package import ban stated
   in § Contract holds.
 - `httpx` + `pydantic` already in `[project.dependencies]`; no new runtime deps.
 - `keyring` deliberately NOT added — deferred to P11.

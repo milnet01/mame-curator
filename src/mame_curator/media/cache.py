@@ -154,7 +154,7 @@ async def fetch_with_cache(
     # atomic replace in download_into (no delete path); a concurrent rename
     # produces a new inode whose bytes any reader after this exists()
     # check sees correctly under POSIX.
-    if path.exists():
+    if slot_exists(path, url):
         return path
 
     if before_network is not None:
@@ -164,6 +164,18 @@ async def fetch_with_cache(
     ):
         return None
     return path
+
+
+def slot_exists(path: Path, url: str) -> bool:
+    """Whether ``url``'s cache slot is on disk.
+
+    Raises ``MediaFetchError`` when the folder cannot be read (EACCES), so a
+    caller answers as for any failed fetch rather than a 500.
+    """
+    try:
+        return path.exists()
+    except OSError as exc:
+        raise MediaFetchError(f"cache slot for {url!r} could not be checked: {exc}") from exc
 
 
 async def download_into(

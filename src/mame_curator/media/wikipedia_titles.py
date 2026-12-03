@@ -23,7 +23,7 @@ _GAME_DESCRIPTION = re.compile(r"\b(?:video|arcade) game\b", re.IGNORECASE)
 
 def summary_url(title: str) -> str:
     """The REST summary URL for ``title``; both Wikipedia lookups share its slot."""
-    return f"{_WIKIPEDIA_REST_SUMMARY_BASE}/{quote(title)}"
+    return f"{_WIKIPEDIA_REST_SUMMARY_BASE}/{quote(title, safe='')}"
 
 
 def _canonicalise_wikipedia_title(description: str) -> str:

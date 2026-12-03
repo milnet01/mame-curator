@@ -17,7 +17,7 @@ From a game's version guide, a user can choose which picture the game shows. The
 
 1. **No choice exists.** `media_proxy` in `src/mame_curator/api/routes/media.py` serves whatever `resolve_image` (`src/mame_curator/media/resolve.py`) finds first, walking `media.sources` in order. Nothing stores a per-game preference.
 2. **Nothing lists more than one picture.** `resolve_image` stops at the first hit. Each source can be asked for one `(source, kind)` pair through `prepare` and `url_for` (`MediaSource` in `src/mame_curator/media/sources.py`), but no function or route does that.
-3. **Some sources cost.** `ArcadeDBSource.prepare` and `WikipediaImageSource.prepare` take a token from their `TokenBucket` on every call, even when the lookup is cached. `MobyGamesSource` needs an API key and has the smallest default bucket (`mobygames_rate_limit_per_min`, 5). Asking every source for every kind on each visit would spend those limits.
+3. **Some sources cost.** `ArcadeDBSource.prepare` and `WikipediaImageSource.prepare` take a token from their `TokenBucket` before their first real request; a lookup the disk cache answers takes none (mame-curator-1235). `MobyGamesSource` needs an API key and has the smallest default bucket (`mobygames_rate_limit_per_min`, 5). Asking every source for every kind on each visit would spend those limits.
 4. **The browser keeps the old picture.** `media_proxy` answers with `Cache-Control: public, max-age=2592000, immutable`. `GameCard.tsx` and `AlternativesDrawer.tsx` request `/media/{short_name}/boxart` with no other part, so a new choice behind the same address would not show for 30 days.
 5. **Backups are strict.** `ConfigExportBundle` (`src/mame_curator/api/schemas.py`) and `ConfigExportBundleSchema` (`frontend/src/api/schemas.ts`) both reject unknown keys. A backup is a breaking surface (`docs/standards/versioning-overrides.md` item 2).
 6. **Two files are at their size cap.** `api/routes/config.py` and `api/routes/games.py` are near the 500-line hard cap (`wc -l`, 2026-11-05: 492 and 450). New code cannot go in either without a split.
@@ -327,7 +327,7 @@ Rows live in `../reviews/mame-curator-1146-picture-choice-loop-log.md`.
 
 - `pictures.json` holds one small entry per chosen game, bounded by the DAT's machine count.
 - Each save or clear writes one snapshot. `MAX_SNAPSHOTS` prunes the oldest, so a long run of picture choices can push out older settings snapshots, as override saves already do.
-- Tokens: "Look in more places" costs at most one per limited source for the listing, and one more for a source holding the game's stored choice. Each preview from ArcadeDB or Wikipedia, and each card load of a choice from them, costs one more, because their `prepare` takes a token even on a cached lookup. MobyGames reads its cached lookup before taking a token (`MobyGamesSource._get_json`).
+- Tokens: "Look in more places" costs at most one per limited source for the listing, and one more for a source holding the game's stored choice. A preview or card load of a choice costs a token only when its lookup is not yet cached; every limited source reads its cache before taking one (mame-curator-1235).
 - Disk: previews the user does not choose stay in `media.cache_dir`, which has no eviction, as today.
 
 ## 14. Migration / compatibility

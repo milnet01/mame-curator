@@ -172,7 +172,12 @@ class _Listing:
         return True
 
     async def keep(self, found: Found) -> None:
-        digest = await asyncio.to_thread(file_digest, found.path)
+        """Add ``found`` unless an equal picture is in; one that vanished is skipped (INV-8)."""
+        try:
+            digest = await asyncio.to_thread(file_digest, found.path)
+        except OSError as exc:
+            logger.info("media: %s picture %s could not be read: %s", found.source, found.path, exc)
+            return
         if digest not in self.digests:
             self.digests.add(digest)
             self.found.append(found)

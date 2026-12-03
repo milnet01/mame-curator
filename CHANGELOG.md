@@ -17,6 +17,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-03 Fixed — Sturdier picture lookups (mame-curator-1278)
+
+- **Odd data from MobyGames no longer stops a game's card picture loading.**
+
+- **A locked picture cache folder, or a local picture that vanishes or cannot be read, now counts as no picture instead of an error.**
+
+- **Pictures in a Windows network-share folder now show.**
+
+- **A Wikipedia title containing "/" now finds its page.**
+
+- **A MobyGames reply that arrives too slowly is cut off after two minutes.**
+
 ### 2026-12-03 Fixed — Safer app updates and rollback (mame-curator-1277)
 
 - **Roll back now asks first, and refuses, changing nothing, when the code has changed since the update.**

@@ -117,11 +117,27 @@ async def answer_from(
             )
             return None
         # fetch_with_cache's scheme guard rejects file:// (P05 FP27 B4
-        # guard), so serve the path directly. url2pathname handles the Windows
-        # ``/C:/…`` → ``C:\`` conversion a naive ``urlparse().path`` won't.
-        local = Path(url2pathname(urlparse(url).path))
-        return local if local.is_file() else None  # vanished → a miss
+        # guard), so serve the path directly.
+        local = file_url_to_path(url)
+        try:
+            return local if local.is_file() else None  # vanished → a miss
+        except OSError as exc:  # EACCES, EIO, a stale network share
+            logger.info("media: %s picture %s could not be read: %s", source.name, local, exc)
+            return None
     return await fetch_with_cache(url, cache_dir, client=client)
+
+
+def file_url_to_path(url: str) -> Path:
+    r"""The local path a ``file://`` URL names.
+
+    ``url2pathname`` handles the Windows ``/C:/…`` → ``C:\…`` conversion. A
+    host part other than ``localhost`` is a Windows network share:
+    ``file://nas/share/x.png`` is ``\\nas\share\x.png``.
+    """
+    parts = urlparse(url)
+    if parts.netloc and parts.netloc.lower() != "localhost":
+        return Path(url2pathname(f"//{parts.netloc}{parts.path}"))
+    return Path(url2pathname(parts.path))
 
 
 @dataclass(frozen=True)

@@ -24,6 +24,7 @@ only after it parses, so a repeat lookup makes no request.
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import logging
 import os
@@ -36,7 +37,8 @@ from urllib.parse import quote
 import httpx
 
 from mame_curator._atomic import atomic_write_text
-from mame_curator.media.cache import MediaFetchError
+from mame_curator._http import BodyTooLarge, BodyTooSlow, stream_capped
+from mame_curator.media.cache import DOWNLOAD_DEADLINE_S, MediaFetchError
 from mame_curator.media.cache_text import DEFAULT_TEXT_MAX_BYTES
 from mame_curator.media.rate_limit import MediaRateLimited, TokenBucket
 from mame_curator.media.sources import Kind
@@ -236,7 +238,8 @@ class MobyGamesSource:
         ``None`` means no candidate: a 404, or a 401/403 that disabled the
         source. Raises ``MediaRateLimited`` on an empty bucket or a 429, and
         ``MediaFetchError`` (key redacted) on a network error, another
-        status, a body over ``DEFAULT_TEXT_MAX_BYTES``, or a body that is not
+        status, a body over ``DEFAULT_TEXT_MAX_BYTES`` or slower than
+        ``DOWNLOAD_DEADLINE_S``, or a body that is not
         JSON. Only a parsed body is cached.
         """
         cache_file = self._cache_file(cache_name)
@@ -282,18 +285,31 @@ class MobyGamesSource:
         return body
 
     async def _read_capped(self, resp: httpx.Response, url: str) -> bytes:
-        """The body, refused past ``DEFAULT_TEXT_MAX_BYTES`` like every text reply."""
-        chunks: list[bytes] = []
-        total = 0
-        async for chunk in resp.aiter_bytes():
-            total += len(chunk)
-            if total > DEFAULT_TEXT_MAX_BYTES:
-                raise MediaFetchError(
-                    f"BodyTooLarge: mobyGames reply for {self._redact(url)} "
-                    f"exceeds cap {DEFAULT_TEXT_MAX_BYTES}"
-                )
-            chunks.append(chunk)
-        return b"".join(chunks)
+        """The body, refused past ``DEFAULT_TEXT_MAX_BYTES`` or ``DOWNLOAD_DEADLINE_S``.
+
+        The same byte cap and time limit as every other media download. The
+        messages are written here, so the key never reaches them.
+        """
+        out = io.BytesIO()
+        try:
+            await stream_capped(
+                resp,
+                out,
+                url=url,
+                max_bytes=DEFAULT_TEXT_MAX_BYTES,
+                deadline_s=DOWNLOAD_DEADLINE_S,
+            )
+        except BodyTooLarge:  # not chained: its message carries the key
+            raise MediaFetchError(
+                f"BodyTooLarge: mobyGames reply for {self._redact(url)} "
+                f"exceeds cap {DEFAULT_TEXT_MAX_BYTES}"
+            ) from None
+        except BodyTooSlow:
+            raise MediaFetchError(
+                f"BodyTooSlow: mobyGames reply for {self._redact(url)} "
+                f"took longer than {DOWNLOAD_DEADLINE_S:g} s"
+            ) from None
+        return out.getvalue()
 
     def _store(self, cache_name: str, body: object) -> None:
         cache_file = self._cache_file(cache_name)
@@ -369,7 +385,10 @@ def _arcade_platform(games: list[object]) -> tuple[int, int] | None:
     for game in games:
         if not isinstance(game, dict):
             continue
-        for platform in game.get("platforms") or ():
+        platforms = game.get("platforms")
+        if not isinstance(platforms, list):
+            continue  # shape drift is a silent no-match, never a TypeError
+        for platform in platforms:
             if (
                 isinstance(platform, dict)
                 and str(platform.get("platform_name", "")).lower() == "arcade"
@@ -385,7 +404,9 @@ def _front_cover(groups: list[object]) -> str | None:
     images: list[tuple[bool, str]] = []
     for group in groups:
         covers = group.get("covers") if isinstance(group, dict) else None
-        for cover in covers or ():
+        if not isinstance(covers, list):
+            continue  # shape drift is a silent no-match, never a TypeError
+        for cover in covers:
             if isinstance(cover, dict) and isinstance(cover.get("image"), str):
                 is_front = "front cover" in str(cover.get("scan_of", "")).lower()
                 images.append((is_front, cover["image"].replace("http://", "https://", 1)))

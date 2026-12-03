@@ -28,6 +28,7 @@ from mame_curator.media.cache import (
     MediaFetchError,
     cache_path_for,
     download_into,
+    slot_exists,
 )
 
 logger = logging.getLogger(__name__)
@@ -76,7 +77,7 @@ async def fetch_text_with_cache(
         raise MediaFetchError(f"unsupported scheme: {scheme!r} for {url!r}")
 
     path = cache_path_for(url, cache_dir)
-    if not path.exists():
+    if not slot_exists(path, url):
         if before_network is not None:
             before_network()
         if not await download_into(
@@ -107,12 +108,22 @@ async def fetch_json_object(
     try:
         data = json.loads(text)
     except (json.JSONDecodeError, RecursionError) as exc:
-        cache_path_for(url, cache_dir).unlink(missing_ok=True)
+        _drop_slot(url, cache_dir)
         raise MediaFetchError(f"{label}: unparseable JSON") from exc
     if not isinstance(data, dict):
-        cache_path_for(url, cache_dir).unlink(missing_ok=True)
+        _drop_slot(url, cache_dir)
         raise NonObjectJSON(f"{label}: non-object JSON")
     return data
+
+
+def _drop_slot(url: str, cache_dir: Path) -> None:
+    """Remove ``url``'s cached slot; a slot that cannot be removed stays.
+
+    The caller raises ``MediaFetchError`` either way, so the wiki route
+    never answers 500 for a locked cache folder.
+    """
+    with contextlib.suppress(OSError):
+        cache_path_for(url, cache_dir).unlink(missing_ok=True)
 
 
 def _require_utf8(url: str) -> Callable[[bytes], None]:
