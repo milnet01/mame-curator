@@ -16,12 +16,13 @@ caller-supplied `httpx.AsyncClient`, this module:
    release, a git clone's fast-forward with rollback, and a bundle's
    verified download. See § App self-update.
 
-Both operations report outcomes through a **frozen dataclass report**
+The INI and snap operations report outcomes through a **frozen dataclass report**
 rather than raising on per-source failure — the CLI surfaces both the
 "landed" and "failed (with URL)" lists so the user always knows what to
 fetch manually. The one exception is `discover_snap_pack_url`, which
 raises `ValueError` when the upstream index yields zero candidates (there
-is no partial-success path to report).
+is no partial-success path to report). The app update raises
+`UpdateError` instead (§ App self-update).
 
 All HTTP work is delegated to the shared `mame_curator.downloads.download`
 primitive (sha256-verified, atomic, retrying — see "Out of scope"); this
@@ -123,7 +124,7 @@ import …`), not re-exported: `install_kind`, `latest_release`, `is_newer`,
 
 | Field | Type | Meaning |
 |---|---|---|
-| `downloaded` | `bool` | `True` iff a fresh pack was fetched + extracted |
+| `downloaded` | `bool` | `True` iff a fresh pack was fetched; the disk gate may still have stopped the unpack (`error` set) |
 | `pack_url` | `str` | the URL fetched (post-discovery or `--url` override) |
 | `files_extracted` | `int` | PNG entries written to disk |
 | `files_skipped` | `int` | PNG entries left untouched (existed, `force=False`) |
@@ -208,14 +209,19 @@ module's share of it.
   `sha256` comes from its `digest` field, and is `None` without one.
 - `is_newer(candidate, current)` compares X.Y.Z numerically; a pre-release
   candidate is never newer (INV-2).
-- `apply_git_update(repo, *, target, before_move, run)` runs, in `repo`:
-  the pre-flight (`git` and `uv` on `PATH`, no modified tracked files),
-  `before_move()`, `git fetch`, an ancestry check, `git merge --ff-only`,
-  then `uv sync --no-dev --inexact`. A failed sync, or a merge that fails
+- `apply_git_update(repo, *, target, before_move, before_merge, run)`
+  runs, in `repo`: the pre-flight (`git` and `uv` on `PATH`, no modified
+  tracked files), `before_move()`, `git fetch`, an ancestry check,
+  `before_merge(previous_commit, target_commit)`, `git merge --ff-only`,
+  then `uv sync --no-dev --inexact`. A target that is already `HEAD` raises
+  `update_not_available` before `before_merge`. A failed sync, or a merge that fails
   after moving `HEAD`, resets to the previous commit and syncs again; the
   result says `rolled_back` and, if the second sync failed too,
   `sync_failed` (INV-5 to INV-8). Where the reset itself fails the result
   says `sync_failed` without `rolled_back`: the tree is on the new commit.
+- `rollback_git_update(repo, *, previous_commit, expected_head, run)` runs
+  the pre-flight, then raises `update_head_moved` unless `HEAD` is
+  `expected_head`, then resets to `previous_commit` and syncs again.
 - Every `git` and `uv` call goes through `run` as an argument list with no
   shell (INV-13), with a timeout (`GIT_TIMEOUT_SECONDS`, `UV_TIMEOUT_SECONDS`)
   and `GIT_TERMINAL_PROMPT=0`; a timeout comes back as a failed command. A
@@ -223,7 +229,7 @@ module's share of it.
 - `UpdateError` carries the API's `code` and HTTP `status`:
   `update_tool_missing`, `update_dirty_tree`, `update_fetch_failed`,
   `update_not_fast_forward`, `update_merge_refused`, `update_git_failed`,
-  `update_no_asset`, `update_unverifiable`, `update_download_failed`,
+  `update_not_available`, `update_head_moved`, `update_no_asset`, `update_unverifiable`, `update_download_failed`,
   `update_digest_mismatch`. `update_git_failed` is a git step that failed
   for a reason no other code names: an unreadable `HEAD`, a failed reset,
   or a target git does not know.

@@ -653,17 +653,22 @@ activity log.
   an hour, and a failed answer for five minutes; `?refresh=true` bypasses it
   (INV-3). A failed check answers 200
   with `check_error` set (INV-4). `restart_pending` is true while the
-  record's `to_commit` differs from `started_commit`; `rollback_available`
-  while it holds a `previous_commit`.
+  record's `to_commit` differs from `started_commit` and the record is not
+  `pending`; `rollback_available` while it holds a `previous_commit`. While
+  `update_lock` is held a dev-channel check runs no `git fetch` and answers
+  from the cache.
 - `POST /api/updates/apply` answers `409 update_not_supported` on a package
   install (INV-10), `409 update_in_progress` while another update runs, and
   `409 update_not_available` where the latest release is not newer — on a
   bundle that release's file would be the running one.
-  After a git update the route writes `update-state.json` and an
-  `app_updated` activity entry; after a bundle download it records the
-  download only.
+  A git apply writes `update-state.json` with `pending: true` before the
+  merge (`500 update_record_failed` where it cannot, with nothing changed),
+  puts the earlier record back where git refuses the merge, and afterwards
+  rewrites it without `pending` and adds an `app_updated` activity entry.
+  After a bundle download it records the download only.
 - `POST /api/updates/rollback` answers `409 update_nothing_to_roll_back`
-  without a recorded `previous_commit` that is a full commit id, and
+  without a recorded `previous_commit` that is a full commit id, and `409
+  update_head_moved` where `HEAD` is not the recorded `to_commit`. It
   rewrites the record so a second rollback is refused.
 - `POST /api/updates/ini/preview` stages the INIs in `data/ini-staging/`
   and changes neither the live files nor the world (INV-11). It spends any
@@ -676,7 +681,10 @@ activity log.
   new INI path is checked before any file is written. It replaces every
   changed INI or, on a failed write, puts back all of them it can and
   raises the write's own error. It snapshots `config.yaml` into
-  `data/snapshots/` before writing a new INI path into it.
+  `data/snapshots/` before writing a new INI path into it. Where the config
+  write or the world swap fails after that, it puts back the INIs and the
+  config. An activity entry that cannot be written after the swap is
+  logged, not raised.
 - `UpdateError` renders as the error envelope with its own `code` and
   `status`. `detail` stays one line: a failing command's first output line
   follows it after a colon, and the whole output goes to the log.

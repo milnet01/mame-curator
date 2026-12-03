@@ -19,6 +19,15 @@ import type {
   UpdateApplyResult,
 } from "@/api/types";
 import { ExternalLink } from "@/components/ExternalLink";
+import { ConfirmationDialog } from "@/components/ConfirmationDialog";
+
+/** Where every release lives, for when a check found none to link. */
+const RELEASES_PAGE_URL = "https://github.com/milnet01/mame-curator/releases";
+/** Apply errors whose remedy is downloading the release by hand (1010 § 6). */
+const RELEASE_LINK_CODES: readonly string[] = [
+  "update_no_asset",
+  "update_unverifiable",
+];
 
 type UpdatesCfg = AppConfigResponse["updates"];
 type UpdateChannel = UpdatesCfg["channel"];
@@ -34,6 +43,8 @@ export interface UpdateActions {
   onApply: () => void;
   applying: boolean;
   applyResult?: UpdateApplyResult;
+  /** The failed apply's error code, if the last apply failed. */
+  applyErrorCode?: string;
   onRollback: () => void;
   rollingBack: boolean;
   rollbackResult?: UpdateApplyResult;
@@ -92,6 +103,7 @@ function UpdateActionsRow({
   actions: UpdateActions;
 }) {
   const [notesOpen, setNotesOpen] = useState(false);
+  const [confirmRollback, setConfirmRollback] = useState(false);
   const busy = actions.applying || actions.rollingBack;
   const result = actions.applyResult;
   const rollback = actions.rollbackResult;
@@ -101,6 +113,11 @@ function UpdateActionsRow({
     info.restart_pending ||
     (result?.install_kind === "git" && result.restart_required) ||
     Boolean(rollback?.restart_required);
+  // 1010 § 6: each case where the app cannot update itself points at the release.
+  const releaseLink =
+    (info.install_kind === "package" && info.update_available) ||
+    Boolean(info.check_error) ||
+    RELEASE_LINK_CODES.includes(actions.applyErrorCode ?? "");
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap gap-2">
@@ -123,21 +140,19 @@ function UpdateActionsRow({
                 : strings.settings.updates.applyGit}
           </Button>
         )}
-        {info.install_kind === "package" &&
-          info.update_available &&
-          info.release_url && (
-            <ExternalLink
-              href={info.release_url}
-              className="self-center text-sm underline"
-            >
-              {strings.settings.updates.packageLink}
-            </ExternalLink>
-          )}
+        {releaseLink && (
+          <ExternalLink
+            href={info.release_url ?? RELEASES_PAGE_URL}
+            className="self-center text-sm underline"
+          >
+            {strings.settings.updates.packageLink}
+          </ExternalLink>
+        )}
         {info.rollback_available && (
           <Button
             variant="outline"
             size="sm"
-            onClick={actions.onRollback}
+            onClick={() => setConfirmRollback(true)}
             disabled={busy}
           >
             {actions.rollingBack
@@ -161,6 +176,14 @@ function UpdateActionsRow({
           <p>{strings.settings.updates.downloaded(result.downloaded_path)}</p>
         )}
       </div>
+      <ConfirmationDialog
+        open={confirmRollback}
+        onOpenChange={setConfirmRollback}
+        title={strings.settings.updates.rollbackConfirmTitle}
+        description={strings.settings.updates.rollbackConfirmBody}
+        actionLabel={strings.settings.updates.rollbackConfirmAction}
+        onConfirm={actions.onRollback}
+      />
       {info.notes_html && info.latest_version && (
         <ReleaseNotesDialog
           open={notesOpen}

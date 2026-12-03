@@ -5443,7 +5443,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).
   Lanes: backend.
 
-- 📋 [mame-curator-1277] **Fix the app-update and rollback findings from the 2026-11-30 code review.**
+- ✅ [mame-curator-1277] **Fix the app-update and rollback findings from the 2026-11-30 code review.**
   Group `updates` of the 2026-11-30 review-code run.
   Quotes, premises and suggested fixes are in the lane files at
   /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-11-30/
@@ -5462,6 +5462,11 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   - RC30-10-3 [MEDIUM] components/settings/UpdatesTab.tsx:126: Releases link missing on check failure, update_no_asset and update_unverifiable (1010 §6)
   - RC30-03-10 [LOW] updates/spec.md:126: doc-side: downloaded field meaning contradicts spec edge case and code
   - RC30-03-11 [LOW] updates/spec.md:19: doc-side: 'Both operations' and layering lines out of date
+  Shipped 2026-12-03. All 13 findings fixed, each with a test seen red
+  then green and each fix part mutation-checked. The 1010 spec gains
+  INV-14 (way back recorded before the merge), INV-15 (rollback refuses
+  a moved HEAD) and INV-16 (no-op apply refused); api/spec.md,
+  updates/spec.md, design.md 6.7 and the help page match.
   **Layman:** Make updating and rolling back the app safe if interrupted, and ask before a rollback.
   Kind: review-fix.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).

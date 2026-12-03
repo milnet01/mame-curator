@@ -130,7 +130,12 @@ def test_failed_resync_is_reported(clone: Path) -> None:
 
 def test_rollback_resets_to_the_recordedcommit(clone: Path) -> None:
     result = apply_git_update(clone, target="v1.1.0", before_move=lambda: "s", run=Recorder())
-    sync_failed = rollback_git_update(clone, previous_commit=result.previous_commit, run=Recorder())
+    sync_failed = rollback_git_update(
+        clone,
+        previous_commit=result.previous_commit,
+        expected_head=result.to_commit,
+        run=Recorder(),
+    )
     assert not sync_failed
     assert git(clone, "rev-parse", "HEAD") == result.previous_commit
 

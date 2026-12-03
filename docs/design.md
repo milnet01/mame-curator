@@ -335,7 +335,7 @@ Two independent update channels, both manual-trigger. The app update is also che
 
 - All app updates create a snapshot of `config.yaml`, `overrides.yaml`, `sessions.yaml`, `data/notes.json` and `data/state.yaml` first.
 - An INI refresh applies only after a preview and a confirmation. It snapshots the live INI files into `data/ini-snapshots/`, then may overwrite the INIs at their configured `paths.<ini>`, and writes a `data/ini/<name>` path into `config.yaml` for an INI whose path was unset.
-- "Roll back to previous version" is one click in Settings for a clone (`git reset --hard <previous commit>`); a download's old file stays beside the new one.
+- "Roll back to previous version" is a button in Settings for a clone (`git reset --hard <previous commit>`) that asks first, as every destructive action does (§ Confirmation dialogs); a download's old file stays beside the new one.
 
 See [ADR-0004 (`0004-ini-refresh-trust-model`)](decisions/0004-ini-refresh-trust-model.md) for the runtime refresh trust model, and why its fetches carry no mirrors or sha256.
 

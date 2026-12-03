@@ -268,10 +268,14 @@ def test_a_failed_record_write_does_not_hide_the_update(
     monkeypatch.setattr(routes, "__version__", "1.0.0")  # the clone predates v1.1.0
     client.app.state.update_repo, client.app.state.update_run = repo, Recorder()
 
-    def disk_full(*_a: Any, **_k: Any) -> None:
-        raise OSError(28, "No space left on device")
+    real = routes._write_record
 
-    monkeypatch.setattr(routes, "_write_record", disk_full)
+    def disk_full_after_the_merge(world: Any, record: dict[str, Any]) -> None:
+        if not record.get("pending"):
+            raise OSError(28, "No space left on device")
+        real(world, record)
+
+    monkeypatch.setattr(routes, "_write_record", disk_full_after_the_merge)
     response = client.post("/api/updates/apply")
     assert response.status_code == 200, response.text
     assert response.json()["to_version"] == "1.1.0"

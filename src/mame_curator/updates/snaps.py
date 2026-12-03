@@ -54,7 +54,7 @@ class SnapsRefreshReport:
     """Outcome of one ``refresh_snaps`` invocation."""
 
     downloaded: bool
-    """True if a fresh pack was fetched + extracted."""
+    """True if a fresh pack was fetched; the disk gate may still have stopped the unpack."""
 
     pack_url: str
     """The URL we ended up fetching (post-discovery or --url override)."""

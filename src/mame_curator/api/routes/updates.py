@@ -21,6 +21,7 @@ from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from mame_curator import __version__
+from mame_curator._atomic import atomic_write_bytes
 from mame_curator._resources import bundle_root
 from mame_curator.api.errors import ApiErrorBody
 from mame_curator.api.markdown import render_markdown
@@ -168,7 +169,19 @@ async def updates_check(request: Request, refresh: bool = False) -> UpdatesCheck
     now = time.monotonic()
     hit = state.update_cache.get(key)
     ttl = CHECK_FAILURE_TTL_SECONDS if hit and hit[1].check_error else CHECK_TTL_SECONDS
-    if refresh or hit is None or now - hit[0] >= ttl:
+    if dev and state.update_lock.locked():
+        # The apply owns the clone: a fetch now could contend for its refs.
+        base = (
+            hit[1]
+            if hit
+            else AppUpdateInfo(
+                current_version=__version__,
+                latest_version=None,
+                update_available=False,
+                check_error="an update is running; check again when it finishes",
+            )
+        )
+    elif refresh or hit is None or now - hit[0] >= ttl:
         base = await (_check_dev(request) if dev else _check_stable(request))
         state.update_cache[key] = (now, base)
     else:
@@ -181,7 +194,10 @@ async def updates_check(request: Request, refresh: bool = False) -> UpdatesCheck
                 "install_kind": kind,
                 "can_apply": kind != "package" and base.update_available,
                 "restart_pending": bool(
-                    to_commit and state.started_commit and to_commit != state.started_commit
+                    to_commit
+                    and state.started_commit
+                    and to_commit != state.started_commit
+                    and not record.get("pending")
                 ),
                 "rollback_available": is_commit_id(record.get("previous_commit")),
             }
@@ -239,15 +255,58 @@ async def _apply_git(request: Request, world: WorldState) -> UpdateApplyResult:
         release = await _newer_release(request)
         target, release_version = release.tag, release.version
     targets = _snapshot_targets(world)
-    result = await asyncio.to_thread(
-        apply_git_update,
-        state.update_repo,
-        target=target,
-        before_move=lambda: snapshot_files(world.data_dir / "snapshots", targets),
-        run=state.update_run,
-    )
+    record_path = world.data_dir / STATE_FILE
+    earlier = record_path.read_bytes() if record_path.is_file() else None
+    snapshot: list[str] = []
+
+    def before_move() -> str:
+        snapshot.append(snapshot_files(world.data_dir / "snapshots", targets))
+        return snapshot[0]
+
+    def before_merge(previous: str, target_commit: str) -> None:
+        # RC30-03-2: the way back is on disk before the tree moves, so an
+        # update cut short in the merge or the sync still leaves it.
+        pending = {
+            "previous_commit": previous,
+            "to_commit": target_commit,
+            "snapshot_id": snapshot[0],
+            "from_version": previous[:7] if dev else __version__,
+            "to_version": target_commit[:7] if dev else release_version,
+            "pending": True,
+        }
+        try:
+            _write_record(world, pending)
+        except OSError as e:
+            raise UpdateError(
+                "update_record_failed", 500, "the way back could not be saved", str(e)
+            ) from e
+
+    def put_back_earlier() -> None:
+        try:
+            if earlier is None:
+                record_path.unlink(missing_ok=True)
+            else:
+                atomic_write_bytes(record_path, earlier)
+        except OSError:
+            logger.exception("could not put back the update record")
+
+    try:
+        result = await asyncio.to_thread(
+            apply_git_update,
+            state.update_repo,
+            target=target,
+            before_move=before_move,
+            before_merge=before_merge,
+            run=state.update_run,
+        )
+    except UpdateError as e:
+        # Only a refused merge follows before_merge, and HEAD stayed put.
+        if e.code == "update_merge_refused":
+            put_back_earlier()
+        raise
     from_version = result.previous_commit[:7] if dev else __version__
     if result.rolled_back:
+        put_back_earlier()
         to_version = from_version
     else:
         to_version = result.to_commit[:7] if dev else release_version
@@ -325,7 +384,11 @@ async def updates_rollback(request: Request) -> UpdateApplyResult:
         if not is_commit_id(previous):
             raise UpdateError("update_nothing_to_roll_back", 409, "no update is recorded")
         sync_failed = await asyncio.to_thread(
-            rollback_git_update, state.update_repo, previous_commit=previous, run=state.update_run
+            rollback_git_update,
+            state.update_repo,
+            previous_commit=previous,
+            expected_head=str(record.get("to_commit") or ""),
+            run=state.update_run,
         )
         old, new = str(record.get("to_version", "")), str(record.get("from_version", ""))
         _keep_record(

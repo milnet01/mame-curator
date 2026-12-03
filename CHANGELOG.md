@@ -17,6 +17,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-03 Fixed — Safer app updates and rollback (mame-curator-1277)
+
+- **Roll back now asks first, and refuses, changing nothing, when the code has changed since the update.**
+
+- **The way back is saved before an update moves the code.**
+  An update cut short still leaves it, and pressing Update again before
+  restarting no longer erases it.
+
+- **An INI refresh that fails part-way puts the old files and settings back.**
+
+- **A disk error while checking a downloaded release leaves no half-written file.**
+
+- **A busy or rate-limited download server is retried, waiting as long as it asks, up to a minute.**
+
+- **Checking for updates on the dev channel no longer interferes with an update already running.**
+
+- **Settings → Updates links the release page when the check fails, or when a release has no download for this system or no checksum.**
+
 ### 2026-12-03 Fixed — Saving files safely (mame-curator-1276)
 
 - **A disk error while saving settings, a playlist or a cache file now keeps the old file, instead of replacing it with one that may be damaged.**

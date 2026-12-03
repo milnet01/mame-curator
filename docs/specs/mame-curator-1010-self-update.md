@@ -112,6 +112,9 @@ cache.
 with `origin/main` after `git fetch origin main`, and offers an update when
 `origin/main` has commits `HEAD` lacks. `latest_version` is then the short
 commit id. A bundle or package on the dev channel is checked as stable.
+While an update holds `update_lock` the dev check runs no `git fetch`: it
+answers from the cache, or with `check_error` where there is none, so it
+cannot contend with the apply for the clone's refs.
 
 `GET /api/updates/check` replaces the stub. The response widens
 `AppUpdateInfo`:
@@ -133,7 +136,8 @@ class AppUpdateInfo(BaseModel):          # api/schemas_setup.py
 `restart_pending` and `rollback_available` come from
 `data/update-state.json` (§4.3 step 7). At startup a git install records
 `git rev-parse HEAD` as `app.state.started_commit`; restart is pending
-while the recorded `to_commit` differs from it, on either channel. A bundle
+while the recorded `to_commit` differs from it, on either channel, unless
+the record is still `pending` (§4.3 step 4). A bundle
 is never restart-pending: its update is a new file the user opens (§4.4).
 `rollback_available` is true while the record holds a `previous_commit`.
 
@@ -142,7 +146,7 @@ is an explicit action, not part of the version check.
 
 ### 4.3 Applying on a git clone
 
-`updates/app.py::apply_git_update(repo, *, target, before_move, run)` owns
+`updates/app.py::apply_git_update(repo, *, target, before_move, before_merge, run)` owns
 the steps; `before_move: Callable[[], str]` takes the snapshot and returns
 its id, so `updates/` never imports `api/`. The route passes a closure over
 `api/persist.py::snapshot_files`, and `run` (default `subprocess.run`) is
@@ -175,7 +179,15 @@ release is not newer. Every `git` and `uv` call carries a timeout and
    another reason, such as an untracked file it would overwrite, answers
    `409 update_merge_refused` with git's output. `HEAD` is unchanged in all
    three (measured 2026-09-28: `git merge --ff-only` over a colliding
-   untracked file exits 1 and leaves `HEAD` where it was).
+   untracked file exits 1 and leaves `HEAD` where it was). A target that
+   is already `HEAD` answers `409 update_not_available`, so an apply
+   repeated before the restart cannot record `HEAD` as its own way back.
+   Before the merge, `before_merge(previous_commit, target_commit)` lets
+   the route write the record (step 7's fields) with `pending: true`, so
+   an update cut short during the merge or step 5 still leaves its
+   rollback point; a refused merge puts the earlier record back. A record
+   that cannot be written answers `500 update_record_failed` with nothing
+   changed.
 5. **Dependencies.** `uv sync --no-dev --inexact`, the launchers' own form
    (`run.sh`), so dev tools are neither installed nor removed.
 6. **Roll back on failure.** If step 4's merge or step 5 fails after the
@@ -186,9 +198,9 @@ release is not newer. Every `git` and `uv` call carries a timeout and
    environment.
 7. **Return** the result with `previous_commit` and `to_commit`
    (`git rev-parse HEAD` after the merge) and `restart_required: true`. The
-   route, not `apply_git_update`, then writes `data/update-state.json`
+   route, not `apply_git_update`, then rewrites `data/update-state.json`
    (`previous_commit`, `to_commit`, `snapshot_id`, `from_version`,
-   `to_version`) and appends an `AppUpdatedDetails` activity entry
+   `to_version`, no longer `pending`) and appends an `AppUpdatedDetails` activity entry
    (`copy/types.py`), so `updates/` imports neither `copy/` nor a data
    directory. On the dev channel `to_version` is the short commit id, as
    `latest_version` is (§4.2). The running server keeps the old code until
@@ -216,7 +228,10 @@ class UpdateApplyResult(BaseModel):      # api/schemas_setup.py
 `POST /api/updates/rollback` (git only) resets to the `previous_commit` in
 `data/update-state.json`, re-runs step 5, and returns
 `restart_required: true`; without a recorded `previous_commit` it answers
-`409 update_nothing_to_roll_back`. The route then rewrites the record:
+`409 update_nothing_to_roll_back`. Where `HEAD` is no longer the record's
+`to_commit` (a commit made since, or an update cut short before its
+merge) it answers `409 update_head_moved` and changes nothing, so a
+rollback never discards work done after the update. Otherwise the route rewrites the record:
 `to_commit` becomes the old `previous_commit`, `to_version` the old
 `from_version`, and `previous_commit` is removed. So a second rollback is
 refused, and restart stays pending until the process runs the restored
@@ -292,6 +307,11 @@ argument, and a new `ctx` triggers the filter re-run — and appends an
 share `app.state.ini_lock`, and either answers `409 update_in_progress`
 while the other runs; apply replaces every changed file or puts all of
 them back, and snapshots `config.yaml` before writing a path into it.
+Where the config write or the world swap fails after the files moved,
+apply puts back the files and the config too, so the next start loads
+what the running world was built from. Once the world has swapped, an
+activity entry that cannot be written is logged, not raised: the apply
+happened, and the answer says so.
 
 ### 4.7 The page
 
@@ -301,12 +321,16 @@ action button by install kind (git: **Update**, then "Restart MAME Curator
 to finish"; bundle: **Download update**, then the downloaded path; package:
 a link to the release), a **Roll back** button when an update is
 recorded, and an **INI files** panel (**Preview** → the added and removed
-games → **Apply**). A new `useUpdatesCheck` hook calls the check when the
+games → **Apply**). **Roll back** asks first in a confirmation dialog
+(design § Confirmation dialogs). A new `useUpdatesCheck` hook calls the check when the
 tab opens, and once at app start when `updates.check_on_startup` is true.
 When that startup check finds an update, a toast says "Update available:
 vX.Y.Z" with a button that opens Settings → Updates, as design § 6.7
 promises; a failed or empty check shows nothing.
 The `updateAvailable` string stops mentioning `git pull`.
+The Releases page link shows in each § 6 case that promises it: a failed
+check, `update_no_asset` and `update_unverifiable`. It points at
+`release_url`, or at the repository's Releases page when that is unset.
 
 ## 5. Invariants
 
@@ -392,6 +416,27 @@ The `updateAvailable` string stops mentioning `git pull`.
   `subprocess.run` call the seam records has a list and `shell` unset).
   *Breaks when:* a tag or branch name reaches a shell string.
 
+- **INV-14** — A git apply records its rollback point before the merge, and
+  only a refused merge withdraws it; a closing record write that fails
+  leaves that point in place.
+  *Test:* `tests/api/test_mame_curator_1277_update_routes.py::test_the_rollback_point_is_recorded_before_the_tree_moves`,
+  `::test_a_refused_merge_keeps_the_earlier_record`,
+  `::test_a_record_that_will_not_write_keeps_rollback`.
+  *Breaks when:* the record is written only after `uv sync`, so a server
+  killed mid-sync leaves no way back or an older one.
+
+- **INV-15** — Rollback answers `409 update_head_moved` and leaves `HEAD`
+  alone where `HEAD` is not the record's `to_commit`.
+  *Test:* `tests/api/test_mame_curator_1277_update_routes.py::test_rollback_refuses_when_the_clone_moved_on`.
+  *Breaks when:* rollback resets without comparing, discarding commits
+  made after the update.
+
+- **INV-16** — An apply whose target is already `HEAD` answers `409
+  update_not_available` and leaves the record as it was.
+  *Test:* `tests/api/test_mame_curator_1277_update_routes.py::test_a_second_apply_keeps_the_rollback_point`.
+  *Breaks when:* a repeated apply records `previous_commit == to_commit`,
+  overwriting the real rollback point.
+
 ## 6. Failure modes
 
 | Assumption | When it breaks | Result |
@@ -400,7 +445,9 @@ The `updateAvailable` string stops mentioning `git pull`.
 | The release carries this platform's asset | a release built without one bundle | `409 update_no_asset`; the page offers the Releases link |
 | The API reports a digest | a release without `digest` | `409 update_unverifiable`; the page links the release instead of downloading it |
 | `git` and `uv` are on `PATH` | a clone run without them | `409 update_tool_missing` from the pre-flight, naming the tool, before anything changes |
-| The user restarts after a git update | they keep the old process running | the old code keeps serving; the banner says a restart is pending |
+| The user restarts after a git update | they keep the old process running | the old code keeps serving; the banner says a restart is pending; a second apply finds the target already `HEAD` and answers `409 update_not_available` (INV-16) |
+| The server lives through the update | killed or asleep during the merge or `uv sync` | the record written before the merge still names the way back (INV-14) |
+| Nothing moves the clone after an update | the user commits or pulls by hand | rollback answers `409 update_head_moved` and changes nothing (INV-15) |
 | `git fetch` reaches origin | offline or refused | `502 update_fetch_failed`; `HEAD` unchanged |
 | The fast-forward merge succeeds | an untracked file in the way | `409 update_merge_refused` with git's output; `HEAD` unchanged |
 | `uv sync` needs the network | offline after the fetch | the sync fails, the rollback resets the code and re-syncs its lock; if that re-sync fails too, `sync_failed: true` and `run.sh`'s next `uv sync` repairs it (§4.3 step 6) |
@@ -415,6 +462,8 @@ New files, each seen failing before its code exists:
 - `tests/updates/test_bundle_update.py` — INV-9.
 - `tests/api/test_routes_updates.py` — INV-3, INV-4, INV-10.
 - `tests/api/test_routes_updates_ini.py` — INV-11, INV-12.
+- `tests/api/test_mame_curator_1277_update_routes.py` — INV-14, INV-15,
+  INV-16 (added by mame-curator-1277).
 - Vitest: `UpdatesTab` renders each install kind's action, the What's new
   modal and the INI preview's lists.
 
@@ -466,6 +515,9 @@ pins move in the same commits as the tests.
 | INV-11 | `tests/api/test_routes_updates_ini.py::test_preview_changes_nothing` |
 | INV-12 | `tests/api/test_routes_updates_ini.py::test_apply_needs_preview_and_matches_it` |
 | INV-13 | `tests/updates/test_git_update.py::test_no_shell` |
+| INV-14 | `tests/api/test_mame_curator_1277_update_routes.py::test_the_rollback_point_is_recorded_before_the_tree_moves` |
+| INV-15 | `tests/api/test_mame_curator_1277_update_routes.py::test_rollback_refuses_when_the_clone_moved_on` |
+| INV-16 | `tests/api/test_mame_curator_1277_update_routes.py::test_a_second_apply_keeps_the_rollback_point` |
 | A real update from one release to the next | **nothing** automated — needs two published releases; checked by hand at the first release after this ships |
 
 ## 11. Cross-doc impact

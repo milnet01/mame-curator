@@ -96,7 +96,7 @@ The Rule of Three: **extract a helper on the third call-site, not the first or s
   - `copy/`: **≥85%** (filesystem-heavy, integration tests carry weight).
   - `api/`: **≥80%**.
   - Frontend components: **≥70%** (visual concerns harder to test).
-- **Every feature ships with a `spec.md` next to its code.** The spec states the contract in prose; the tests in `tests/<feature>/` enforce every clause in it. The spec is the audit surface — a reviewer reads it and verifies the test file covers each clause. See §7. (Open gap: `api/`, `media/`, and `updates/` ship without an in-tree `spec.md` — tracked as a roadmap follow-up.)
+- **Every feature ships with a `spec.md` next to its code.** The spec states the contract in prose; the tests in `tests/<feature>/` enforce every clause in it. The spec is the audit surface — a reviewer reads it and verifies the test file covers each clause. See §7.
 - **Test types:**
   - **Unit:** pure functions, fast, no I/O. Default tier.
   - **Integration:** modules + filesystem in `tmp_path`. Slower but representative.
@@ -201,7 +201,7 @@ Spec template (kept short — it is documentation, not prose):
   - `filter/` — depends on `parser/`.
   - `media/` — depends on `parser/` (for descriptions).
   - `copy/` — depends on `parser/` + `filter/`.
-  - `updates/` — depends on `parser/` (for INI re-parse on refresh) + a shared `downloads.py` primitive.
+  - `updates/` — depends on `parser/` (for INI re-parse on refresh) + a shared `downloads.py` primitive + `_resources.py` (where the app's files live).
   - `api/` — depends on all of the above. Help docs (`api/routes/help.py`) and setup-wizard endpoints (`api/routes/stubs.py`) live as routes under `api/`, not as separate top-level packages — see `CLAUDE.md` § Architecture.
   - `cli/` — argparse dispatch; depends on `parser/`, `filter/`, `copy/`, `api/`.
   - `main.py` — wires it all together.

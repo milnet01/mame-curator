@@ -24,9 +24,10 @@ What the update button does depends on how you installed the app.
   notes and review marks, moves the code to the new version and
   refreshes its libraries. Restart MAME Curator to finish: close it, then
   start it again. If anything fails, it goes back to the version you had.
-  **Roll back** returns to the version from before the last update; your
-  settings are left as they are, and Settings → Snapshots can restore the
-  snapshot if you want them back too.
+  **Roll back** asks first, then returns to the version from before the
+  last update; your settings are left as they are, and Settings →
+  Snapshots can restore the snapshot if you want them back too. It
+  refuses, changing nothing, if the code has changed since that update.
 - **A downloaded file** (the `.AppImage`, `.exe` or `.dmg` from the
   Releases page). **Download update** saves the new release file next to
   the one you are running (on a Mac, into Downloads). Its checksum is

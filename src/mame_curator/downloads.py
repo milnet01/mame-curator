@@ -11,8 +11,10 @@ Contract:
 - Atomic: streams into a ``.tmp`` sibling, checks the sha256, then renames, so
   the destination is never partially written. A body that fails the check has
   its ``.tmp`` deleted and never reaches the destination.
-- Retry with exponential backoff on network errors and server errors (5xx).
-  A client error (4xx, such as a 404) or a checksum mismatch does NOT retry
+- Retry with exponential backoff on network errors, server errors (5xx),
+  408 and 429; a ``Retry-After`` in seconds replaces the back-off, capped at
+  ``RETRY_AFTER_CAP_SECONDS``.
+  Any other client error (4xx, such as a 404) or a checksum mismatch does NOT retry
   the same URL, since asking again will not change the answer, but DOES try
   the next mirror. A digest is compared without regard to case.
 """
@@ -68,6 +70,21 @@ class ManualFallback:
 # still defending against gigabyte-scale exfiltration attacks.
 DEFAULT_MAX_BYTES = 100 * 1024 * 1024
 
+# RFC 9110 § 15.5.9 and RFC 6585 § 4: a timeout or a rate limit passes, so
+# asking again is worth it, unlike any other 4xx.
+_RETRYABLE_CLIENT_ERRORS = frozenset({408, 429})
+# A server asking for longer does not hold an INI refresh hostage.
+RETRY_AFTER_CAP_SECONDS = 60.0
+
+
+def _retry_after(response: httpx.Response) -> float | None:
+    """``Retry-After`` in seconds, capped; None for an HTTP date or nonsense."""
+    try:
+        seconds = float(int(response.headers.get("Retry-After", "")))
+    except ValueError:
+        return None
+    return min(seconds, RETRY_AFTER_CAP_SECONDS) if seconds >= 0 else None
+
 
 async def download(
     *,
@@ -83,8 +100,8 @@ async def download(
 
     Verifies sha256 if given. Retries each URL with exponential backoff
     (1s, 2s, 4s before retries 1/2/3) up to ``max_attempts`` per URL. On a
-    client error (4xx) or a checksum mismatch, falls through to the next
-    mirror immediately.
+    client error (4xx) other than 408 or 429, or a checksum mismatch, falls
+    through to the next mirror immediately.
 
     FP21-P: body bytes are streamed and summed against ``max_bytes``;
     the request is aborted if the running total exceeds the cap. The
@@ -112,9 +129,11 @@ async def download(
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(dest.suffix + ".tmp")
     for u in urls_to_try:
+        wait: float | None = None
         for attempt in range(max_attempts):
             if attempt > 0:
-                await asyncio.sleep(2 ** (attempt - 1))
+                await asyncio.sleep(wait if wait is not None else 2 ** (attempt - 1))
+                wait = None
             try:
                 # FP21-P: stream-mode request so we can enforce the
                 # byte cap incrementally and avoid buffering oversized
@@ -168,6 +187,9 @@ async def download(
                 with contextlib.suppress(OSError):
                     tmp.unlink(missing_ok=True)
                 if isinstance(e, httpx.HTTPStatusError) and e.response.status_code < 500:
+                    if e.response.status_code in _RETRYABLE_CLIENT_ERRORS:
+                        wait = _retry_after(e.response)
+                        continue
                     # mame-curator-1250 CR-03-11b: a 4xx such as a 404 will
                     # answer the same again, so try the next mirror.
                     break

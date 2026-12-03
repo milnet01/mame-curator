@@ -540,6 +540,10 @@ export const strings = {
       applying: "Working…",
       packageLink: "Open the release page",
       rollback: "Roll back",
+      rollbackConfirmTitle: "Roll back to the previous version?",
+      rollbackConfirmBody:
+        "MAME Curator's code goes back to the version you had before the last update. Your settings and notes stay as they are. You can update again afterwards.",
+      rollbackConfirmAction: "Roll back to the previous version",
       restartPending:
         "Restart MAME Curator to finish the update: close it, then start it again with run.sh (run.bat on Windows).",
       rolledBack:
@@ -975,6 +979,10 @@ export const strings = {
       update_git_failed:
         "git could not finish a step of the update. The details show what it said.",
       update_nothing_to_roll_back: "There is no update to roll back.",
+      update_head_moved:
+        "This copy has changed since the update, so rolling back would throw that away. Nothing was changed.",
+      update_record_failed:
+        "The update could not save the way back, so it did not start. Check that the data folder can be written to.",
       update_not_available:
         "You already have the latest version, so there is nothing to update.",
       update_no_asset:

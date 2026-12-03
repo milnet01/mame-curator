@@ -456,7 +456,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # Bumped 2026-11-30 (mame-curator-1274): the copy run's ending. 1433 → 1440.
 # Bumped 2026-11-30 (mame-curator-1275): copy edge cases. 1440 → 1448.
 # Bumped 2026-12-03 (mame-curator-1276): file-saving helpers. 1448 → 1455.
-EXPECTED_PYTEST_DECLARATIONS = 1455
+# Bumped 2026-12-03 (mame-curator-1277): update and rollback safety. 1455 → 1469.
+EXPECTED_PYTEST_DECLARATIONS = 1469
 # Bumped 2026-05-17 (P14 chunk 7): +3 vitest declarations for the new
 # frontend/src/hooks/__tests__/useReviewState.test.tsx (optimistic
 # update + rollback + clear). 289 → 292.
@@ -680,7 +681,8 @@ EXPECTED_PYTEST_DECLARATIONS = 1455
 # Bumped 2026-11-30 (mame-curator-1262): the listxml's MAME version. 854 → 856.
 # Bumped 2026-11-30 (mame-curator-1273): source readiness after a media save. 856 → 858.
 # Bumped 2026-11-30 (mame-curator-1275): free space not measured. 858 → 859.
-EXPECTED_VITEST_DECLARATIONS = 859
+# Bumped 2026-12-03 (mame-curator-1277): rollback confirmation, Releases link. 859 → 861.
+EXPECTED_VITEST_DECLARATIONS = 861
 
 # Match both ``def test_…`` and ``async def test_…`` so async tests can't
 # be silently dropped by a typo'd import without firing this guard.

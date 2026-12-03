@@ -30,7 +30,7 @@ from mame_curator.updates.app import (
     download_bundle,
     rollback_git_update,
 )
-from tests.updates.gitrepo import Recorder, make_clone
+from tests.updates.gitrepo import Recorder, git, make_clone
 
 
 @pytest.fixture(autouse=True)
@@ -164,8 +164,14 @@ def test_an_unreadable_head_is_a_git_failure_not_a_merge(tmp_path: Path) -> None
 def test_a_failed_reset_is_a_git_failure_not_a_merge(tmp_path: Path) -> None:
     """RL-20: rolling back reset nothing, and no merge was involved."""
     clone = make_clone(tmp_path)
+    head = git(clone, "rev-parse", "HEAD")
     with pytest.raises(UpdateError) as err:
-        rollback_git_update(clone, previous_commit="0" * 40, run=Recorder(fail_git=("reset",)))
+        rollback_git_update(
+            clone,
+            previous_commit="0" * 40,
+            expected_head=head,
+            run=Recorder(fail_git=("reset",)),
+        )
     assert err.value.code == "update_git_failed"
 
 

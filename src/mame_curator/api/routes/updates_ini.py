@@ -118,8 +118,30 @@ async def _preview(state: Any) -> IniPreview:
     return preview
 
 
-def _replace_all(targets: dict[str, Path], staging: Path) -> None:
-    """Write every staged file over its target, or put back all of them."""
+_Originals = dict[str, bytes | None]
+
+
+def _put_back(targets: dict[str, Path], originals: _Originals, names: list[str]) -> None:
+    """Restore each named file as it was; a put-back that fails is only logged.
+
+    CR-07-10: the error that started the put-back is the one to raise.
+    """
+    for name in names:
+        old = originals[name]
+        try:
+            if old is None:
+                targets[name].unlink(missing_ok=True)
+            else:
+                atomic_write_bytes(targets[name], old)
+        except OSError:
+            logger.exception("could not put back %s after a failed INI apply", name)
+
+
+def _replace_all(targets: dict[str, Path], staging: Path) -> _Originals:
+    """Write every staged file over its target, or put back all of them.
+
+    Returns what each target held before, for a later put-back.
+    """
     originals = {name: t.read_bytes() if t.exists() else None for name, t in targets.items()}
     written: list[str] = []
     try:
@@ -127,18 +149,9 @@ def _replace_all(targets: dict[str, Path], staging: Path) -> None:
             atomic_write_bytes(target, (staging / name).read_bytes())
             written.append(name)
     except OSError:
-        # CR-07-10: put back every file it can; the write's own error is the
-        # one to raise, not a put-back's.
-        for name in written:
-            old = originals[name]
-            try:
-                if old is None:
-                    targets[name].unlink(missing_ok=True)
-                else:
-                    atomic_write_bytes(targets[name], old)
-            except OSError:
-                logger.exception("could not put back %s after a failed INI apply", name)
+        _put_back(targets, originals, written)
         raise
+    return originals
 
 
 def _config_with_paths(config_path: Path, new_paths: dict[str, Path]) -> dict[str, Any]:
@@ -178,28 +191,44 @@ async def ini_apply(request: Request) -> IniPreview:
             # will not load leaves disk and memory as they were.
             data = _config_with_paths(world.config_path, unset)
             new_config = validate_app_config(copy.deepcopy(data), str(world.config_path))
-        _replace_all(targets, staging)
-        if unset:
-            # api/spec.md: a snapshot precedes every config mutation.
-            snapshot_files(world.data_dir / "snapshots", {"config.yaml": world.config_path})
-            write_yaml_atomic(world.config_path, data)
-        new_world = await asyncio.to_thread(
-            replace_world, base=world, config=new_config, ctx=staged.ctx, rerun_filter=True
-        )
-        set_world(request, new_world)
-        for name in staged.changed:
-            append_activity(
-                ActivityEvent(
-                    timestamp=datetime.now(UTC),
-                    event_type=ActivityEventType.INI_REFRESHED,
-                    summary=f"refreshed {name}",
-                    session_id="",
-                    details=IniRefreshedDetails(
-                        ini_name=name, sha256_old=old_sha[name], sha256_new=_sha(targets[name])
-                    ),
-                ),
-                log_path=world.data_dir / "activity.jsonl",
+        config_before = world.config_path.read_bytes() if unset else None
+        originals = _replace_all(targets, staging)
+        try:
+            if unset:
+                # api/spec.md: a snapshot precedes every config mutation.
+                snapshot_files(world.data_dir / "snapshots", {"config.yaml": world.config_path})
+                write_yaml_atomic(world.config_path, data)
+            new_world = await asyncio.to_thread(
+                replace_world, base=world, config=new_config, ctx=staged.ctx, rerun_filter=True
             )
+        except BaseException:
+            # RC30-03-6: disk goes back to what the running world was built
+            # from, so the next start does not silently adopt the new INIs.
+            _put_back(targets, originals, list(targets))
+            if config_before is not None:
+                try:
+                    atomic_write_bytes(world.config_path, config_before)
+                except OSError:
+                    logger.exception("could not put back config.yaml after a failed INI apply")
+            raise
+        set_world(request, new_world)
+        try:
+            for name in staged.changed:
+                append_activity(
+                    ActivityEvent(
+                        timestamp=datetime.now(UTC),
+                        event_type=ActivityEventType.INI_REFRESHED,
+                        summary=f"refreshed {name}",
+                        session_id="",
+                        details=IniRefreshedDetails(
+                            ini_name=name, sha256_old=old_sha[name], sha256_new=_sha(targets[name])
+                        ),
+                    ),
+                    log_path=world.data_dir / "activity.jsonl",
+                )
+        except OSError:
+            # RC30-03-5: the files and the world already changed; say so.
+            logger.exception("INI apply done but its activity entry could not be written")
         state.ini_staged = None
         shutil.rmtree(staging, ignore_errors=True)
         return staged.preview

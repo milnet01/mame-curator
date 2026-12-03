@@ -55,6 +55,7 @@ import {
 } from "@/hooks/useUpdates";
 import { strings } from "@/strings";
 import type { ConfigExportBundle, ThemeName } from "@/api/types";
+import { ApiError } from "@/api/client";
 
 const LibraryPage = lazy(
   reloadOnceIfMissing(() =>
@@ -446,6 +447,10 @@ function SettingsRoute() {
         },
         applying: updateApply.isPending,
         applyResult: updateApply.data,
+        applyErrorCode:
+          updateApply.error instanceof ApiError
+            ? updateApply.error.code
+            : undefined,
         onRollback: () => {
           updateApply.reset();
           updateRollback.mutate();

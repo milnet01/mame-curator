@@ -301,3 +301,50 @@ describe("UpdatesTab (mame-curator-1010)", () => {
     ).toHaveAttribute("href", "https://example.test/pr/1");
   });
 });
+
+describe("UpdatesTab (mame-curator-1277)", () => {
+  it("asks before rolling back, and rolls back only on the named action (RC30-10-2)", async () => {
+    const a = actions();
+    renderTab(info({ rollback_available: true }), a);
+    await userEvent.click(screen.getByRole("button", { name: "Roll back" }));
+    expect(a.onRollback).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("alertdialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", {
+        name: strings.settings.updates.rollbackConfirmAction,
+      }),
+    );
+    expect(a.onRollback).toHaveBeenCalledTimes(1);
+  });
+
+  it("links the Releases page when the check failed (RC30-10-3)", () => {
+    renderTab(
+      info({
+        latest_version: null,
+        update_available: false,
+        can_apply: false,
+        notes_html: null,
+        release_url: null,
+        check_error: "rate limited",
+      }),
+      actions(),
+    );
+    expect(screen.getByRole("link", { name: /release page/i })).toHaveAttribute(
+      "href",
+      "https://github.com/milnet01/mame-curator/releases",
+    );
+  });
+
+  it.each(["update_no_asset", "update_unverifiable"])(
+    "links the release when apply answers %s (RC30-10-3)",
+    (code) => {
+      renderTab(
+        info({ install_kind: "bundle" }),
+        actions({ applyErrorCode: code }),
+      );
+      expect(
+        screen.getByRole("link", { name: /release page/i }),
+      ).toHaveAttribute("href", "https://example.test/v1.4.0");
+    },
+  );
+});

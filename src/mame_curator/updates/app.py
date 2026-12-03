@@ -227,9 +227,15 @@ def apply_git_update(
     *,
     target: str,
     before_move: Callable[[], str],
+    before_merge: Callable[[str, str], None] | None = None,
     run: Run = subprocess.run,
 ) -> GitUpdateResult:
-    """Fast-forward ``repo`` to ``target`` (a tag, or ``DEV_TARGET``)."""
+    """Fast-forward ``repo`` to ``target`` (a tag, or ``DEV_TARGET``).
+
+    ``before_merge(previous_commit, target_commit)`` runs once the update is
+    known to be a fast-forward and just before the tree moves, so the caller
+    can record the way back first.
+    """
     _preflight(run, repo)
     snapshot_id = before_move()
     head = _git(run, repo, "rev-parse", "HEAD")
@@ -255,6 +261,18 @@ def apply_git_update(
         raise UpdateError(
             "update_not_fast_forward", 409, f"{target} is not ahead of this clone's HEAD"
         )
+    resolved = _git(run, repo, "rev-parse", "--verify", "--quiet", f"{target}^{{commit}}")
+    target_commit = resolved.stdout.strip()
+    if resolved.returncode != 0 or not is_commit_id(target_commit):
+        raise UpdateError(
+            "update_git_failed", 500, f"git could not resolve {target}", _out(resolved)
+        )
+    if target_commit == previous:
+        # An apply repeated before the restart: recording it would make HEAD
+        # its own rollback point.
+        raise UpdateError("update_not_available", 409, f"this copy is already on {target}")
+    if before_merge is not None:
+        before_merge(previous, target_commit)
     merge = _git(run, repo, "merge", "--ff-only", "--end-of-options", target)
     if merge.returncode != 0:
         if _git(run, repo, "rev-parse", "HEAD").stdout.strip() == previous:
@@ -294,9 +312,22 @@ def _roll_back(
     )
 
 
-def rollback_git_update(repo: Path, *, previous_commit: str, run: Run = subprocess.run) -> bool:
-    """Reset to ``previous_commit`` and re-sync. Returns True if the sync failed."""
+def rollback_git_update(
+    repo: Path, *, previous_commit: str, expected_head: str, run: Run = subprocess.run
+) -> bool:
+    """Reset to ``previous_commit`` and re-sync. Returns True if the sync failed.
+
+    Refused unless ``HEAD`` is still ``expected_head``, the commit the update
+    reached: a reset from anywhere else would discard work done since.
+    """
     _preflight(run, repo)
+    head = _git(run, repo, "rev-parse", "HEAD")
+    if head.returncode != 0 or head.stdout.strip() != expected_head:
+        raise UpdateError(
+            "update_head_moved",
+            409,
+            "this copy has changed since the update, so rolling back would discard that",
+        )
     reset = _git(run, repo, "reset", "--hard", previous_commit)
     if reset.returncode != 0:
         raise UpdateError("update_git_failed", 500, "git reset failed", _out(reset))
@@ -348,15 +379,21 @@ async def download_bundle(
     partial = folder / f"{name}.partial"
     try:
         got = await download(url=asset.url, dest=partial, client=client, max_bytes=BUNDLE_MAX_BYTES)
-    except DownloadError as e:
-        got = ManualFallback(url=asset.url, reason=str(e))
+        # Not ``download(sha256=...)``: its mismatch is a ManualFallback, which
+        # would read as a failed download rather than ``update_digest_mismatch``.
+        digest = (
+            None
+            if isinstance(got, ManualFallback)
+            else await asyncio.to_thread(_sha256_of, partial)
+        )
+    except (DownloadError, OSError) as e:
+        # INV-9: a disk error while preparing or hashing leaves no file either.
+        got, digest = ManualFallback(url=asset.url, reason=str(e)), None
     if isinstance(got, ManualFallback):
         with contextlib.suppress(OSError):
             partial.unlink(missing_ok=True)
         raise UpdateError("update_download_failed", 502, "the download failed", got.reason)
-    # Not ``download(sha256=...)``: its mismatch is a ManualFallback, which
-    # would read as a failed download rather than ``update_digest_mismatch``.
-    if await asyncio.to_thread(_sha256_of, partial) != asset.sha256:
+    if digest != asset.sha256:
         with contextlib.suppress(OSError):  # RL-19: the mismatch is what to say
             partial.unlink(missing_ok=True)
         raise UpdateError("update_digest_mismatch", 502, "the download's hash did not match")
