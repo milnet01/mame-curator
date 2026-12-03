@@ -31,10 +31,9 @@ frontend/
 ├── dist/                       # built artefact, committed at close
 └── src/
     ├── main.tsx                # React 19 root + react-query provider
-    ├── App.tsx                 # router shell + theme + global keymap
+    ├── App.tsx                 # routes, shell, theme + global keymap
     ├── index.css               # Tailwind v4 + @theme blocks (one per palette)
     ├── strings.ts              # all user-facing strings (i18n-ready)
-    ├── routes.tsx              # react-router config
     ├── api/                    # one file per backend route group
     │   ├── client.ts           # fetch wrapper, error envelope handling
     │   ├── types.ts            # hand-mirrored Pydantic types
@@ -212,15 +211,18 @@ This is the **only** backend code change in P06. No new API routes. No schema ch
 
 ## Pages & routing
 
-react-router v7 routes (declared in `routes.tsx`):
+react-router v7 routes (declared in `App.tsx`):
 
 | Path | Page | Notes |
 |---|---|---|
 | `/` | `LibraryPage` | Default landing. |
+| `/start` | `GuidePage` | The setup guide; `/` sends a first run here. |
+| `/fix/:shortName` | `FixVersionRoute` | Fix one game's version or picture, one question at a time. |
 | `/sessions` | `SessionsPage` | |
 | `/activity` | `ActivityPage` | Pagination via `?page=N&page_size=50` query params; URL state survives reload. |
 | `/stats` | `StatsPage` | |
 | `/settings` | `SettingsPage` | Tabbed sections per design §8 — Paths, Filters, Picker, UI, Updates (read-only banner), Media, Snapshots, Export/Import, About. |
+| `/settings/guide` | `SettingsGuidePage` | Change a setting one topic at a time. |
 | `/help` | `HelpPage` | Shell only; lists topics from R37. Topic click loads R38 content. |
 | `*` | `<Navigate to="/">` | catch-all. |
 
@@ -235,7 +237,7 @@ Drawers (`AlternativesDrawer`) and modals (`DryRunModal`, `CopyModal`, `Confirma
 - **`ActionBar`** — sticky bottom; "N games · X.Y GB · Z BIOS deps · [Dry-run] [Copy]". Counts pulled from `useGames` aggregate + a small client-side BIOS-dep tally (data already in `GameDetail`).
 - **`CopyModal`** — consumes `useCopyJob` SSE state; pause/resume/cancel buttons; conflict prompts surface as inline panels whose Resolve buttons call R21 with `append_decisions`. Dismissible during copy (work continues; status indicator stays in `AppShell` top bar).
 - **`ConfirmationDialog`** — wrapper around `<AlertDialog>` enforcing the design §8 rule: destructive-action label is concrete (`Delete 3 files from drive`), never `"OK"`. Used by: clear cache, restore snapshot, reset config, abort-with-recycle, override-replacing-existing.
-- **`CmdKPalette`** — `<Command>` from shadcn; sources: games (filtered list), settings sections, navigation actions, help topics. Phase-7 self-update commands are explicitly NOT registered here.
+- **`CmdKPalette`** — `<Command>` from shadcn; sources: navigation actions and help topics (`SECTION_ORDER`), as design.md § 8 says. Phase-7 self-update commands are explicitly NOT registered here.
 - **`ThemeSwitcher`** / **`LayoutSwitcher`** — dropdowns; persist via R15 PATCH to `ui.theme` / `ui.layout` and refetch R14 (which carries `restart_required: false` for these).
 - **`SettingsPage` cards-per-row hint.** `UiConfig.cards_per_row_hint` (`Literal["auto", 4, 5, 6, 8]`, `api/schemas.py:78`) is **YAML-only in P06** — no Settings control. The grid honours the value when present (passed via `useConfig`), defaults to `auto`. The Phase-7+ Settings expansion adds a UI affordance.
 

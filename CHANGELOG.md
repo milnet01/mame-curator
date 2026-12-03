@@ -17,6 +17,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-03 Fixed — Recovering from a page that failed to load (mame-curator-1280)
+
+- **When a page cannot load, its error panel now offers "Reload the page" as well as Try again.**
+
+- **A fault in a pop-up notice no longer takes the whole app down.**
+
+- **Pop-up notices use the app's dark theme while settings are still loading, instead of the system theme.**
+
 ### 2026-12-03 Fixed — Web-service spec wording (mame-curator-1279)
 
 - **The review-state and web-service specs now describe the Library's game order and the setup checks as the app actually works.**

@@ -124,11 +124,9 @@ const PALETTE_ITEMS: CmdKItem[] = PAGES.map((page) => ({
  * `light` / `dark` / `system`; the four arcade palettes (double_dragon,
  * pacman, sf2, neogeo) are all dark-flavoured so they map to `dark`.
  */
-function sonnerThemeFor(
-  theme: ThemeName | undefined,
-): "light" | "dark" | "system" {
+function sonnerThemeFor(theme: ThemeName | undefined): "light" | "dark" {
   if (theme === "light") return "light";
-  if (theme === undefined) return "system";
+  // Unloaded settings: dark, as ThemeProvider's fallback and design § 8 are.
   return "dark";
 }
 
@@ -555,7 +553,10 @@ export function ShellWithPalette() {
             change so a per-page crash doesn't survive a navigation
             recovery click. Drawer- and modal-level boundaries live at
             their consumer sites (LibraryPage's drawer, CopyModal). */}
-        <ErrorBoundary resetKey={location.pathname}>
+        <ErrorBoundary
+          resetKey={location.pathname}
+          onReload={() => window.location.reload()}
+        >
           <Suspense
             fallback={
               <LoadingStatus message={strings.loading.generic} padding="p-8" />
@@ -594,9 +595,9 @@ export function ShellWithPalette() {
         </ErrorBoundary>
       </AppShell>
 
-      {/* CmdKPalette + Toaster run as siblings to the shell so a
-          route crash doesn't lock out the keyboard nav. Their own
-          ErrorBoundary catches palette/toast crashes independently. */}
+      {/* CmdKPalette and the toasts run as siblings to the shell so a
+          route crash doesn't lock out the keyboard nav. Each has its own
+          ErrorBoundary, so a palette or toast crash stays contained. */}
       <ErrorBoundary>
         <CmdKPalette
           open={paletteOpen}
@@ -606,10 +607,12 @@ export function ShellWithPalette() {
         />
       </ErrorBoundary>
 
-      <Toaster theme={sonnerThemeFor(theme)} />
-      <UpdateStartupToast
-        enabled={config.data?.updates.check_on_startup ?? false}
-      />
+      <ErrorBoundary>
+        <Toaster theme={sonnerThemeFor(theme)} />
+        <UpdateStartupToast
+          enabled={config.data?.updates.check_on_startup ?? false}
+        />
+      </ErrorBoundary>
     </ThemeProvider>
   );
 }

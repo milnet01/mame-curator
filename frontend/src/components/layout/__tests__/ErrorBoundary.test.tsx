@@ -81,4 +81,27 @@ describe("ErrorBoundary", () => {
       screen.getByRole("button", { name: /try again/i }),
     ).toBeInTheDocument();
   });
+
+  // mame-curator-1280 (RC30-06-1): a page file that failed to load stays
+  // failed under Try again, so the route panel offers a reload as well.
+  it("offers Reload the page only when given onReload, and calls it", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const onReload = vi.fn();
+    const { unmount } = render(
+      <ErrorBoundary onReload={onReload}>
+        <Boom shouldThrow />
+      </ErrorBoundary>,
+    );
+    screen.getByRole("button", { name: strings.common.reloadPage }).click();
+    expect(onReload).toHaveBeenCalledOnce();
+    unmount();
+    render(
+      <ErrorBoundary>
+        <Boom shouldThrow />
+      </ErrorBoundary>,
+    );
+    expect(
+      screen.queryByRole("button", { name: strings.common.reloadPage }),
+    ).toBeNull();
+  });
 });

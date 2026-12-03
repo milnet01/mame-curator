@@ -64,6 +64,8 @@ export const strings = {
     opensInNewTab: "(opens in a new tab)",
     save: "Save",
     retry: "Try again",
+    /** A page whose file failed to load: Try again cannot fetch it, a reload can. */
+    reloadPage: "Reload the page",
     // FP25-H: in-flight label for the Retry button while LibraryErrorPanel's
     // refetch is running — gates double-clicks and gives a visible signal.
     retrying: "Retrying…",

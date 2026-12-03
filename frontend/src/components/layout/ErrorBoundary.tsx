@@ -7,6 +7,12 @@ interface ErrorBoundaryProps {
   title?: string;
   /** Reset key — when this changes, the boundary clears its caught error. */
   resetKey?: unknown;
+  /**
+   * When given, the panel also offers "Reload the page". The route boundary
+   * passes it: React.lazy keeps a page file's load failure, so Try again
+   * cannot fetch the file and only a reload can.
+   */
+  onReload?: () => void;
 }
 
 interface ErrorBoundaryState {
@@ -16,7 +22,7 @@ interface ErrorBoundaryState {
 /**
  * Catches render errors below it and shows a panel with a Retry in their
  * place. Boundaries sit around the routes (App.tsx, so the menu still
- * works), the command palette and toasts (App.tsx), and the games grid,
+ * works), the command palette, the toasts (App.tsx), and the games grid,
  * versions drawer and copy window (LibraryPage.tsx).
  *
  * Reset semantics: when `resetKey` changes (e.g. user navigates to a new
@@ -64,6 +70,15 @@ export class ErrorBoundary extends Component<
           >
             {strings.common.retry}
           </button>
+          {this.props.onReload && (
+            <button
+              type="button"
+              onClick={this.props.onReload}
+              className="rounded border bg-background px-3 py-1 text-xs hover:bg-muted"
+            >
+              {strings.common.reloadPage}
+            </button>
+          )}
         </div>
       );
     }
