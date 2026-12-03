@@ -5497,7 +5497,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).
   Lanes: backend.
 
-- 📋 [mame-curator-1279] **Fix the web-service and spec-wording findings from the 2026-11-30 code review.**
+- ✅ [mame-curator-1279] **Fix the web-service and spec-wording findings from the 2026-11-30 code review.**
   Group `api-docs` of the 2026-11-30 review-code run.
   Quotes, premises and suggested fixes are in the lane files at
   /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-11-30/
@@ -5505,6 +5505,8 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   - RC30-05-2 [LOW] api/routes/stubs.py:50: module-level _last_probe cache has no test reset hook (coding-standards §3)
   - RC30-05-3 [LOW] docs/specs/P14-review-state.md:397: doc-side: says /api/games order is alphabetical by short_name and default_sort unread; code orders by ui.default_sort
   - RC30-05-4 [LOW] api/spec.md:718: doc-side: calls routes/stubs.py 'wizard-check stubs'; module says nothing in it is a stub
+  Shipped 2026-12-03 in 30eff0e: all three findings fixed. The probe
+  cache's reset hook is locked by test_probe_cache_has_a_reset_hook.
   **Layman:** Bring two specs into line with the web service, and let tests reset a cached check.
   Kind: review-fix.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).
