@@ -5472,7 +5472,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).
   Lanes: backend, frontend.
 
-- 📋 [mame-curator-1278] **Fix the picture-lookup findings from the 2026-11-30 code review.**
+- ✅ [mame-curator-1278] **Fix the picture-lookup findings from the 2026-11-30 code review.**
   Group `media` of the 2026-11-30 review-code run.
   Quotes, premises and suggested fixes are in the lane files at
   /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-11-30/
@@ -5489,6 +5489,9 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   no overall time limit, so a slow-drip reply can hold the lookup open.
   1276 gave stream_capped a deadline_s (asyncio.timeout) and the shared
   picture/text download a 120 s limit; apply the same here.
+  Shipped 2026-12-03 in b074556: all seven findings fixed, plus the
+  _read_capped time limit from 1276's sweep. Locked by
+  tests/media/test_mame_curator_1278_review_fixes.py.
   **Layman:** Stop odd data from picture sources crashing a lookup, and find pictures on Windows network shares.
   Kind: review-fix.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).
