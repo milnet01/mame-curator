@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: mame-curator=1285 -->
+<!-- ants-roadmap-id-high-water: mame-curator=1286 -->
 
 <!-- mame-roadmap-format: 1 -->
 
@@ -2841,6 +2841,20 @@ P14 (per-game review state).
   **Layman:** Settings can walk you through the setup questions again, as on the first start.
   Kind: feature.
   Source: user-decision-2026-11-16 (mame-curator-1231 CR-10-7).
+  Lanes: frontend, api.
+
+- 📋 [mame-curator-1286] **A Library filter to show or hide compilations while browsing.**
+  User request 2026-12-03: include or exclude compilations such as
+  "100 in 1" boards. mame-curator-1216 already ships the copy-side
+  switch (filters.drop_multigame, Settings Filters tab and the /start
+  guide step); the user chose (2026-12-03) a browse-time show/hide toggle
+  in the Library as the new piece. Reuse 1216's category test (catver
+  category starting "MultiGame" or "Multiplay", or containing
+  "/ Multi-Games") so the two agree. It changes only the Library view,
+  not filters.drop_multigame or the copy.
+  **Layman:** While browsing the Library, one toggle shows or hides multi-game boards like "100 in 1", without changing what gets copied.
+  Kind: feature.
+  Source: user-2026-12-03.
   Lanes: frontend, api.
 
 ### 📚 Documentation
