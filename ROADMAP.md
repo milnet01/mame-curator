@@ -2843,7 +2843,7 @@ P14 (per-game review state).
   Source: user-decision-2026-11-16 (mame-curator-1231 CR-10-7).
   Lanes: frontend, api.
 
-- 📋 [mame-curator-1286] **A Library filter to show or hide compilations while browsing.**
+- 💭 [mame-curator-1286] **A Library filter to show or hide compilations while browsing.**
   User request 2026-12-03: include or exclude compilations such as
   "100 in 1" boards. mame-curator-1216 already ships the copy-side
   switch (filters.drop_multigame, Settings Filters tab and the /start
@@ -2852,6 +2852,9 @@ P14 (per-game review state).
   category starting "MultiGame" or "Multiplay", or containing
   "/ Multi-Games") so the two agree. It changes only the Library view,
   not filters.drop_multigame or the copy.
+  2026-12-03: parked. The user's need was copying, which 1216's Settings
+  switch already covers; they had missed it. Revive if a browse-time
+  toggle is wanted.
   **Layman:** While browsing the Library, one toggle shows or hides multi-game boards like "100 in 1", without changing what gets copied.
   Kind: feature.
   Source: user-2026-12-03.
