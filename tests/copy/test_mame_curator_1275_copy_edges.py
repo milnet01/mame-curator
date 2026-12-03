@@ -8,6 +8,7 @@ from __future__ import annotations
 import importlib
 import logging
 import shutil
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -166,6 +167,7 @@ def test_a_failed_recycle_logs_the_name_quoted(
     assert all("\x1b" not in m for m in caplog.messages)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows refuses an escape code in a file name")
 def test_a_failed_copy_logs_the_name_quoted(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
