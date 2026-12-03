@@ -5512,7 +5512,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).
   Lanes: backend.
 
-- 📋 [mame-curator-1280] **Fix the screen-frame findings from the 2026-11-30 code review.**
+- ✅ [mame-curator-1280] **Fix the screen-frame findings from the 2026-11-30 code review.**
   Group `shell` of the 2026-11-30 review-code run.
   Quotes, premises and suggested fixes are in the lane files at
   /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-11-30/
@@ -5521,6 +5521,8 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   - RC30-06-2 [LOW] App.tsx:604: Toaster and UpdateStartupToast sit outside any ErrorBoundary despite comments claiming coverage
   - RC30-06-3 [LOW] App.tsx:130: Sonner theme falls back to system while ThemeProvider falls back to dark
   - RC30-06-4 [LOW] docs/specs/P06-frontend-mvp.md: P06 CmdKPalette sources, routes.tsx and route table are stale against code (doc-side)
+  Shipped 2026-12-03 in f498eca: all four findings fixed. Locked by
+  App_shell_toasts, App_page_file_lost_panel and ErrorBoundary tests.
   **Layman:** Let a page that failed to load be reloaded, and keep the theme consistent.
   Kind: review-fix.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).
