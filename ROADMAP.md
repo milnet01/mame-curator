@@ -5600,7 +5600,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).
   Lanes: frontend.
 
-- 📋 [mame-curator-1284] **Fix the setup-wizard findings from the 2026-11-30 code review.**
+- ✅ [mame-curator-1284] **Fix the setup-wizard findings from the 2026-11-30 code review.**
   Group `guide` of the 2026-11-30 review-code run.
   Quotes, premises and suggested fixes are in the lane files at
   /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-11-30/
@@ -5608,6 +5608,11 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   - RC30-11-1 [MEDIUM] components/guide/steps/SetupWizard.tsx:122: repeat-press refetch runs after mutation settles, so Back/exit/action are live and not busy for up to 30s
   - RC30-11-2 [LOW] components/guide/steps/SetupWizard.tsx:142: Back offered during dat-check; late result shows alert and moves focus on step 1
   - RC30-11-3 [LOW] components/guide/steps/WhereStep.tsx:46: doc-side: specs 1144 §4.4 and 1145 §4.3 describe a ...config.paths spread the code deliberately omits
+  Fixed 2026-12-04 in 61349f0. RC30-11-1: a local refreshing flag keeps
+  the wizard busy through a repeat press's refetch. RC30-11-2: Back is
+  hidden while step 2's dat-check runs. RC30-11-3: specs 1145 §4.3 and
+  1144 §4.4 now describe the changed-keys-only PATCH body. Two new
+  GuidePage_setup tests, both red before the fix.
   **Layman:** Keep the setup wizard's buttons busy while a check runs.
   Kind: review-fix.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).
