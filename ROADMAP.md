@@ -5550,7 +5550,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).
   Lanes: frontend.
 
-- 📋 [mame-curator-1282] **Fix the Library copy-flow findings from the 2026-11-30 code review.**
+- ✅ [mame-curator-1282] **Fix the Library copy-flow findings from the 2026-11-30 code review.**
   Group `lib-copy` of the 2026-11-30 review-code run.
   Quotes, premises and suggested fixes are in the lane files at
   /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-11-30/
@@ -5561,6 +5561,12 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   - RC30-08-4 [LOW] pages/useVersionChoice.ts:54: choosing the added-as version sets a self-referencing variant badge
   - RC30-08-5 [LOW] pages/useCopyWindow.ts:15: dismissing a lost copy unlocks Copy while old job may run
   - RC30-08-6 [LOW] lib/apiErrorToast.ts:103: dedup map keyed on free-text detail grows unbounded, comment claims closed set
+  Fixed in 6c09e50: a copy's end takes out only the cart entries it sent
+  (08-1); a hidden copy window shows again when the copy ends (08-2);
+  dry run checks names as Copy does (08-3); choosing back an entry's own
+  version clears its badge (08-4); closing a lost copy asks the server
+  again and takes up one still running (08-5); the error-toast memory
+  drops entries past its window (08-6).
   **Layman:** Keep games added to the cart during a copy, and say when a hidden copy failed.
   Kind: review-fix.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).
