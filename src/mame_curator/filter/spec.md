@@ -84,7 +84,7 @@ Phase D is also an internal phase of `run_filter`, applied at the end of the orc
 - `include_genres: list[str]` — fnmatch against the whole catver category (`Shooter / Flying Vertical`), the value the Library saves. This differs from `drop_genres`, which matches the part after the last `/` (user, 2026-11-18).
 - `include_publishers: list[str]` — fnmatch against `machine.publisher`.
 - `include_developers: list[str]` — fnmatch against `machine.developer`.
-- `include_year_range: [int, int] | null` — closed interval `[lo, hi]`; `null` means unconstrained.
+- `include_year_range: [int | null, int | null] | null` — interval `[lo, hi]`, inclusive; a `null` end sets no limit on that side, and `null` for the whole range means unconstrained. A game with no year matches no range (mame-curator-1283).
 
 Empty session (no include rules and no active key) is **not** the same as "no session" — an empty session validation-errors at load time. `sessions.active = null` means "no session, return full winner set."
 
@@ -141,7 +141,7 @@ class Session(BaseModel):
     include_genres: tuple[str, ...] = ()
     include_publishers: tuple[str, ...] = ()
     include_developers: tuple[str, ...] = ()
-    include_year_range: tuple[int, int] | None = None
+    include_year_range: tuple[int | None, int | None] | None = None
 
 class Sessions(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -151,7 +151,7 @@ class Sessions(BaseModel):
 
 Validation:
 - A `Session` must have at least one non-empty include rule.
-- `include_year_range` must satisfy `lo <= hi`.
+- `include_year_range` must set at least one end, and `lo <= hi` when it sets both.
 - `active`, when non-null, must be a key in `sessions`.
 
 **Error-type contract (FP21-B):** the loader path — `load_sessions(path)` and `Session.from_raw(name, raw)` — raises `SessionsError` (with file path / session-name context) for any of the rules above. **Direct construction** (`Session(...)` / `Sessions(...)` called from Python code, bypassing the loader) instead raises Pydantic's `ValidationError`, because the validators internally raise `ValueError` which Pydantic wraps. This split is deliberate: the loader is the user-facing path and gets the project's typed error envelope; direct construction is library-internal and gets Pydantic's native error so callers can introspect via `validation_error.errors()[0]["ctx"]["error"]`. `ValidationError` is a `ValueError` subclass in Pydantic v2.x, so an `except ValueError:` catches both.

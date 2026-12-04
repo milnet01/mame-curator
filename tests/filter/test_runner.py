@@ -290,3 +290,16 @@ def test_ignored_overrides_names_each_key_phase_c_ignored(
     assert result.ignored_overrides == ("ghost", "kinst", "neogeo")
     assert len(result.warnings) == len(result.ignored_overrides)
     assert "pacmanf" in result.winners
+
+
+def test_session_year_range_open_end_sets_no_limit() -> None:
+    """mame-curator-1283 (RC30-09-5): a range open at the top keeps games of
+    any later year; an undated game stays out, as with a closed range."""
+    machines = {
+        name: Machine(name=name, description=f"{name} (USA)", year=year)
+        for name, year in (("old", 1980), ("mid", 1990), ("future", 2040), ("undated", None))
+    }
+    session = Session(include_year_range=(1985, None))
+    sessions = Sessions(active="later", sessions={"later": session})
+    result = run_filter(machines, FilterContext(), FilterConfig(), Overrides(), sessions)
+    assert result.winners == ("future", "mid")

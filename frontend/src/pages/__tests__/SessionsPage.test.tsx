@@ -88,4 +88,24 @@ describe("SessionsPage", () => {
     );
     expect(screen.getByText(/no saved sessions yet/i)).toBeInTheDocument();
   });
+
+  // mame-curator-1283 (RC30-09-5): a range open at one end says so in words.
+  it("words a year range open at one end", () => {
+    const open: Record<string, Session> = {
+      later: { ...sessions.fighters!, include_year_range: [1985, null] },
+      earlier: { ...sessions.fighters!, include_year_range: [null, 1990] },
+    };
+    render(
+      <SessionsPage
+        sessions={open}
+        active={null}
+        onActivate={() => {}}
+        onDeactivate={() => {}}
+        onDelete={() => {}}
+        onCreate={() => {}}
+      />,
+    );
+    expect(screen.getByText(/Years: 1985 onwards/)).toBeInTheDocument();
+    expect(screen.getByText(/Years: up to 1990/)).toBeInTheDocument();
+  });
 });

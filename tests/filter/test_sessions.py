@@ -318,3 +318,17 @@ def test_session_with_control_char_in_name_quoted_in_error(tmp_path: Path) -> No
     # f-string is single-line; pre-fix the user-controlled LF byte breaks
     # that contract).
     assert "\n" not in msg
+
+
+def test_session_year_range_may_leave_one_end_open() -> None:
+    """mame-curator-1283 (RC30-09-5): a null end sets no limit on that side."""
+    later = Session.from_raw(name="later", raw={"include_year_range": [1985, None]})
+    earlier = Session.from_raw(name="earlier", raw={"include_year_range": [None, 1990]})
+    assert later.include_year_range == (1985, None)
+    assert earlier.include_year_range == (None, 1990)
+
+
+def test_session_year_range_needs_an_end() -> None:
+    """mame-curator-1283: a range open at both ends limits nothing, so it is refused."""
+    with pytest.raises(SessionsError):
+        Session.from_raw(name="bad", raw={"include_year_range": [None, None]})

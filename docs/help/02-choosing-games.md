@@ -61,6 +61,8 @@ again**. Changing a picture setting in Settings also looks again.
 
 A session saves what the Library is showing: its year range, and the
 genre, publisher or developer chosen, under a name like `80s shooters`.
+An end of the year range left where it starts sets no limit, so games
+from later years still show in years to come.
 A search and the other filters are not saved.
 Switch between sessions on the **Sessions** page without losing your
 place.

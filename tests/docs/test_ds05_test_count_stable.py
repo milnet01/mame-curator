@@ -459,7 +459,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # Bumped 2026-12-03 (mame-curator-1277): update and rollback safety. 1455 → 1469.
 # Bumped 2026-12-03 (mame-curator-1278): picture-lookup review fixes. 1469 → 1477.
 # Bumped 2026-12-03 (mame-curator-1279): the setup probe cache's reset hook. 1477 → 1478.
-EXPECTED_PYTEST_DECLARATIONS = 1478
+# Bumped 2026-12-04 (mame-curator-1283): a session year range open at one end. 1478 → 1481.
+EXPECTED_PYTEST_DECLARATIONS = 1481
 # Bumped 2026-05-17 (P14 chunk 7): +3 vitest declarations for the new
 # frontend/src/hooks/__tests__/useReviewState.test.tsx (optimistic
 # update + rollback + clear). 289 → 292.
@@ -688,7 +689,8 @@ EXPECTED_PYTEST_DECLARATIONS = 1478
 # Bumped 2026-12-04 (mame-curator-1281): saves in order, shared cart, notes limit. 865 → 869.
 # Bumped 2026-12-04 (mame-curator-1282): Library copy flow. 869 → 876.
 # Bumped 2026-12-04 (mame-curator-1283): Library browsing. 876 → 882.
-EXPECTED_VITEST_DECLARATIONS = 882
+# Bumped 2026-12-04 (mame-curator-1283): a session year range open at one end. 882 → 884.
+EXPECTED_VITEST_DECLARATIONS = 884
 
 # Match both ``def test_…`` and ``async def test_…`` so async tests can't
 # be silently dropped by a typo'd import without firing this guard.

@@ -67,7 +67,7 @@ export interface Session {
   include_genres: string[];
   include_publishers: string[];
   include_developers: string[];
-  include_year_range: [number, number] | null;
+  include_year_range: [number | null, number | null] | null;
 }
 
 // === Copy types (re-exported) ==============================================

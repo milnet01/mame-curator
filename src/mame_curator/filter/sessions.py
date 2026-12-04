@@ -19,7 +19,8 @@ class Session(BaseModel):
     include_genres: tuple[str, ...] = ()
     include_publishers: tuple[str, ...] = ()
     include_developers: tuple[str, ...] = ()
-    include_year_range: tuple[int, int] | None = None
+    # A None end sets no limit on that side (mame-curator-1283).
+    include_year_range: tuple[int | None, int | None] | None = None
 
     @model_validator(mode="after")
     def _validate_session(self) -> Session:
@@ -39,7 +40,9 @@ class Session(BaseModel):
             raise ValueError("session has no include rules")
         if self.include_year_range is not None:
             lo, hi = self.include_year_range
-            if lo > hi:
+            if lo is None and hi is None:
+                raise ValueError("year range sets neither end")
+            if lo is not None and hi is not None and lo > hi:
                 raise ValueError(f"year range {lo}..{hi} is reversed")
         return self
 

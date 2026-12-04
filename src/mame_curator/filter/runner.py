@@ -152,7 +152,9 @@ def _machine_matches_session(m: Machine, session: Session, ctx: FilterContext) -
         return False
     if session.include_year_range is not None:
         lo, hi = session.include_year_range
-        if m.year is None or m.year < lo or m.year > hi:
+        if m.year is None:
+            return False
+        if (lo is not None and m.year < lo) or (hi is not None and m.year > hi):
             return False
     return True
 

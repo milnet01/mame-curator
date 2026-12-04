@@ -376,6 +376,13 @@ export const strings = {
       years: "Years",
     },
     metaJoiner: " · ",
+    /** mame-curator-1283: a null end sets no limit on that side. */
+    yearRange: (from: number | null, to: number | null) =>
+      from === null
+        ? `up to ${to}`
+        : to === null
+          ? `${from} onwards`
+          : `${from}–${to}`,
     confirmDelete: {
       title: "Delete saved session",
       description: (name: string) =>

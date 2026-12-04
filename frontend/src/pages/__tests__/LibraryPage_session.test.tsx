@@ -85,8 +85,8 @@ describe("LibraryPage: saving a session", () => {
       expect(sent).toEqual([
         {
           // mame-curator-1248 (RL-46): the tile sets no lower year, so
-          // the range starts at the slider's own end.
-          include_year_range: [1971, 2000],
+          // that end is saved open (mame-curator-1283).
+          include_year_range: [null, 2000],
           include_genres: [],
           include_publishers: ["Capcom"],
           include_developers: [],

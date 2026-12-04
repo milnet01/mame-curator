@@ -22,12 +22,14 @@ export function yearLimits(range: readonly [number, number]): {
   };
 }
 
-/** A saved session's range: `null` when the slider sets no limit. */
+/** A saved session's range: `null` when the slider sets no limit, and a
+ *  `null` end where that end rests at its edge, so it stays open as the
+ *  years go by (mame-curator-1283; user ruling 2026-11-30). */
 export function sessionYearRange(
   range: readonly [number, number],
-): [number, number] | null {
+): [number | null, number | null] | null {
   const { yearFrom, yearTo } = yearLimits(range);
   return yearFrom === undefined && yearTo === undefined
     ? null
-    : [range[0], range[1]];
+    : [yearFrom ?? null, yearTo ?? null];
 }

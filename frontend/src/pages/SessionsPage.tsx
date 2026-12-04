@@ -15,7 +15,7 @@ interface SessionsPageProps {
 function metaLine(session: Session): string {
   const labels = strings.sessions.metaLabels;
   const yearLabel = session.include_year_range
-    ? `${session.include_year_range[0]}–${session.include_year_range[1]}`
+    ? strings.sessions.yearRange(...session.include_year_range)
     : null;
   return [
     session.include_genres.length

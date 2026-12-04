@@ -99,8 +99,9 @@ export const SessionSchema = z
     include_genres: z.array(z.string()),
     include_publishers: z.array(z.string()),
     include_developers: z.array(z.string()),
+    // A null end sets no limit on that side (mame-curator-1283).
     include_year_range: z
-      .tuple([z.number().int(), z.number().int()])
+      .tuple([z.number().int().nullable(), z.number().int().nullable()])
       .nullable(),
   })
   .strict();
