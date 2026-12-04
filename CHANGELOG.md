@@ -17,6 +17,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-04 Fixed — Settings and marks save in order; one cart across tabs (mame-curator-1281)
+
+- **Two quick changes to a setting now always save in the order you made them, so the last one you chose is the one kept.**
+
+- **Marking a game twice in a row (for example Reviewed, then cleared) now reaches the server in that order, and the mark no longer flickers back while the second change is on its way.**
+
+- **With the app open in two browser tabs, a change to the cart in one tab now shows in the other, instead of one tab overwriting the other's cart.**
+
 ### 2026-12-03 Fixed — Recovering from a page that failed to load (mame-curator-1280)
 
 - **When a page cannot load, its error panel now offers "Reload the page" as well as Try again.**

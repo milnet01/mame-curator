@@ -18,6 +18,20 @@ import { useApiQuery } from "./useApi";
 
 const KEY = ["reviewState"] as const;
 
+/**
+ * mame-curator-1281: marks reach the server one at a time, in the order made,
+ * and reload only once the last has answered; an earlier reload could bring
+ * back the server's state from before a later mark.
+ */
+const CHANGES = { mutationKey: KEY, scope: { id: "review-state" } };
+
+function reloadAfterLast(qc: QueryClient) {
+  // The change settling still counts itself.
+  if (qc.isMutating({ mutationKey: KEY }) <= 1) {
+    void qc.invalidateQueries({ queryKey: KEY });
+  }
+}
+
 /** What a change replaced: one game's mark, or `undefined` for none. */
 interface Undo {
   shortName: string;
@@ -76,11 +90,12 @@ export function useReviewState() {
  * Optimistic POST /api/state. The cache is updated synchronously in
  * `onMutate` so the badge appears in the same frame as the keypress;
  * `onError` puts back that game's mark; `onSettled` invalidates to reconcile with the
- * server's view.
+ * server's view once no other change is waiting.
  */
 export function useReviewStateSet() {
   const qc = useQueryClient();
   return useMutation<StateView, Error, StatePostRequest, Undo>({
+    ...CHANGES,
     mutationFn: (body) =>
       apiRequest<StateView>("/api/state", StateViewSchema, {
         method: "POST",
@@ -88,7 +103,7 @@ export function useReviewStateSet() {
       }),
     onMutate: (body) => markNow(qc, body.short_name, body.state),
     onError: (_err, _body, undo) => undoMark(qc, undo),
-    onSettled: () => qc.invalidateQueries({ queryKey: KEY }),
+    onSettled: () => reloadAfterLast(qc),
   });
 }
 
@@ -99,6 +114,7 @@ export function useReviewStateSet() {
 export function useReviewStateClear() {
   const qc = useQueryClient();
   return useMutation<StateView, Error, string, Undo>({
+    ...CHANGES,
     mutationFn: (shortName) =>
       apiRequest<StateView>(
         `/api/state/${encodeURIComponent(shortName)}`,
@@ -107,7 +123,7 @@ export function useReviewStateClear() {
       ),
     onMutate: (shortName) => markNow(qc, shortName, undefined),
     onError: (_err, _shortName, undo) => undoMark(qc, undo),
-    onSettled: () => qc.invalidateQueries({ queryKey: KEY }),
+    onSettled: () => reloadAfterLast(qc),
   });
 }
 

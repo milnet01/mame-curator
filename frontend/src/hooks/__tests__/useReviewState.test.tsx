@@ -101,10 +101,17 @@ describe("useReviewStateSet — a failure beside another change", () => {
         entries: { galaga: "skipped" },
       }),
     );
+    // mame-curator-1281: the second change waits its turn, so it is made
+    // (shown at once) while the first is still on its way.
     result.current.second.mutate({ short_name: "pacman", state: "reviewed" });
-    await waitFor(() => expect(result.current.second.isSuccess).toBe(true));
+    await waitFor(() =>
+      expect(qc.getQueryData(["reviewState"])).toEqual({
+        entries: { galaga: "skipped", pacman: "reviewed" },
+      }),
+    );
     failNow();
     await waitFor(() => expect(result.current.first.isError).toBe(true));
+    await waitFor(() => expect(result.current.second.isSuccess).toBe(true));
 
     expect(qc.getQueryData(["reviewState"])).toEqual({
       entries: { galaga: "reviewed", pacman: "reviewed" },
@@ -128,5 +135,51 @@ describe("useReviewStateClear — optimistic update", () => {
     await waitFor(() =>
       expect(qc.getQueryData(["reviewState"])).toEqual({ entries: {} }),
     );
+  });
+});
+
+// mame-curator-1281 (RC30-07-3): two marks on one game reach the server in
+// the order made, and the marks reload only once the last has answered.
+describe("review-state changes run one at a time", () => {
+  it("holds a clear behind a set, and reloads only after the last", async () => {
+    const seen: string[] = [];
+    let releaseSet!: () => void;
+    let releaseClear!: () => void;
+    const setGate = new Promise<void>((resolve) => (releaseSet = resolve));
+    const clearGate = new Promise<void>((resolve) => (releaseClear = resolve));
+    server.use(
+      http.post("/api/state", async () => {
+        seen.push("set");
+        await setGate;
+        return HttpResponse.json({ entries: { pacman: "reviewed" } });
+      }),
+      http.delete("/api/state/:shortName", async () => {
+        seen.push("clear");
+        await clearGate;
+        return HttpResponse.json({ entries: {} });
+      }),
+    );
+    const { qc, wrapper } = renderWithClient();
+    const { result } = renderHook(
+      () => ({ set: useReviewStateSet(), clear: useReviewStateClear() }),
+      { wrapper },
+    );
+    const reloadAsked = () =>
+      qc.getQueryState(["reviewState"])?.isInvalidated ?? false;
+
+    result.current.set.mutate({ short_name: "pacman", state: "reviewed" });
+    await waitFor(() => expect(seen).toEqual(["set"]));
+    result.current.clear.mutate("pacman");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(seen).toEqual(["set"]);
+
+    releaseSet();
+    await waitFor(() => expect(seen).toEqual(["set", "clear"]));
+    expect(reloadAsked()).toBe(false);
+    expect(qc.getQueryData(["reviewState"])).toEqual({ entries: {} });
+
+    releaseClear();
+    await waitFor(() => expect(result.current.clear.isSuccess).toBe(true));
+    expect(reloadAsked()).toBe(true);
   });
 });

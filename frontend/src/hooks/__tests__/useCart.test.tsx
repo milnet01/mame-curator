@@ -1,6 +1,6 @@
 import { renderHook, act } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useCart, MAX_CART_SIZE } from "@/hooks/useCart";
+import { useCart, CART_STORAGE_KEY, MAX_CART_SIZE } from "@/hooks/useCart";
 
 describe("useCart", () => {
   beforeEach(() => {
@@ -284,5 +284,39 @@ describe("useCart.toggle", () => {
     });
     expect(outcome).toBe("full");
     expect(result.current.has("extra")).toBe(false);
+  });
+
+  // mame-curator-1281 (RC30-07-4): every tab shares one stored cart, so a
+  // change made in another tab shows here, and a change here builds on it
+  // rather than overwriting it.
+  it("takes up a change another tab made to the cart", () => {
+    const { result } = renderHook(() => useCart());
+    act(() => result.current.add("pacman"));
+    const other = JSON.stringify([
+      { shortName: "pacman" },
+      { shortName: "galaga" },
+    ]);
+    localStorage.setItem(CART_STORAGE_KEY, other);
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: CART_STORAGE_KEY, newValue: other }),
+      );
+    });
+    expect(result.current.items.map((i) => i.shortName)).toEqual([
+      "pacman",
+      "galaga",
+    ]);
+    act(() => result.current.add("1942"));
+    expect(result.current.items.map((i) => i.shortName)).toEqual([
+      "pacman",
+      "galaga",
+      "1942",
+    ]);
+    // Another tab clearing all of its site storage empties this cart too.
+    localStorage.clear();
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: null }));
+    });
+    expect(result.current.items).toEqual([]);
   });
 });

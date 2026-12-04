@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export interface CartItem {
   shortName: string;
@@ -70,7 +70,9 @@ function readInitial(): CartItem[] {
  * P15 § 4.1 cart hook.
  *
  * Working pre-copy intent, frontend-only, localStorage-backed.
- * No server resource; no concurrency story (per-tab independent).
+ * No server resource. Every tab shares the one stored cart: a change made in
+ * another tab replaces this one's list, so the next change here builds on it
+ * (mame-curator-1281).
  * The cart's size comes from the server: `useCartSize`.
  */
 export function useCart(): UseCartResult {
@@ -104,6 +106,19 @@ export function useCart(): UseCartResult {
     },
     [persist],
   );
+
+  useEffect(() => {
+    // "storage" fires only for a change made in another tab; a null key is
+    // that tab clearing all of its storage.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== CART_STORAGE_KEY && e.key !== null) return;
+      const next = readInitial();
+      latest.current = next;
+      setItems(next);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   const has = useCallback(
     (shortName: string) => items.some((i) => holds(i, shortName)),

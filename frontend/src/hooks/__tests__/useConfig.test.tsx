@@ -324,3 +324,33 @@ describe("useSnapshotRestore onError → toast (FP13 § A2)", () => {
     );
   });
 });
+
+// mame-curator-1281 (RC30-07-2): settings save as you edit, so two quick
+// edits must reach the server one after the other, in the order made.
+describe("useConfigPatch sends one save at a time", () => {
+  it("holds a second save until the first has answered", async () => {
+    const seen: string[] = [];
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      http.patch("/api/config", async ({ request }) => {
+        const body = (await request.json()) as { ui?: { theme?: string } };
+        seen.push(String(body.ui?.theme));
+        if (seen.length === 1) await gate;
+        return HttpResponse.json(config);
+      }),
+    );
+    const { result } = renderHook(
+      () => ({ first: useConfigPatch(), second: useConfigPatch() }),
+      { wrapper: renderWithClient() },
+    );
+    result.current.first.mutate({ ui: { theme: "dark" } } as never);
+    await waitFor(() => expect(seen).toEqual(["dark"]));
+    result.current.second.mutate({ ui: { theme: "light" } } as never);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(seen).toEqual(["dark"]);
+    release();
+    await waitFor(() => expect(result.current.second.isSuccess).toBe(true));
+    expect(seen).toEqual(["dark", "light"]);
+  });
+});

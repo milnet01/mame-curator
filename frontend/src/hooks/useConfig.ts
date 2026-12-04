@@ -91,6 +91,10 @@ export function useConfig() {
 export function useConfigPatch({ quiet = false }: { quiet?: boolean } = {}) {
   const qc = useQueryClient();
   return useMutation({
+    // Saves go one at a time, in the order made, from every caller, so the
+    // server keeps the latest choice and the last reply stored is the newest
+    // (mame-curator-1281).
+    scope: { id: "config-patch" },
     mutationFn: (patch: ConfigPatch) =>
       apiRequest<AppConfigResponse>("/api/config", AppConfigResponseSchema, {
         method: "PATCH",
