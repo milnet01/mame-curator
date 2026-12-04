@@ -5572,7 +5572,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).
   Lanes: frontend.
 
-- 📋 [mame-curator-1283] **Fix the Library browsing and year-range findings from the 2026-11-30 code review.**
+- ✅ [mame-curator-1283] **Fix the Library browsing and year-range findings from the 2026-11-30 code review.**
   Group `lib-browse` of the 2026-11-30 review-code run.
   Quotes, premises and suggested fixes are in the lane files at
   /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-11-30/
@@ -5586,6 +5586,15 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   - RC30-09-6 [LOW] components/library/useLibraryGridKeys.ts:89: design.md keyboard section says j/k/o/Enter unwired; code wires them (doc wrong)
   - RC30-10-4 [LOW] components/settings/YearRangeEditor.tsx:47: unparsable number input reads as empty and silently disables the year filter
   - RC30-10-5 [LOW] components/settings/YearRangeEditor.tsx:101: user-facing strings hardcoded outside strings module (YearRangeEditor, ArrowReorderList)
+  Fixed in 1fec744 and 7a298ff: a walkthrough page landing no longer
+  pulls focus back (09-1); a failed next page keeps loaded games (09-2);
+  "Why was this picked?" says loading and failure (09-3); Clear filters
+  empties unsent search text (09-4); design.md's keyboard section points
+  to Help (09-6); unreadable year-box text no longer turns the filter
+  off (10-4); year-field and reorder words moved to strings (10-5). 09-5
+  per the user's 2026-11-30 ruling: a session's year range may leave an
+  end open (filter spec amended), and the Library saves an end at its
+  slider edge as open.
   **Layman:** Stop focus jumping, keep loaded games on a page error, and make an untouched year end mean no limit.
   Kind: review-fix.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).
