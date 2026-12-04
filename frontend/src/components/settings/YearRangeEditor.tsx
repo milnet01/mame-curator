@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { strings } from "@/strings";
 
 export interface YearRangeEditorProps {
   /** Lower-bound year filter; null disables the filter. */
@@ -63,7 +64,7 @@ function YearField({
         {label}
       </Label>
       <Switch
-        aria-label={`Apply ${label} filter`}
+        aria-label={strings.settings.yearFields.apply(label)}
         checked={enabled}
         onCheckedChange={(on) => onChange(on ? defaultOn : null)}
       />
@@ -75,7 +76,11 @@ function YearField({
         step={1}
         value={draft ?? value ?? ""}
         disabled={!enabled}
-        onChange={(e) => setDraft(e.target.value)}
+        // mame-curator-1283: a number box reports "" for text it cannot
+        // read. That is not the user emptying it, so it is ignored.
+        onChange={(e) =>
+          setDraft(e.target.validity.badInput ? null : e.target.value)
+        }
         onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === "Enter") commit();
@@ -98,7 +103,7 @@ export function YearRangeEditor({
     <div className="flex flex-col gap-2">
       <YearField
         id="filters-drop-year-before"
-        label="Drop games before year"
+        label={strings.settings.yearFields.before}
         value={before}
         defaultOn={minYear}
         onChange={onBeforeChange}
@@ -107,7 +112,7 @@ export function YearRangeEditor({
       />
       <YearField
         id="filters-drop-year-after"
-        label="Drop games after year"
+        label={strings.settings.yearFields.after}
         value={after}
         defaultOn={maxYear}
         onChange={onAfterChange}

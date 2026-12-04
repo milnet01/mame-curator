@@ -17,6 +17,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-04 Fixed — Library browsing (mame-curator-1283)
+
+- **In walkthrough, clicking away from the games while the next page loads no longer pulls focus back to the games when it arrives.**
+
+- **If loading more games fails, the games already shown stay on screen instead of being replaced by an error panel.**
+
+- **The "Why was this picked?" part of a game's versions panel now says when it is loading and when it could not load.**
+
+- **Clear filters now always empties the search box, even when the words typed in it had not been searched yet.**
+
+- **Typing something that is not a number in a Settings year box no longer turns that year filter off.**
+
 ### 2026-12-04 Fixed — Library copy flow (mame-curator-1282)
 
 - **Games added to the cart while a copy runs stay in the cart when the copy ends; only the games that were copied are taken out.**

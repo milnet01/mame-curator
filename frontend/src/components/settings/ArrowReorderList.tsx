@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { strings } from "@/strings";
 
 export interface ArrowReorderListProps {
   /** Accessible name for the list (e.g. "Region priority"). */
@@ -44,7 +45,9 @@ export function ArrowReorderList({
     // FP13 § D2: announce moves via an aria-live region so screen-reader
     // users hear that the action took effect. Without this the keyboard
     // reorder is silent to AT — failure mode flagged in FP12 closing review.
-    setAnnouncement(`Moved ${moved} to position ${to + 1} of ${items.length}.`);
+    setAnnouncement(
+      strings.settings.reorder.moved(moved ?? "", to + 1, items.length),
+    );
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLLIElement>, index: number) => {
@@ -78,7 +81,7 @@ export function ArrowReorderList({
               <div className="flex gap-1">
                 <button
                   type="button"
-                  aria-label={`Move ${item} up`}
+                  aria-label={strings.settings.reorder.up(item)}
                   disabled={isFirst}
                   onClick={() => move(i, i - 1)}
                   className={cn(
@@ -90,7 +93,7 @@ export function ArrowReorderList({
                 </button>
                 <button
                   type="button"
-                  aria-label={`Move ${item} down`}
+                  aria-label={strings.settings.reorder.down(item)}
                   disabled={isLast}
                   onClick={() => move(i, i + 1)}
                   className={cn(

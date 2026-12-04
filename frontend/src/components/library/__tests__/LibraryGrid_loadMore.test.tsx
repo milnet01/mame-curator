@@ -126,4 +126,30 @@ describe("LibraryGrid: the walkthrough looks in the next page", () => {
     await userEvent.setup().keyboard("r");
     expect(success).toHaveBeenCalledWith(strings.library.walkthroughCaughtUp);
   });
+
+  // mame-curator-1283 (RC30-09-1): the user left the grid by mouse while
+  // the next page loaded, so its landing must not pull focus back.
+  it("leaves focus where the user moved it when the page lands", async () => {
+    const props = {
+      hasMore: true,
+      onLoadMore: vi.fn(),
+      reviewState,
+      onSetReviewState: vi.fn(),
+    };
+    const page = (cards: GameCard[], more: boolean) => (
+      <>
+        {grid(cards, { ...props, hasMore: more })}
+        <button type="button">elsewhere</button>
+      </>
+    );
+    const { rerender } = render(page(makeCards(3), true));
+    card(0).focus();
+    const user = userEvent.setup();
+    await user.keyboard("r");
+    const elsewhere = screen.getByRole("button", { name: "elsewhere" });
+    await user.click(elsewhere);
+    rerender(page(makeCards(5), false));
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(elsewhere).toHaveFocus();
+  });
 });

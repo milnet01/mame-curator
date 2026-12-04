@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { LibrarySearchBox } from "@/components/library/LibrarySearchBox";
@@ -28,6 +29,9 @@ export function SimpleLibraryBar({
   onMoreOptions,
   viewButtonRef,
 }: SimpleLibraryBarProps) {
+  // mame-curator-1283: Clear filters empties the search box, text typed but
+  // not yet sent included, which is then never sent.
+  const [clears, setClears] = useState(0);
   return (
     <div
       data-testid="simple-library-bar"
@@ -38,6 +42,7 @@ export function SimpleLibraryBar({
             not a floor; a narrower window shrinks it rather than widening
             the page. */}
         <LibrarySearchBox
+          clears={clears}
           search={search}
           onSearch={onSearch}
           className="min-w-0 flex-1 basis-[16rem] gap-1"
@@ -52,7 +57,14 @@ export function SimpleLibraryBar({
       {filtersOn && (
         <p className="flex flex-wrap items-center gap-2">
           {strings.guide.simpleLibrary.filtersOn}
-          <Button variant="outline" size="sm" onClick={onClearFilters}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setClears((n) => n + 1);
+              onClearFilters();
+            }}
+          >
             {strings.guide.simpleLibrary.clearFilters}
           </Button>
         </p>

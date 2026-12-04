@@ -35,6 +35,8 @@ interface GridKeysArgs {
   onSetReviewState?: (shortName: string, state: ReviewStateValue) => void;
   onClearReviewState?: (shortName: string) => void;
   walkthrough: boolean;
+  /** Whether focus is in the grid; the grid's blur clears it. */
+  focusInside: React.RefObject<boolean>;
 }
 
 /** Returns the grid's `onKeyDown` handler. */
@@ -52,6 +54,7 @@ export function useLibraryGridKeys({
   onSetReviewState,
   onClearReviewState,
   walkthrough,
+  focusInside,
 }: GridKeysArgs) {
   // P14 walkthrough: the next pending game may be on a page not loaded yet.
   // `advanceFrom` holds where the search starts until that page lands.
@@ -72,10 +75,17 @@ export function useLibraryGridKeys({
     },
     [findNextPending, hasMore, onLoadMore, setActive],
   );
-  // `advance` changes when a page lands, so the search goes on from there.
+  // `advance` changes when a page lands, so the search goes on from there,
+  // unless the user has left the grid meanwhile, by key or by mouse
+  // (mame-curator-1283): the page landing must not pull focus back.
   useEffect(() => {
-    if (advanceFrom.current !== null) advance(advanceFrom.current);
-  }, [advance]);
+    if (advanceFrom.current === null) return;
+    if (!focusInside.current) {
+      advanceFrom.current = null;
+      return;
+    }
+    advance(advanceFrom.current);
+  }, [advance, focusInside]);
 
   return useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {

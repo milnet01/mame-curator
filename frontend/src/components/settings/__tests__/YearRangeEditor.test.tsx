@@ -205,4 +205,25 @@ describe("YearRangeEditor", () => {
     fireEvent.blur(input);
     expect(onBeforeChange).toHaveBeenLastCalledWith(null);
   });
+
+  // mame-curator-1283 (RC30-10-4): a number field reports "" for text it
+  // cannot read; that is not the user emptying it, so the filter stays on.
+  it("keeps the filter on when the box holds text that is not a number", () => {
+    const onBeforeChange = vi.fn();
+    render(
+      <YearRangeEditor
+        before={1990}
+        after={null}
+        onBeforeChange={onBeforeChange}
+        onAfterChange={() => {}}
+        {...bounds}
+      />,
+    );
+    const input = screen.getByLabelText("Drop games before year");
+    Object.defineProperty(input, "validity", { value: { badInput: true } });
+    fireEvent.change(input, { target: { value: "" } });
+    fireEvent.blur(input);
+    expect(onBeforeChange).not.toHaveBeenCalled();
+    expect(input).toHaveValue(1990);
+  });
 });

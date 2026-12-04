@@ -30,6 +30,17 @@ export function WinnerDetails({ shortName }: { shortName: string }) {
         </p>
       )}
       {explanation.data && <WhyPickedPanel explanation={explanation.data} />}
+      {/* mame-curator-1283: its loading and failure are said, as the notes' are. */}
+      {explanation.isPending && (
+        <p className="text-sm text-muted-foreground">
+          {strings.alternatives.whyPickedLoading}
+        </p>
+      )}
+      {explanation.isError && (
+        <p className="text-sm text-muted-foreground">
+          {strings.alternatives.whyPickedLoadFailed}
+        </p>
+      )}
     </>
   );
 }

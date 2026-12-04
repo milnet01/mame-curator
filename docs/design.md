@@ -559,18 +559,17 @@ This applies to: overwrite playlist, replace-and-delete-old version, clear media
 
 ### Keyboard shortcuts
 
-Built-in, listed in Help, partially shown as tooltips. **Note:** the
-2026-05-14 indie-review found that most of the chord-style shortcuts
-(`?`, `g …`, `j`/`k`, `o`/`Enter`, `a`, `n`) had been advertised in
-the design spec but never wired into the frontend. FP27 (A6) trimmed
-the list to the three that are actually delivered today. A follow-up
-P14-class feature pass will redesign the chord cohort with a fresh
-focused-card / drawer-coordination model.
+The user-facing list is Help's § Keyboard shortcuts
+(`docs/help/01-getting-started.md`). App-wide:
 
 - `⌘K` / `Ctrl-K` — global palette (search actions, help)
 - `/` — focus the library search box
 - `Esc` — close drawer / dialog (provided ambiently by Radix
   `<Dialog>` / `<AlertDialog>` primitives)
+
+The Library grid's own keys, including `j`/`k` and `o` beside the arrows
+and `Enter`, are handled in
+`frontend/src/components/library/useLibraryGridKeys.ts`.
 
 ## 9. Error handling
 

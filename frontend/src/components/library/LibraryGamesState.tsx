@@ -18,7 +18,9 @@ export function LibraryGamesState({
   // Retry affordance; the FP20-G global toast already flashed
   // at error time, but it dismisses — this panel keeps the
   // failure visible until the user retries, and through the retry (FP26-V).
-  if (loadFailed(games)) {
+  // mame-curator-1283: only with no games to show. A failed next page keeps
+  // those loaded; scrolling on asks for it again.
+  if (loadFailed(games) && games.data === undefined) {
     return (
       <LibraryErrorPanel
         onRetry={() => games.refetch()}

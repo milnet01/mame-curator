@@ -325,6 +325,9 @@ export const strings = {
       "No tiebreaker chain — only one candidate survived filtering.",
     candidatesConsidered: (names: string[]) =>
       `Candidates considered: ${names.join(", ")}`,
+    /** mame-curator-1283: the "Why was this picked?" panel's own states. */
+    whyPickedLoading: "Loading why this version was picked…",
+    whyPickedLoadFailed: "Why this version was picked could not be loaded.",
     notesLabel: "Notes",
     notesLoadFailed: "Your notes for this game could not be loaded.",
     notesPlaceholder: "Notes (saved automatically when you click away)…",
@@ -433,6 +436,19 @@ export const strings = {
     pageTitle: "Settings",
     // mame-curator-1038: every change auto-saves; this confirms it did.
     saved: "Settings saved",
+    /** mame-curator-1283: the Filters tab's year fields. */
+    yearFields: {
+      before: "Drop games before year",
+      after: "Drop games after year",
+      apply: (label: string) => `Apply ${label} filter`,
+    },
+    /** mame-curator-1283: a reorderable list's buttons and what it says. */
+    reorder: {
+      up: (item: string) => `Move ${item} up`,
+      down: (item: string) => `Move ${item} down`,
+      moved: (item: string, position: number, total: number) =>
+        `Moved ${item} to position ${position} of ${total}.`,
+    },
     sections: {
       paths: "Paths",
       filters: "Filters",

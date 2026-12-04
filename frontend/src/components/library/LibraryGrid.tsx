@@ -205,6 +205,7 @@ export function LibraryGrid({
     onSetReviewState,
     onClearReviewState,
     walkthrough,
+    focusInside,
   });
 
   // mame-curator-1149: the card that had focus may be gone. If the named card

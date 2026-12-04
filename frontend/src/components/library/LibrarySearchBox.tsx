@@ -13,6 +13,9 @@ interface LibrarySearchBoxProps {
   onSearch: (search: string) => void;
   /** Classes for the label-and-box wrapper. */
   className?: string;
+  /** How many times Clear filters was pressed: each press empties the box,
+   *  text not yet sent included (mame-curator-1283). */
+  clears?: number;
 }
 
 /**
@@ -23,16 +26,25 @@ export function LibrarySearchBox({
   search,
   onSearch,
   className,
+  clears = 0,
 }: LibrarySearchBoxProps) {
   const [draft, setDraft] = useState(search);
   // The box follows `search`, so Clear filters empties it.
   const [lastSearch, setLastSearch] = useState(search);
   // Except for a search this box sent itself: more may be typed by the time
-  // it comes back.
-  const [sent, setSent] = useState(search);
+  // it comes back. Once back it is forgotten, so a later search equal to it
+  // is followed (mame-curator-1283).
+  const [sent, setSent] = useState<string | null>(null);
   if (search !== lastSearch) {
     setLastSearch(search);
-    if (search !== sent) setDraft(search);
+    if (search === sent) setSent(null);
+    else setDraft(search);
+  }
+  const [lastClears, setLastClears] = useState(clears);
+  if (clears !== lastClears) {
+    setLastClears(clears);
+    setDraft(search);
+    setSent(null);
   }
 
   useEffect(() => {
