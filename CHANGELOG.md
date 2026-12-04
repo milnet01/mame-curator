@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-04 Fixed — Setup wizard buttons (mame-curator-1284)
+
+- **Pressing "Yes, finish setup" again after the games failed to load keeps Back and the exit hidden until the page has caught up, so the wizard no longer looks finished while it is still working.**
+
+- **Back is hidden while the wizard checks the game-list file you chose, so the check's answer can no longer show up on the step before.**
+
 ### 2026-12-04 Fixed — A session's year range stays open where you left it (mame-curator-1283)
 
 - **A session saved with the year slider's top end untouched no longer stops at this year; games from later years still show in it. The bottom end works the same way. Sessions saved before keep the range they have.**

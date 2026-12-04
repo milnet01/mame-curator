@@ -623,4 +623,88 @@ describe("the setup wizard", () => {
       screen.queryByRole("button", { name: "/data/app-folder" }),
     ).not.toBeInTheDocument();
   });
+  it("INV-10: a repeat press keeps Back and the exit hidden while the page catches up (mame-curator-1284)", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let answers = 0;
+    let saves = 0;
+    useSetupServer(() => {
+      saves += 1;
+      return HttpResponse.json({ ...appConfig, setup_ended: saves === 1 });
+    });
+    server.use(
+      http.get("/api/setup/check", async () => {
+        if (saves === 0) {
+          return HttpResponse.json({
+            ...setupCheckFixture,
+            setup_required: true,
+          });
+        }
+        answers += 1;
+        if (answers === 1) {
+          return HttpResponse.json(
+            { code: "something_else", detail: "it broke", fields: [] },
+            { status: 500 },
+          );
+        }
+        // The second save ended nothing, so the wizard refreshes the page
+        // itself; hold that refresh open.
+        await held;
+        return HttpResponse.json({
+          ...setupCheckFixture,
+          setup_required: false,
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderGuide();
+    await walkToLastStep(user);
+    await pickFolder(user, s.dest.choose, "copied");
+    await press(user, s.dest.yes);
+    expect(await screen.findByRole("alert")).toHaveTextContent(g.loadFailed);
+
+    await press(user, s.dest.yes);
+    await waitFor(() => expect(saves).toBe(2));
+    await screen.findByText(s.reading);
+    expect(
+      screen.queryByRole("button", { name: g.back }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: g.exit }),
+    ).not.toBeInTheDocument();
+    release();
+    await heading(g.which.heading);
+  });
+
+  it("INV-10: Back is hidden while the list step checks a file (mame-curator-1284)", async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    useSetupServer();
+    server.use(
+      http.get("/api/setup/dat-check", async ({ request }) => {
+        await held;
+        const path = new URL(request.url).searchParams.get("path") ?? "";
+        return HttpResponse.json({ path, parses: true });
+      }),
+    );
+    const user = userEvent.setup();
+    renderGuide();
+    await heading(s.games.heading);
+    await pickFolder(user, s.games.choose, "roms");
+    await press(user, s.games.yes);
+    await heading(s.list.heading);
+
+    await pickFile(user, s.list.choose, "mame.xml");
+    await screen.findByText(s.checking);
+    expect(
+      screen.queryByRole("button", { name: g.back }),
+    ).not.toBeInTheDocument();
+    release();
+    await heading(s.list.chosenHeading);
+    expect(screen.getByRole("button", { name: g.back })).toBeInTheDocument();
+  });
 });

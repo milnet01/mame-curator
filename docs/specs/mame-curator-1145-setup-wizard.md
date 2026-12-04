@@ -1,7 +1,7 @@
 <!-- ants-spec-format: 1 -->
 # mame-curator-1145 — Set up MAME Curator in the browser, one question per screen
 
-**Status:** accepted (2026-10-30).
+**Status:** accepted (2026-10-30); amended 2026-12-04 (mame-curator-1284: Back hidden during the list check and a repeat press's refetch; the save sends only its keys; §4.2, §4.3, INV-10).
 **Kind:** accessibility.
 **Source:** ROADMAP mame-curator-1145 (user, 2026-10-30: "That wizard is basically all I wanted right from the beginning.").
 
@@ -78,7 +78,7 @@ frontend/src/lib/playlistPath.ts                      playlistIn(dest)
 
 - Before a choice the one action is "Choose a folder" or "Choose a file", which opens `FsBrowser` (`mode="file"` on step 2).
 - After a choice the path shows as large text in a `role="status"` element, which is on the page, empty, before the choice, so a screen reader hears the first choice too. Focus moves to the heading. `GuideStep` gains `focusKey?: number`, added to its focus effect's dependencies. The wizard changes it on each choice, so focus moves although the heading stays the same. Cancel leaves focus to the picker, which gives it back to the button that opened it (mame-curator-1206).
-- Every step has the exit "Look around on my own". Steps 2 and 3 have Back, which keeps the answers given.
+- Every step has the exit "Look around on my own". Steps 2 and 3 have Back, which keeps the answers given. Back is hidden while step 2 checks a file, so a late answer cannot land on step 1.
 - `FsBrowser` opens at the current answer on steps 1 and 3 and at the home folder if there is none. Step 2 opens at the folder of its current answer, else at step 1's folder, where many users keep the list; the picker draws only the rows near the window, so a big folder is no cost (mame-curator-1208).
 - Step 2 asks `GET /api/setup/dat-check` about each chosen file before taking it. The server reads up to the first machine, so it answers at once. A file that does not start as a game list is not taken: the step says §4.3's sentence in a `role="alert"` element and stays unanswered. A file broken further on still passes here and is caught by the save (mame-curator-1208).
 
@@ -87,12 +87,12 @@ frontend/src/lib/playlistPath.ts                      playlistIn(dest)
 "Yes, finish setup" sends one `PATCH /api/config` through `useConfigPatch`, with its toasts off: the wizard says the outcome itself, so a "saved" toast cannot sit beside its alert and a failure is not spoken twice.
 
 ```ts
-{ paths: { ...config.paths, source_roms, source_dat, dest_roms, retroarch_playlist } }
+{ paths: { source_roms, source_dat, dest_roms, retroarch_playlist } }
 ```
 
-`retroarch_playlist` is `config.paths.retroarch_playlist` when `dest_roms` equals `config.paths.dest_roms`, so a user repairing a working setup keeps a playlist they placed themselves. Otherwise it is `playlistIn(dest_roms)`, which joins with the separator `dest_roms` uses and adds none after a trailing one.
+`retroarch_playlist` is `config.paths.retroarch_playlist` when `dest_roms` equals `config.paths.dest_roms`, so a user repairing a working setup keeps a playlist they placed themselves. Otherwise it is `playlistIn(dest_roms)`, which joins with the separator `dest_roms` uses and adds none after a trailing one. The server merges the four keys into the saved paths, so the others are kept.
 
-While the save runs, Back and the exit are hidden, the action shows busy, and a `role="status"` element says "Reading your game list. This can take a minute."
+While the save runs, and while a repeat press refetches (below), Back and the exit are hidden, the action shows busy, and a `role="status"` element says "Reading your game list. This can take a minute."
 
 | The save's answer | What the wizard does |
 |---|---|
@@ -186,7 +186,7 @@ Its strings change for every caller, to plain words:
   *Test:* `GuidePage_setup.test.tsx`, with a refusing `dat-check`, a reply of `restart_required: true`, a 422 naming `paths.source_roms`, and a 500; `tests/api/test_mame_curator_1208_dat_check.py` and `tests/parser/test_mame_curator_1208_dat_start.py` for the server's answer.
   *Breaks when:* a kept-but-unreadable save is treated as success, or a refused save leaves the step busy.
 
-- **INV-10** — Every step has the exit, steps 2 and 3 have Back, and neither shows during the save. Focus moves to the heading on each step change and on each choice. Cancel returns focus to the button that opened the picker. The guide's Where step returns focus the same way.
+- **INV-10** — Every step has the exit, steps 2 and 3 have Back, and neither shows during the save or a repeat press's refetch. Back does not show while step 2 checks a file. Focus moves to the heading on each step change and on each choice. Cancel returns focus to the button that opened the picker. The guide's Where step returns focus the same way.
   *Test:* `GuidePage_setup.test.tsx` for the actions and for Cancel, `GuidePage_results.test.tsx` for the Where step's Cancel, and `frontend/e2e/setup-wizard.spec.ts` and `folder-picker.spec.ts` for focus, walking a second choice too, because jsdom does not run the dialog's focus return against the frame `GuideStep` waits for.
   *Breaks when:* the dialog's returning focus lands after the heading's, or a second choice does not change `focusKey`.
 

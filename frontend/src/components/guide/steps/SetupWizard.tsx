@@ -43,6 +43,9 @@ export function SetupWizard() {
   const [focusKey, setFocusKey] = useState(0);
   const [browseOpen, setBrowseOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A repeat press refreshes the page itself after the save has settled, so
+  // the save's own pending state no longer covers it (spec 1145 §4.3).
+  const [refreshing, setRefreshing] = useState(false);
   // mame-curator-1208: the list step asks the server whether a file starts as
   // a game list, so a wrong one is refused here, not after the last step.
   const datCheck = useMutation({
@@ -56,7 +59,7 @@ export function SetupWizard() {
   const step = STEPS[stepIndex]!;
   const words = step.words;
   const chosen = answers[step.answer];
-  const saving = patch.isPending;
+  const saving = patch.isPending || refreshing;
   const checking = datCheck.isPending;
   const paths = config.data?.paths;
 
@@ -119,7 +122,14 @@ export function SetupWizard() {
           }
           // A repeat press after the alert below: the server had nothing left
           // to end, so the hook did not refresh, and the page must still catch up.
-          if (!next.setup_ended) await refreshEverything(queryClient);
+          if (!next.setup_ended) {
+            setRefreshing(true);
+            try {
+              await refreshEverything(queryClient);
+            } finally {
+              setRefreshing(false);
+            }
+          }
           // Read the cache, not this render: the check can have its new answer
           // while React has not yet heard, and this page is about to leave.
           const check = queryClient.getQueryData<SetupCheck>([
@@ -139,7 +149,12 @@ export function SetupWizard() {
       stepNumber={stepIndex + 1}
       stepCount={STEPS.length}
       focusKey={focusKey}
-      onBack={stepIndex > 0 && !saving ? () => goTo(stepIndex - 1) : undefined}
+      // A late list-check answer would land its alert on the step before.
+      onBack={
+        stepIndex > 0 && !saving && !checking
+          ? () => goTo(stepIndex - 1)
+          : undefined
+      }
       exitLabel={saving ? undefined : strings.guide.exit}
     >
       {chosen === undefined && <p className="text-xl">{words.help}</p>}

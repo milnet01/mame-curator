@@ -690,7 +690,8 @@ EXPECTED_PYTEST_DECLARATIONS = 1481
 # Bumped 2026-12-04 (mame-curator-1282): Library copy flow. 869 → 876.
 # Bumped 2026-12-04 (mame-curator-1283): Library browsing. 876 → 882.
 # Bumped 2026-12-04 (mame-curator-1283): a session year range open at one end. 882 → 884.
-EXPECTED_VITEST_DECLARATIONS = 884
+# Bumped 2026-12-04 (mame-curator-1284): setup wizard Back while busy. 884 → 886.
+EXPECTED_VITEST_DECLARATIONS = 886
 
 # Match both ``def test_…`` and ``async def test_…`` so async tests can't
 # be silently dropped by a typo'd import without firing this guard.
