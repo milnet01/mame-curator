@@ -319,4 +319,15 @@ describe("useCart.toggle", () => {
     });
     expect(result.current.items).toEqual([]);
   });
+
+  // mame-curator-1282 (RC30-08-1): a copy's end takes out what it sent, in
+  // one write however many there are.
+  it("removeAll() takes out the named entries in one write", () => {
+    const { result } = renderHook(() => useCart());
+    act(() => result.current.addAll(["pacman", "galaga", "1942"]));
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    act(() => result.current.removeAll(["pacman", "1942", "absent"]));
+    expect(result.current.items).toEqual([{ shortName: "galaga" }]);
+    expect(setItem).toHaveBeenCalledOnce();
+  });
 });

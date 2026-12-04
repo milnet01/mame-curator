@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api/client";
 import { strings } from "@/strings";
 import {
+  _apiErrorToastDedupSizeForTests,
   _resetApiErrorToastDedupForTests,
   apiErrorMessage,
   ERROR_TOAST,
@@ -202,5 +203,20 @@ describe("apiErrorMessage: a copy refused over names", () => {
     expect(apiErrorMessage(err)).toBe(
       `${strings.errors.byCode.copy_names_unknown} gone1, gone2`,
     );
+  });
+});
+
+// mame-curator-1282 (RC30-08-6): an error's words can carry a path or a
+// name, so the memory of recent errors drops what is past its window.
+describe("toastApiError: its memory of recent errors", () => {
+  it("forgets errors older than the window", () => {
+    vi.useFakeTimers();
+    const fail = (detail: string) =>
+      toastApiError(new ApiError({ code: "boom", detail, fields: [] }, 500));
+    for (const detail of ["a", "b", "c"]) fail(detail);
+    expect(_apiErrorToastDedupSizeForTests()).toBe(3);
+    vi.advanceTimersByTime(2_000);
+    fail("d");
+    expect(_apiErrorToastDedupSizeForTests()).toBe(1);
   });
 });

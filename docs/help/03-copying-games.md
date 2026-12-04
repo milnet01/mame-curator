@@ -16,7 +16,8 @@ offers **Add all** for every game in it.
 
 A window shows progress while the files copy, with Pause and Cancel
 buttons. You can close it and the copy goes on. Press **Show copy** in
-the cart bar to open it again.
+the cart bar to open it again. If the copy ends with something to
+report, such as a problem, the window opens again.
 
 ## What gets copied
 

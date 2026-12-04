@@ -34,6 +34,7 @@ export function makeFakeCart(): UseCartResult {
     has: () => false,
     add: () => "added",
     remove: () => {},
+    removeAll: () => {},
     toggle: () => "added",
     addAll: () => ({ added: 0, truncated: 0 }),
     setVariant: () => {},

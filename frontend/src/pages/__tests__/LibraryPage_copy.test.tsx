@@ -10,6 +10,8 @@ import { toast } from "sonner";
 import { LIBRARY_VIEW_KEY } from "@/lib/libraryView";
 import { strings } from "@/strings";
 import { http, HttpResponse, server } from "@/test/handlers";
+import { useEffect } from "react";
+import { CART_STORAGE_KEY, useCart, type UseCartResult } from "@/hooks/useCart";
 import { LibraryPage } from "../LibraryPage";
 import {
   libraryPageBaseHandlers,
@@ -69,11 +71,13 @@ function serve(policy: Policy | "config-pending") {
 }
 
 function renderPage() {
-  const clear = vi.fn();
+  // mame-curator-1282 (RC30-08-1): a copy's end takes out the entries it
+  // sent, so games added during the copy stay.
+  const takeOut = vi.fn();
   const cart = {
     ...makeFakeCart(),
     items: [{ shortName: "pacman" }],
-    clear,
+    removeAll: takeOut,
   };
   renderLibraryPageTree(
     <LibraryPage
@@ -82,7 +86,7 @@ function renderPage() {
       onCartExpandedChange={() => {}}
     />,
   );
-  return { clear };
+  return { takeOut };
 }
 
 const copyButton = () =>
@@ -114,11 +118,13 @@ describe("LibraryPage when a copy ends", () => {
   it("on_success, OK: clears the cart, closes the modal, says it worked", async () => {
     serve("on_success");
     const user = userEvent.setup();
-    const { clear } = renderPage();
+    const { takeOut } = renderPage();
     await configLoaded();
     const es = await startCopy(user);
     act(() => es.emit("job_finished", { status: "OK" }));
-    await waitFor(() => expect(clear).toHaveBeenCalledOnce());
+    await waitFor(() =>
+      expect(takeOut).toHaveBeenCalledExactlyOnceWith(["pacman"]),
+    );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(toast.success).toHaveBeenCalledWith(
       strings.guide.copying.finishedHeading,
@@ -128,7 +134,7 @@ describe("LibraryPage when a copy ends", () => {
   it("on_success, partial failure: keeps the cart and stays open with the alert (P15 D9)", async () => {
     serve("on_success");
     const user = userEvent.setup();
-    const { clear } = renderPage();
+    const { takeOut } = renderPage();
     await configLoaded();
     const es = await startCopy(user);
     act(() => es.emit("job_finished", { status: "PARTIAL_FAILURE" }));
@@ -136,7 +142,7 @@ describe("LibraryPage when a copy ends", () => {
       strings.guide.copying.partial,
     );
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(clear).not.toHaveBeenCalled();
+    expect(takeOut).not.toHaveBeenCalled();
     expect(toast.success).not.toHaveBeenCalled();
   });
 
@@ -144,7 +150,7 @@ describe("LibraryPage when a copy ends", () => {
     // mame-curator-1164: the job ends OK, but not every game was copied.
     serve("on_success");
     const user = userEvent.setup();
-    const { clear } = renderPage();
+    const { takeOut } = renderPage();
     await configLoaded();
     const es = await startCopy(user);
     act(() => es.emit("job_finished", { status: "OK", games_missing: 1 }));
@@ -153,7 +159,7 @@ describe("LibraryPage when a copy ends", () => {
     );
     await configLoaded();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
-    expect(clear).not.toHaveBeenCalled();
+    expect(takeOut).not.toHaveBeenCalled();
     expect(toast.success).not.toHaveBeenCalled();
   });
 
@@ -175,14 +181,14 @@ describe("LibraryPage when a copy ends", () => {
   it("on_success, OK with BIOS warnings: clears the cart, but stays open to show them", async () => {
     serve("on_success");
     const user = userEvent.setup();
-    const { clear } = renderPage();
+    const { takeOut } = renderPage();
     await configLoaded();
     const es = await startCopy(user);
     act(() =>
       es.emit("bios_warning", { name: "sf2", kind: "missing_from_listxml" }),
     );
     act(() => es.emit("job_finished", { status: "OK" }));
-    await waitFor(() => expect(clear).toHaveBeenCalledOnce());
+    await waitFor(() => expect(takeOut).toHaveBeenCalledOnce());
     await configLoaded();
     expect(screen.getByRole("dialog")).toHaveTextContent(
       strings.copy.biosWarning("sf2", "missing_from_listxml"),
@@ -192,37 +198,37 @@ describe("LibraryPage when a copy ends", () => {
   it("on_success, crash: keeps the cart and stays open with the alert", async () => {
     serve("on_success");
     const user = userEvent.setup();
-    const { clear } = renderPage();
+    const { takeOut } = renderPage();
     await configLoaded();
     const es = await startCopy(user);
     act(() => es.emit("job_aborted", { reason: "boom" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       strings.copy.failed,
     );
-    expect(clear).not.toHaveBeenCalled();
+    expect(takeOut).not.toHaveBeenCalled();
   });
 
   it("never, OK: keeps the cart and stays open saying it worked", async () => {
     serve("never");
     const user = userEvent.setup();
-    const { clear } = renderPage();
+    const { takeOut } = renderPage();
     await configLoaded();
     const es = await startCopy(user);
     act(() => es.emit("job_finished", { status: "OK" }));
     expect(await screen.findByRole("status")).toHaveTextContent(
       strings.guide.copying.finishedHeading,
     );
-    expect(clear).not.toHaveBeenCalled();
+    expect(takeOut).not.toHaveBeenCalled();
   });
 
   it("always, partial failure: clears as asked, but stays open with the alert", async () => {
     serve("always");
     const user = userEvent.setup();
-    const { clear } = renderPage();
+    const { takeOut } = renderPage();
     await configLoaded();
     const es = await startCopy(user);
     act(() => es.emit("job_finished", { status: "PARTIAL_FAILURE" }));
-    await waitFor(() => expect(clear).toHaveBeenCalledOnce());
+    await waitFor(() => expect(takeOut).toHaveBeenCalledOnce());
     expect(screen.getByRole("alert")).toHaveTextContent(
       strings.guide.copying.partial,
     );
@@ -231,29 +237,29 @@ describe("LibraryPage when a copy ends", () => {
   it("always, the user's own Cancel: clears and closes", async () => {
     serve("always");
     const user = userEvent.setup();
-    const { clear } = renderPage();
+    const { takeOut } = renderPage();
     await configLoaded();
     const es = await startCopy(user);
     act(() => es.emit("job_aborted", { reason: "CANCELLED" }));
-    await waitFor(() => expect(clear).toHaveBeenCalledOnce());
+    await waitFor(() => expect(takeOut).toHaveBeenCalledOnce());
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("always, crash: clears as asked, but stays open with the alert", async () => {
     serve("always");
     const user = userEvent.setup();
-    const { clear } = renderPage();
+    const { takeOut } = renderPage();
     await configLoaded();
     const es = await startCopy(user);
     act(() => es.emit("job_aborted", { reason: "boom" }));
-    await waitFor(() => expect(clear).toHaveBeenCalledOnce());
+    await waitFor(() => expect(takeOut).toHaveBeenCalledOnce());
     expect(screen.getByRole("alert")).toHaveTextContent(strings.copy.failed);
   });
 
   it("always, lost stream: the outcome is unknown, so the cart stays", async () => {
     serve("always");
     const user = userEvent.setup();
-    const { clear } = renderPage();
+    const { takeOut } = renderPage();
     await configLoaded();
     const es = await startCopy(user);
     act(() => {
@@ -263,19 +269,52 @@ describe("LibraryPage when a copy ends", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       strings.copy.lost,
     );
-    expect(clear).not.toHaveBeenCalled();
+    expect(takeOut).not.toHaveBeenCalled();
   });
 
   it("config not loaded yet: a finish clears nothing, for it may be a never user's", async () => {
     serve("config-pending");
     const user = userEvent.setup();
-    const { clear } = renderPage();
+    const { takeOut } = renderPage();
     const es = await startCopy(user);
     act(() => es.emit("job_finished", { status: "OK" }));
     await configLoaded();
-    expect(clear).not.toHaveBeenCalled();
+    expect(takeOut).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(toast.success).not.toHaveBeenCalled();
+  });
+  it("keeps a game added during the copy when its end empties the cart", async () => {
+    // mame-curator-1282 (RC30-08-1): only what the copy sent is taken out.
+    serve("on_success");
+    localStorage.setItem(
+      CART_STORAGE_KEY,
+      JSON.stringify([{ shortName: "pacman" }]),
+    );
+    const live: { cart?: UseCartResult } = {};
+    function WithRealCart() {
+      const cart = useCart();
+      useEffect(() => {
+        live.cart = cart;
+      });
+      return (
+        <LibraryPage
+          cart={cart}
+          cartExpanded={false}
+          onCartExpandedChange={() => {}}
+        />
+      );
+    }
+    const user = userEvent.setup();
+    renderLibraryPageTree(<WithRealCart />);
+    await configLoaded();
+    const es = await startCopy(user);
+    act(() => {
+      live.cart?.add("galaga");
+    });
+    act(() => es.emit("job_finished", { status: "OK" }));
+    await waitFor(() =>
+      expect(live.cart?.items).toEqual([{ shortName: "galaga" }]),
+    );
   });
 });
 
@@ -351,6 +390,58 @@ describe("LibraryPage during a copy", () => {
     answerDryRun();
     await waitFor(() => expect(dryRun).toBeEnabled());
     expect(await copyButton()).toBeEnabled();
+  });
+  // mame-curator-1282 (RC30-08-2): a copy that ends badly while its window
+  // is hidden shows the window again, so the user hears how it ended.
+  it("shows a hidden copy again when it ends badly", async () => {
+    serve("on_success");
+    const user = userEvent.setup();
+    renderPage();
+    await configLoaded();
+    const es = await startCopy(user);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    act(() => es.emit("job_finished", { status: "PARTIAL_FAILURE" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      strings.guide.copying.partial,
+    );
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  // mame-curator-1282 (RC30-08-5): a lost copy may still be running, so
+  // closing its window asks the server again and takes it up if it is.
+  it("closing a lost copy asks again, and takes up one still running", async () => {
+    serve("on_success");
+    const user = userEvent.setup();
+    renderPage();
+    await configLoaded();
+    const es = await startCopy(user);
+    act(() => {
+      es.readyState = MockEventSource.CLOSED;
+      es.onerror?.(new Event("error"));
+    });
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      strings.copy.lost,
+    );
+    server.use(
+      http.get("/api/copy/current", () =>
+        HttpResponse.json({
+          job_id: "job-1",
+          state: "running",
+          started_at: "2026-12-04T09:00:00Z",
+          files_done: 1,
+          files_total: 4,
+          bytes_done: 10,
+          bytes_total: 40,
+        }),
+      ),
+    );
+    await user.keyboard("{Escape}");
+    expect(
+      await screen.findByRole("button", { name: strings.copy.pause }),
+    ).toBeInTheDocument();
+    expect(MockEventSource.instances).toHaveLength(2);
+    expect(screen.queryByText(strings.copy.lost)).toBeNull();
   });
 });
 
@@ -431,6 +522,48 @@ describe("LibraryPage when a copy is refused", () => {
     for (const names of checked)
       expect(names).toEqual(["pacmanf", "gonevariant"]);
     expect(sent).toEqual([["pacmanf"]]);
+    expect(remove).toHaveBeenCalledExactlyOnceWith("dkong");
+    expect(toast.warning).toHaveBeenCalledWith(
+      strings.library.cart.validateDroppedToast(1),
+    );
+  });
+
+  // mame-curator-1282 (RC30-08-3): the dry run checks its names as Copy
+  // does, so one the library lost is dropped and said, not refused whole.
+  it("checks the dry run's names too, and drops one the library lost", async () => {
+    const dryRunNames: string[][] = [];
+    serve("on_success");
+    server.use(
+      http.post("/api/games/validate", async ({ request }) => {
+        const { short_names } = (await request.json()) as {
+          short_names: string[];
+        };
+        return HttpResponse.json({
+          existing: short_names.filter((n) => n !== "gonevariant"),
+          missing: short_names.filter((n) => n === "gonevariant"),
+          total_bytes: 0,
+        });
+      }),
+      http.post("/api/copy/dry-run", async ({ request }) => {
+        const body = (await request.json()) as { selected_names: string[] };
+        dryRunNames.push(body.selected_names);
+        return HttpResponse.json(
+          { code: "boom", detail: "not under test", fields: [] },
+          { status: 500 },
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    const { remove } = renderCart([
+      { shortName: "pacman", chosenVariant: "pacmanf" },
+      { shortName: "dkong", chosenVariant: "gonevariant" },
+    ]);
+    await user.click(
+      await screen.findByRole("button", {
+        name: strings.library.actions.dryRun,
+      }),
+    );
+    await waitFor(() => expect(dryRunNames).toEqual([["pacmanf"]]));
     expect(remove).toHaveBeenCalledExactlyOnceWith("dkong");
     expect(toast.warning).toHaveBeenCalledWith(
       strings.library.cart.validateDroppedToast(1),
@@ -592,7 +725,7 @@ describe("LibraryPage with a copy left in flight", () => {
         HttpResponse.json({ ...leftPaused, state: "running" }),
       ),
     );
-    const { clear } = renderPage();
+    const { takeOut } = renderPage();
     await configLoaded();
     await screen.findByRole("dialog");
     act(() =>
@@ -603,6 +736,6 @@ describe("LibraryPage with a copy left in flight", () => {
         strings.guide.copying.finishedHeading,
       ),
     );
-    expect(clear).not.toHaveBeenCalled();
+    expect(takeOut).not.toHaveBeenCalled();
   });
 });

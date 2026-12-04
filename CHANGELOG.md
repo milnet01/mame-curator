@@ -17,6 +17,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-04 Fixed — Library copy flow (mame-curator-1282)
+
+- **Games added to the cart while a copy runs stay in the cart when the copy ends; only the games that were copied are taken out.**
+
+- **A copy whose window you closed now opens its window again if it ends with something to report, such as a problem.**
+
+- **Dry run now drops a game the library no longer has, and says so, as Copy does, instead of failing the whole preview.**
+
+- **Choosing back the version a cart entry was added as no longer shows it as a different version.**
+
+- **Closing the window of a copy whose connection was lost now checks whether that copy is still running, and picks it up if so.**
+
 ### 2026-12-04 Fixed — Settings and marks save in order; one cart across tabs (mame-curator-1281)
 
 - **Two quick changes to a setting now always save in the order you made them, so the last one you chose is the one kept.**

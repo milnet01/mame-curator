@@ -83,7 +83,11 @@ export function LibraryPage({
     handleSaveSession,
     fromGuide,
   } = useLibraryController(cart);
-  const copyWindow = useCopyWindow(copySession.state, copySession.reset);
+  const copyWindow = useCopyWindow(
+    copySession.state,
+    copySession.reset,
+    copySession.retake,
+  );
 
   // mame-curator-1209: arriving from the guide, focus the heading, so a screen
   // reader says where the user is and a magnifier moves to the top. Otherwise

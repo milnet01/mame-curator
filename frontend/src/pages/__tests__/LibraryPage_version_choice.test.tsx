@@ -266,6 +266,20 @@ describe("choosing a version from a clone", () => {
     expect(setVariant).toHaveBeenCalledTimes(1);
     expect(setVariant).toHaveBeenCalledWith(item.shortName, "puckj");
   });
+
+  // mame-curator-1282 (RC30-08-4): choosing the version an entry was added
+  // as is no other version, so its badge goes.
+  it("clears the entry's version when the one chosen is its own", async () => {
+    serve(() => accepted());
+    const setVariant = vi.fn();
+    await chooseJunior({
+      ...makeFakeCart(),
+      items: [{ shortName: "puckj", chosenVariant: "puckf" }],
+      setVariant,
+    });
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+    expect(setVariant).toHaveBeenCalledExactlyOnceWith("puckj", undefined);
+  });
 });
 
 describe("coming back from the version guide (mame-curator-1196)", () => {

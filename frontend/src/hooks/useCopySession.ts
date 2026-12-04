@@ -181,7 +181,7 @@ export function useCopySession() {
   // mame-curator-1158: a copy left running or paused, by the top menu or
   // Back, is still on the server. Take it up again, so its Pause, Resume and
   // Stop are back; a copy started meanwhile keeps its own state.
-  useEffect(() => {
+  const retake = useCallback(() => {
     apiRequest<JobStatus | null>(
       "/api/copy/current",
       JobStatusSchema.nullable(),
@@ -209,6 +209,7 @@ export function useCopySession() {
         console.warn("useCopySession: could not ask for a running copy", err);
       });
   }, [openStream]);
+  useEffect(retake, [retake]);
 
   const controlFailed = (words: string, err: unknown) =>
     setState(
@@ -298,5 +299,7 @@ export function useCopySession() {
     resume: resumeMutation.mutate,
     abort: abortMutation.mutate,
     reset,
+    /** Asks for a copy still on the server and takes it up (mame-curator-1282). */
+    retake,
   };
 }

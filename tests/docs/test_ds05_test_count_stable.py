@@ -686,7 +686,8 @@ EXPECTED_PYTEST_DECLARATIONS = 1478
 # Bumped 2026-12-03 (mame-curator-1277): rollback confirmation, Releases link. 859 → 861.
 # Bumped 2026-12-03 (mame-curator-1280): reload offer, toast boundary and theme. 861 → 865.
 # Bumped 2026-12-04 (mame-curator-1281): saves in order, shared cart, notes limit. 865 → 869.
-EXPECTED_VITEST_DECLARATIONS = 869
+# Bumped 2026-12-04 (mame-curator-1282): Library copy flow. 869 → 876.
+EXPECTED_VITEST_DECLARATIONS = 876
 
 # Match both ``def test_…`` and ``async def test_…`` so async tests can't
 # be silently dropped by a typo'd import without firing this guard.

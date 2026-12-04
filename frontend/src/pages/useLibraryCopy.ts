@@ -3,7 +3,7 @@
  * what a copy's end does to the cart (mame-curator-1234, CR-09-12: out of
  * `useLibraryController.ts`, over its size cap).
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import type { DryRunReport } from "@/api/types";
 import { type CartItem, type UseCartResult } from "@/hooks/useCart";
@@ -33,19 +33,16 @@ export function useLibraryCopy(
     copySession.isStarting ||
     copySession.state !== null;
 
-  // P15: dry-run reads from cart.items (with chosenVariant substitution).
-  const handleDryRun = () => {
-    if (cart.items.length === 0) return;
-    dryRun.mutate(
-      copyRequest(cart.items.map((i) => i.chosenVariant ?? i.shortName)),
-      { onSuccess: setDryRunReport, onError: toastApiError },
-    );
-  };
+  // The cart entries the running copy was sent, by the name each was added
+  // under: its end takes out these, not games added meanwhile
+  // (mame-curator-1282).
+  const sent = useRef<string[]>([]);
 
-  const handleCopy = () => {
+  // What is checked is what is sent: the server refuses a whole copy or dry
+  // run over a name it does not hold, so a stale variant is dropped and said
+  // first. `then` gets the cart entries left and the names to send.
+  const checkCart = (then: (entries: CartItem[], names: string[]) => void) => {
     if (cart.items.length === 0) return;
-    // What is checked is what is sent: the server refuses a whole copy over a
-    // name it does not hold, so a stale variant is dropped and said here too.
     const nameOf = (i: CartItem) => i.chosenVariant ?? i.shortName;
     validateCart.mutate(
       { short_names: cart.items.map(nameOf) },
@@ -67,14 +64,31 @@ export function useLibraryCopy(
             }
           }
           if (existing.length === 0) return;
-          copySession.start(copyRequest([...existing]), {
-            onError: toastApiError,
-          });
+          const kept = new Set(existing);
+          then(
+            cart.items.filter((i) => kept.has(nameOf(i))),
+            [...existing],
+          );
         },
         onError: toastApiError,
       },
     );
   };
+
+  // P15: dry-run reads from cart.items (with chosenVariant substitution).
+  const handleDryRun = () =>
+    checkCart((_entries, names) =>
+      dryRun.mutate(copyRequest(names), {
+        onSuccess: setDryRunReport,
+        onError: toastApiError,
+      }),
+    );
+
+  const handleCopy = () =>
+    checkCart((entries, names) => {
+      sent.current = entries.map((i) => i.shortName);
+      copySession.start(copyRequest(names), { onError: toastApiError });
+    });
 
   // P15 D9: what a copy's end does to the cart, per config.ui.cart_clear_on_copy,
   // and whether the modal still has anything to say. A lost stream's outcome is
@@ -102,7 +116,7 @@ export function useLibraryCopy(
       (clearPolicy === "always" ||
         (clearPolicy === "on_success" && copyEnd === "complete"))
     ) {
-      cart.clear();
+      cart.removeAll(sent.current);
     }
     // mame-curator-1164: BIOS warnings stay on screen until the user closes them.
     const warned = (copySession.state?.warnings.length ?? 0) > 0;

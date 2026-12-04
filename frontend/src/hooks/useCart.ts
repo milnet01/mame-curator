@@ -23,6 +23,8 @@ export interface UseCartResult {
   add: (shortName: string, variant?: string) => AddOutcome;
   /** Matches the name the entry was added under (`CartItem.shortName`). */
   remove: (addedAs: string) => void;
+  /** `remove` for many entries, in one write (mame-curator-1282). */
+  removeAll: (addedAs: string[]) => void;
   toggle: (shortName: string) => AddOutcome | "removed";
   addAll: (shortNames: string[]) => AddAllReport;
   /** Matches the name the entry was added under (`CartItem.shortName`). */
@@ -147,6 +149,16 @@ export function useCart(): UseCartResult {
     [commit],
   );
 
+  const removeAll = useCallback(
+    (addedAs: string[]) => {
+      const gone = new Set(addedAs);
+      const prev = latest.current;
+      const next = prev.filter((i) => !gone.has(i.shortName));
+      if (next.length !== prev.length) commit(next);
+    },
+    [commit],
+  );
+
   // The game card's button: removes the entry standing for the game shown,
   // by either of its names, or adds the game.
   const toggle = useCallback(
@@ -219,6 +231,7 @@ export function useCart(): UseCartResult {
     has,
     add,
     remove,
+    removeAll,
     toggle,
     addAll,
     setVariant,

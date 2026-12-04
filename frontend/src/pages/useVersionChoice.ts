@@ -49,9 +49,13 @@ export function useVersionChoice(
     override.mutate(req, {
       onSuccess: ({ warnings, unusable }) => {
         // A cart entry is saved under whichever version was on show when added.
+        // The version it was added as is no other version (mame-curator-1282).
         const names = new Set(family.items.map((game) => game.short_name));
         for (const { shortName } of cart.items) {
-          if (names.has(shortName)) cart.setVariant(shortName, req.winner);
+          if (names.has(shortName)) {
+            const other = req.winner === shortName ? undefined : req.winner;
+            cart.setVariant(shortName, other);
+          }
         }
         setFocusCard(req.winner);
         if (report) {

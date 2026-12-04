@@ -35,12 +35,16 @@ export function toastError(title: string, options?: ExternalToast): void {
  */
 const DEDUP_WINDOW_MS = 1500;
 
-/** One entry per distinct `(code, detail)`, never pruned: the server's
- *  error codes are a closed set, so it stays small. */
+/** One entry per distinct `(code, detail)` seen within the window. A detail
+ *  can name a path or a game, so older entries are dropped on each call
+ *  (mame-curator-1282). */
 const lastSeen = new Map<string, number>();
 
 function shouldSkipDuplicate(key: string): boolean {
   const now = Date.now();
+  for (const [seen, at] of lastSeen) {
+    if (now - at >= DEDUP_WINDOW_MS) lastSeen.delete(seen);
+  }
   const last = lastSeen.get(key);
   if (last !== undefined && now - last < DEDUP_WINDOW_MS) {
     return true;
@@ -56,6 +60,11 @@ function shouldSkipDuplicate(key: string): boolean {
  */
 export function _resetApiErrorToastDedupForTests(): void {
   lastSeen.clear();
+}
+
+/** Test-only (`@internal`): how many recent errors are remembered. */
+export function _apiErrorToastDedupSizeForTests(): number {
+  return lastSeen.size;
 }
 
 /** Why the server refused a setting: no page renders its field errors. */
