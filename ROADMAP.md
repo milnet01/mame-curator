@@ -5528,7 +5528,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).
   Lanes: frontend.
 
-- 📋 [mame-curator-1281] **Fix the settings-save and cart-storage findings from the 2026-11-30 code review.**
+- ✅ [mame-curator-1281] **Fix the settings-save and cart-storage findings from the 2026-11-30 code review.**
   Group `data` of the 2026-11-30 review-code run.
   Quotes, premises and suggested fixes are in the lane files at
   /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-11-30/
@@ -5538,6 +5538,13 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   - RC30-07-3 [LOW] hooks/useReviewState.ts:84: review-state mutations unserialised; same-game marks can land out of order
   - RC30-07-4 [LOW] hooks/useCart.ts:87: shared localStorage key makes multi-tab carts overwrite each other despite 'per-tab independent'
   - RC30-07-5 [LOW] hooks/useCart.ts:82: P15 §4.1 describes addedAt and useEffect persistence the code does not have (doc side)
+  Fixed in ff6a718: config saves and review-state marks now go one at a
+  time (TanStack mutation scope; marks reload after the last change),
+  and the cart follows other tabs through the storage event (07-2, 07-3,
+  07-4). Dismissed: 07-1, a review false positive (zod 4.6.7 counts code
+  points, as the server does; logged, test locks it); 07-5, P15 is a
+  frozen shipped design record and the hook's comment now describes the
+  shared cart.
   **Layman:** Make quick settings changes save in order, and stop long notes failing to save.
   Kind: review-fix.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).
