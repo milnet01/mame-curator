@@ -16,7 +16,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import IO, Any
 
-# bandit B410: lxml is used with the hardened iterparse kwargs in
+# XML safety: lxml is used with the hardened iterparse kwargs in
 # HARDENED_ITERPARSE_KWARGS below (resolve_entities=False blocks Billion
 # Laughs internal-entity expansion, no_network=True blocks http(s)/ftp DTD
 # fetches, huge_tree=False refuses pathologically deep trees, load_dtd=False
@@ -25,7 +25,7 @@ from typing import IO, Any
 # where the upstream path is network-controlled, so the safety guarantee
 # now comes from the iterparse kwargs alone. defusedxml.lxml is deprecated
 # upstream, so direct lxml + explicit kwargs is the supported path.
-from lxml import etree  # nosec B410
+from lxml import etree
 from pydantic import ValidationError
 
 from mame_curator.parser.errors import DATError

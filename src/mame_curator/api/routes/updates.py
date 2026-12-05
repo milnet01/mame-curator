@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import subprocess  # nosec B404 — only the default `run` seam (subprocess.run) handed to updates/app.py, which calls git and uv with no shell (INV-13).
+import subprocess  # nosec B404  # only the default `run` seam (subprocess.run) handed to updates/app.py, which calls git and uv with no shell (INV-13).
 import time
 from datetime import UTC, datetime
 from pathlib import Path

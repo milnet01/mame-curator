@@ -266,8 +266,16 @@ def _run_server(
     hide_known_failure = _HideKnownStartupFailure(app)
     uvicorn_logger.addFilter(hide_known_failure)
     try:
+        # mame-curator-1268: the "auto" websockets backend loads websockets'
+        # deprecated legacy API. Nothing here serves websockets; sansio is the
+        # non-deprecated backend, from the package _selftest.py checks.
         uvicorn.run(
-            app, host=host, port=port, log_level="info", headers=[(_INSTANCE_HEADER, instance)]
+            app,
+            host=host,
+            port=port,
+            log_level="info",
+            headers=[(_INSTANCE_HEADER, instance)],
+            ws="websockets-sansio",
         )
     except (OSError, OverflowError) as exc:
         # OverflowError, not an OSError subclass, is what `socket.bind`

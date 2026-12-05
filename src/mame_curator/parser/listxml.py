@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-# bandit B410: lxml is wired through HARDENED_ITERPARSE_KWARGS (defined in
+# XML safety: lxml is wired through HARDENED_ITERPARSE_KWARGS (defined in
 # dat.py) at every iterparse call site — resolve_entities=False blocks
 # Billion Laughs, no_network=True blocks http(s)/ftp DTD fetches,
 # huge_tree=False refuses pathologically deep trees, load_dtd=False blocks
@@ -18,7 +18,7 @@ from pathlib import Path
 # source" framing — but Phase 4 exposes the parser through the API where
 # the upstream path is network-controlled, so the safety guarantee comes
 # from the iterparse kwargs alone, not from the source of the file.
-from lxml import etree  # nosec B410
+from lxml import etree
 from pydantic import BaseModel, ConfigDict
 
 from mame_curator.parser.dat import HARDENED_ITERPARSE_KWARGS, driver_status_from_element

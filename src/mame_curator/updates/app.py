@@ -16,7 +16,7 @@ import os
 import platform
 import re
 import shutil
-import subprocess  # nosec B404 — mame-curator-1010: git and uv only, as argument lists with no shell (INV-13); argv holds fixed verbs plus a tag or commit id from GitHub or git itself.
+import subprocess  # nosec B404  # mame-curator-1010: git and uv only, as argument lists with no shell (INV-13); argv holds fixed verbs plus a tag or commit id from GitHub or git itself.
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass

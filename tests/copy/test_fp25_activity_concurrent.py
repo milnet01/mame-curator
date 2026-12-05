@@ -5,7 +5,7 @@ The existing ``test_activity_log_append_uses_single_os_write``
 **exactly one** ``os.write`` syscall — a necessary condition for the
 POSIX O_APPEND atomicity claim in ``copy/spec.md``, but not sufficient.
 
-FP25-E adds the sufficient-condition test: fork two child processes,
+FP25-E adds the sufficient-condition test: start two child processes,
 each appending N × 6 KiB lines, and assert every resulting JSONL line
 parses cleanly. 6 KiB is comfortably above Linux's legacy PIPE_BUF
 (4 KiB) so this exercises the contract that O_APPEND atomicity holds
@@ -14,12 +14,8 @@ boundaries).
 
 Gated on ``sys.platform == "linux"`` (FP26-D): Windows has no POSIX
 O_APPEND atomicity guarantee — the NTFS equivalent is a separate
-contract the project does not claim. macOS's `mp.get_context("fork")`
-is unsafe after CoreFoundation initialisation (the project's CI
-matrix runs `macos-latest` without setting
-`OBJC_DISABLE_INITIALIZE_FORK_SAFETY`), so the test would either hang
-on the 30 s join timeout or fail with a non-zero exitcode. Linux-only
-keeps the contract pinned where it's load-bearing.
+contract the project does not claim. Linux-only keeps the contract
+pinned where it's load-bearing.
 """
 
 from __future__ import annotations
@@ -41,7 +37,7 @@ from mame_curator.copy.types import (
     PlanSummary,
 )
 
-# FP26-D: gate strictly on linux; macOS fork is unsafe post-CoreFoundation.
+# FP26-D: gate strictly on linux, where the O_APPEND contract is pinned.
 _FORK_SAFE = sys.platform == "linux"
 
 
@@ -73,7 +69,7 @@ def _child_appender(log_path: str, session_id: str, count: int) -> None:
 
 @pytest.mark.skipif(
     not _FORK_SAFE,
-    reason="POSIX O_APPEND atomicity + fork-safe mp.get_context — linux only",
+    reason="POSIX O_APPEND atomicity — linux only",
 )
 def test_fp25_e_concurrent_appenders_never_interleave(tmp_path: Path) -> None:
     """Two child processes each appending 6 KiB events produce parseable lines.
@@ -88,15 +84,15 @@ def test_fp25_e_concurrent_appenders_never_interleave(tmp_path: Path) -> None:
     per_child = 20
     expected_total = 2 * per_child
 
-    # FP26-D: ``mp.get_context("fork")`` returns a ``ForkContext`` on
-    # Linux but mypy on Windows sees the union'd ``BaseContext`` (no
-    # ``Process`` attribute) — the test is skipif-gated above, so the
-    # call is unreachable on Windows, but mypy still type-checks it.
-    # Suppress with attr-defined; the skipif gate is the runtime guard.
-    ctx = mp.get_context("fork")
+    # mame-curator-1269: "forkserver", not "fork": pytest may have threads
+    # running, and fork() from a multi-threaded process can deadlock the
+    # child. The children import this module afresh instead.
+    # FP26-D: mypy on Windows sees the union'd ``BaseContext`` (no
+    # ``Process`` attribute); the skipif gate above is the runtime guard.
+    ctx = mp.get_context("forkserver")
     # The Windows-mypy-only attr-defined suppression below also carries
     # unused-ignore so the Linux gate doesn't flag the suppression as
-    # unused; on Linux mypy sees the narrow ForkContext (Process is
+    # unused; on Linux mypy sees the narrow context (Process is
     # available) so the attr-defined ignore is logically dead there.
     p1 = ctx.Process(  # type: ignore[attr-defined,unused-ignore]
         target=_child_appender, args=(str(log_path), "child-a", per_child)

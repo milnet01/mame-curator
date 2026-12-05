@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-import subprocess  # nosec B404 — FP19: launch RetroArch via Popen(shell=False); argv is built from config-trusted paths + a closed set of machine names validated against world.machines.
+import subprocess  # nosec B404  # FP19: launch RetroArch via Popen(shell=False); argv is built from config-trusted paths + a closed set of machine names validated against world.machines.
 from collections import Counter
 from pathlib import Path
 
@@ -353,7 +353,7 @@ def launch_game(name: str, world: WorldState = Depends(get_world)) -> LaunchResp
     # - shell=False (default), argv passed as a list, so shell
     #   metacharacters in any component are inert.
     try:
-        proc = subprocess.Popen(  # noqa: S603  # nosec B603 — see threat model above
+        proc = subprocess.Popen(  # noqa: S603  # nosec B603  # see threat model above
             argv,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,

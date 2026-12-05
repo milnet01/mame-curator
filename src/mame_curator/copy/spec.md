@@ -36,7 +36,7 @@ class BIOSChainEntry(BaseModel):
 
 **Membership in the chain is not a BIOS signal.** A game needs a BIOS exactly when `resolve_bios_dependencies([short], bios_chain)` returns a non-empty set. `api/routes/games.py` binds to this: `Badge.BIOS_MISSING` is set exactly when that predicate holds for the game's own short name, and `only_bios_missing=True` keeps exactly the games carrying that badge. Both previously tested membership, which the every-machine rule makes true for every game.
 
-Since mame-curator-1118 the chain is a field of `parse_listxml`'s single pass (`parse_listxml(...).bios_chain`), which owns the `lxml.iterparse` + fast-iter + `# nosec B410` pattern; this helper calls it.
+Since mame-curator-1118 the chain is a field of `parse_listxml`'s single pass (`parse_listxml(...).bios_chain`), which owns the `lxml.iterparse` + fast-iter pattern; this helper calls it.
 
 ## BIOS chain resolution
 
