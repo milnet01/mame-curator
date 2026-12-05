@@ -114,12 +114,18 @@ def recycle_partial_copy(state: RunState, *, data_dir: Path) -> None:
 
     copy/spec.md § Pause / resume / cancel. A file that could not be recycled
     is still at the destination, so it stays in ``succeeded`` (mame-curator-1230).
+    So does one that replaced an older file: that version is gone, and the
+    old playlist may name it (mame-curator-1285).
     """
-    stayed: list[CopyOutcome] = [
-        outcome
-        for outcome in tuple(state.succeeded)
-        if not recycle_and_record(
+    stayed: list[CopyOutcome] = []
+    for outcome in tuple(state.succeeded):
+        if outcome.dst in state.replaced_at_dst:
+            state.warnings.append(
+                f"kept {outcome.dst.name!r}: it replaced an older copy that is now gone"
+            )
+            stayed.append(outcome)
+        elif not recycle_and_record(
             outcome.dst, "CANCELLED_RECYCLE_PARTIAL", state, data_dir=data_dir
-        )
-    ]
+        ):
+            stayed.append(outcome)
     state.succeeded[:] = stayed

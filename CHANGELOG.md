@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-05 Fixed — Cancelling a copy no longer takes away a game you had (mame-curator-1285)
+
+- **When you cancel a copy and ask to remove what it copied, a game whose copy replaced an older version of itself now stays in your games folder, with a note in the report. The older version was already gone, so removing the new one left your playlist naming a game that was no longer there. Games new to the folder are still removed.**
+
 ### 2026-12-04 Fixed — Setup wizard buttons (mame-curator-1284)
 
 - **Pressing "Yes, finish setup" again after the games failed to load keeps Back and the exit hidden until the page has caught up, so the wizard no longer looks finished while it is still working.**

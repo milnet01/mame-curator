@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: mame-curator=1287 -->
+<!-- ants-roadmap-id-high-water: mame-curator=1288 -->
 
 <!-- mame-roadmap-format: 1 -->
 
@@ -2602,6 +2602,10 @@ P14 (per-game review state).
   database/roms.db, no outside-reader contract. Art is scraped
   (ScreenScraper, RAWG, ES-DE, IGDB, TheGamesDB) with no licence
   granted. Supports keeping 1127 parked.
+  2026-12-05: RetroDB now lists 6,273 MAME games keyed by zip basename,
+  about 440 with art; the user is still scraping. User decision
+  2026-12-05: stay considered; asked the retrodb session for a no-login
+  art route or a stable read-only view keyed by short name.
   **Layman:** Your RetroDB game database can supply artwork too, so the app can pull pictures from it.
   Kind: feature.
   Source: user-request-2026-09-28.
@@ -2843,7 +2847,7 @@ P14 (per-game review state).
   Source: user-decision-2026-11-16 (mame-curator-1231 CR-10-7).
   Lanes: frontend, api.
 
-- 💭 [mame-curator-1286] **A Library filter to show or hide compilations while browsing.**
+- 🚫 [mame-curator-1286] **A Library filter to show or hide compilations while browsing.**
   User request 2026-12-03: include or exclude compilations such as
   "100 in 1" boards. mame-curator-1216 already ships the copy-side
   switch (filters.drop_multigame, Settings Filters tab and the /start
@@ -2855,6 +2859,9 @@ P14 (per-game review state).
   2026-12-03: parked. The user's need was copying, which 1216's Settings
   switch already covers; they had missed it. Revive if a browse-time
   toggle is wanted.
+  2026-12-05: dropped. The user's need (keep multi-game boards out of
+  the copy) is met by mame-curator-1216's Settings switch; no
+  browse-time need remains.
   **Layman:** While browsing the Library, one toggle shows or hides multi-game boards like "100 in 1", without changing what gets copied.
   Kind: feature.
   Source: user-2026-12-03.
@@ -5645,6 +5652,18 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Kind: fix.
   Source: close-findings mame-curator-1276 sweep 2026-12-03.
   Lanes: backend.
+
+- 📋 [mame-curator-1288] **Move the playlist with the games folder when the guide's Where step or Folders topic changes it.**
+  frontend/src/components/guide/steps/WhereStep.tsx saveFolder and
+  guide/settings/FoldersTopic.tsx patch only paths.dest_roms, so
+  paths.retroarch_playlist still points into the old folder. The setup
+  wizard (SetupWizard.tsx finish) already moves it with playlistIn(),
+  unless the folder is unchanged. Give the other two the same rule; decide
+  whether a playlist the user placed outside the old folder stays put.
+  **Layman:** Choosing a new games folder in the guide leaves the game list file (playlist) in the old folder; it should move with the games.
+  Kind: fix.
+  Source: user decision 2026-12-05 on lane 11 question.
+  Lanes: frontend.
 
 ## Considered / under research (no target date)
 

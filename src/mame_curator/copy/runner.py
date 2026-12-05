@@ -297,6 +297,7 @@ def _copy_file(
     per_file_progress: Callable[[int, int], None] | None = (
         functools.partial(on_progress, short) if on_progress is not None else None
     )
+    existed = dst.exists()
     try:
         outcome = copy_one(src, dst, short_name=short, role=role, progress=per_file_progress)
     except (OSError, CopyError) as exc:
@@ -320,6 +321,8 @@ def _copy_file(
 
     if outcome.status is CopyOutcomeStatus.SUCCEEDED:
         state.succeeded.append(outcome)
+        if existed:
+            state.replaced_at_dst.add(dst)
         state.bytes_copied += outcome.bytes
         return True
     if outcome.status is CopyOutcomeStatus.SKIPPED_IDEMPOTENT:
