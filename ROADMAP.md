@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: mame-curator=1288 -->
+<!-- ants-roadmap-id-high-water: mame-curator=1289 -->
 
 <!-- mame-roadmap-format: 1 -->
 
@@ -5256,7 +5256,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Kind: test.
   Source: gate-run-mame-curator-1234-2026-11-21.
 
-- 📋 [mame-curator-1266] **Stop bandit reading words in nosec reasons as test ids.**
+- ✅ [mame-curator-1266] **Stop bandit reading words in nosec reasons as test ids.**
   `bandit -c pyproject.toml -r src` prints "Test in comment: no / shell /
   INV / 13 is not a test name or id, ignoring" (2026-11-26). The cause is
   the `# nosec B404 — ...` reason text on the `import subprocess` lines of
@@ -5279,7 +5279,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Kind: doc-fix.
   Source: close-findings-sweep-mame-curator-1238-2026-11-26.
 
-- 📋 [mame-curator-1268] **Clear the two websockets deprecation warnings uvicorn's import prints in the test run.**
+- ✅ [mame-curator-1268] **Clear the two websockets deprecation warnings uvicorn's import prints in the test run.**
   Seen 2026-11-26 in tests/cli/test_serve_startup_failure.py::
   test_a_bug_in_the_lifespan_still_shows_its_traceback:
   - websockets/legacy/__init__.py: "websockets.legacy is deprecated"
@@ -5294,7 +5294,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Kind: chore.
   Source: gate-warning 2026-11-26 (mame-curator-1239 test run).
 
-- 📋 [mame-curator-1269] **Stop the concurrent-activity test forking from a multi-threaded process.**
+- ✅ [mame-curator-1269] **Stop the concurrent-activity test forking from a multi-threaded process.**
   Seen 2026-11-26 in the pre-push pytest run, twice, from
   tests/copy/test_fp25_activity_concurrent.py::
   test_fp25_e_concurrent_appenders_never_interleave:
@@ -5670,6 +5670,21 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Kind: fix.
   Source: user decision 2026-12-05 on lane 11 question.
   Lanes: frontend.
+
+- 📋 [mame-curator-1289] **Close the files the DAT parser and three frozen-run tests leave open.**
+  A full pytest run with -W default on 2026-12-05 (tree 6db3a67's parent)
+  printed 20 ResourceWarnings that the default run hides:
+  - parser/dat.py lines 218 and 220: the BufferedReader parse_dat opens
+    stays open when parsing raises (test_dat error tests,
+    test_parse_dat_errors_name_the*).
+  - logs/mame-curator.log left open by test_frozen_run_writes_stderr,
+    test_frozen_run_truncates_the*, test_windowed_bundle_without_s*.
+  - two unclosed fds (12, 14) reported from _pytest/python.py.
+  Find each owner, close it (a with block or a fixture teardown), and
+  show the run clean with -W error::ResourceWarning.
+  **Layman:** With every warning turned on, the test run reports files left open; close them so no file stays locked.
+  Kind: test.
+  Source: gate-warning 2026-12-05 (full pytest with -W default, mame-curator-1266).
 
 ## Considered / under research (no target date)
 
