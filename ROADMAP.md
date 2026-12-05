@@ -5625,7 +5625,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: review-code 2026-11-30 (range 0f014e9^..7756281).
   Lanes: frontend.
 
-- 📋 [mame-curator-1285] **Stop a cancel's partial recycle removing a zip the old playlist still names.**
+- ✅ [mame-curator-1285] **Stop a cancel's partial recycle removing a zip the old playlist still names.**
   Found next door while sweeping mame-curator-1274; it predates that fix.
   copy/run_recycle.py recycle_partial_copy recycles every SUCCEEDED
   outcome. A SUCCEEDED copy can have replaced an older, different zip of
@@ -5635,6 +5635,8 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Not fixed in 1274: it needs a decision. The old version is already
   gone once copy_one replaced it, so the choices are to keep such a file
   on a recycle_partial cancel, or to drop its entry from the old playlist.
+  2026-12-05: shipped in e07e192 plus a review fix. User decision
+  2026-12-05: keep such a file on a recycle_partial cancel.
   **Layman:** Cancelling a copy and asking to remove what it copied can still take away a game the old playlist lists.
   Kind: review-fix.
   Source: close-findings sweep of mame-curator-1274, 2026-11-30.
