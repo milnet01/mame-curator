@@ -29,8 +29,8 @@ describe("playlistAfterMove", () => {
     expect(
       playlistAfterMove("/home/me/retroarch/mame.lpl", "/mnt/old", "/mnt/new"),
     ).toBe("/home/me/retroarch/mame.lpl");
-    expect(playlistAfterMove("/mnt/old/sub/mame.lpl", "/mnt/old", "/mnt/new")).toBe(
-      "/mnt/old/sub/mame.lpl",
-    );
+    expect(
+      playlistAfterMove("/mnt/old/sub/mame.lpl", "/mnt/old", "/mnt/new"),
+    ).toBe("/mnt/old/sub/mame.lpl");
   });
 });

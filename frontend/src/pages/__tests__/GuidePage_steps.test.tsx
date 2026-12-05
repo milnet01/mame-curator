@@ -858,7 +858,9 @@ describe("GuidePage steps", () => {
     await press(user, g.finds.copyThese);
     await press(user, g.where.choose);
     const dialog = await screen.findByRole("dialog");
-    await user.click(await within(dialog).findByRole("button", { name: /^dest/ }));
+    await user.click(
+      await within(dialog).findByRole("button", { name: /^dest/ }),
+    );
     await user.click(
       within(dialog).getByRole("button", {
         name: strings.settings.fsBrowserUseDirectory,
@@ -866,7 +868,10 @@ describe("GuidePage steps", () => {
     );
     await vi.waitFor(() => expect(seen.patches).toHaveLength(1));
     expect(seen.patches[0]).toEqual({
-      paths: { dest_roms: "/mnt/dest", retroarch_playlist: "/mnt/dest/mame.lpl" },
+      paths: {
+        dest_roms: "/mnt/dest",
+        retroarch_playlist: "/mnt/dest/mame.lpl",
+      },
     });
   });
 
