@@ -5655,7 +5655,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: close-findings mame-curator-1276 sweep 2026-12-03.
   Lanes: backend.
 
-- 📋 [mame-curator-1288] **Move the playlist with the games folder when the guide's Where step or Folders topic changes it.**
+- ✅ [mame-curator-1288] **Move the playlist with the games folder when the guide's Where step or Folders topic changes it.**
   frontend/src/components/guide/steps/WhereStep.tsx saveFolder and
   guide/settings/FoldersTopic.tsx patch only paths.dest_roms, so
   paths.retroarch_playlist still points into the old folder. The setup
