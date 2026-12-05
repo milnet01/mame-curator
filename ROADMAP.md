@@ -1206,6 +1206,10 @@ wave lands.
   to start forks worker ... Timeout waiting for worker to respond" at
   load average 40; the 63 files that started passed (403 tests). A
   second load symptom: worker start-up, not test waits.
+  2026-12-05: push gate at 3d22f77 failed GuidePage_entry.test.tsx INV-1
+  ("Unable to find role=heading Which games would you like?") with 4
+  project gates sharing the machine, load about 15-20; that file alone
+  passed 3 of 3. Full log: Scratchpad pre-push/gate-3d22f776b8c4.log.
   **Layman:** The frontend tests failed once for no clear reason during a push, then passed on their own and on the retry; find the unreliable test.
   Kind: investigate.
   Source: in-session-2026-10-15.
