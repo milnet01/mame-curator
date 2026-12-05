@@ -64,8 +64,8 @@ class RunState:
     failed: list[CopyOutcome] = field(default_factory=list)
     overwritten: list[OverwriteRecord] = field(default_factory=list)
     recycled: list[RecycleRecord] = field(default_factory=list)
-    # Copies that overwrote an older, different file: a cancel's undo keeps
-    # them, as the old version is already gone (mame-curator-1285).
+    # Copies that overwrote a file already at the destination: a cancel's
+    # undo keeps them, as that file is already gone (mame-curator-1285).
     replaced_at_dst: set[Path] = field(default_factory=set)
     # Counted as files finish, so a cancel that recycles them keeps the total.
     bytes_copied: int = 0

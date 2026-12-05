@@ -297,8 +297,9 @@ def _copy_file(
     per_file_progress: Callable[[int, int], None] | None = (
         functools.partial(on_progress, short) if on_progress is not None else None
     )
-    existed = dst.exists()
     try:
+        # Inside the try: before 3.14, exists() can raise on EACCES or EIO.
+        existed = dst.exists()
         outcome = copy_one(src, dst, short_name=short, role=role, progress=per_file_progress)
     except (OSError, CopyError) as exc:
         # FP05 A3: narrowed from `except Exception`. CopyError is the
