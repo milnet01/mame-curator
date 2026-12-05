@@ -253,6 +253,36 @@ describe("the Settings guide", () => {
     expect(patches).toEqual([{ paths: { dest_roms: `${HOME}/copied` } }]);
   });
 
+  it("moves the playlist with the copy folder when it sat there (mame-curator-1288)", async () => {
+    const patches = serve();
+    server.use(
+      http.get("/api/config", () =>
+        HttpResponse.json({
+          ...config,
+          paths: {
+            ...config.paths,
+            dest_roms: `${HOME}/old`,
+            retroarch_playlist: `${HOME}/old/mame.lpl`,
+          },
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderGuide();
+    await press(user, t.topics.folders);
+    await press(user, starting(t.folders.dest));
+    await pickFolder(user, "copied");
+    await heading(t.folders.destSaved(`${HOME}/copied`));
+    expect(patches).toEqual([
+      {
+        paths: {
+          dest_roms: `${HOME}/copied`,
+          retroarch_playlist: `${HOME}/copied/mame.lpl`,
+        },
+      },
+    ]);
+  });
+
   it("refuses the games folder as the copy folder, before saving", async () => {
     const patches = serve();
     server.use(

@@ -5,6 +5,7 @@ import { GuideStep } from "../GuideStep";
 import { FsBrowser } from "@/components/settings/FsBrowser";
 import { useConfig, useConfigPatch } from "@/hooks/useConfig";
 import { apiErrorMessage } from "@/lib/apiErrorToast";
+import { playlistAfterMove } from "@/lib/playlistPath";
 import { strings } from "@/strings";
 
 interface WhereStepProps {
@@ -42,8 +43,18 @@ export function WhereStep({
       return;
     }
     setError(null);
+    const playlist = playlistAfterMove(
+      paths.retroarch_playlist,
+      paths.dest_roms,
+      dest_roms,
+    );
     patch.mutate(
-      { paths: { dest_roms } },
+      {
+        paths:
+          playlist === paths.retroarch_playlist
+            ? { dest_roms }
+            : { dest_roms, retroarch_playlist: playlist },
+      },
       {
         onSuccess: () => {
           void queryClient.invalidateQueries({ queryKey: ["setup", "check"] });

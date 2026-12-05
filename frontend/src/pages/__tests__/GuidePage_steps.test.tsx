@@ -816,6 +816,60 @@ describe("GuidePage steps", () => {
     });
   });
 
+  it("mame-curator-1288: a new folder takes the playlist that sat in the old one", async () => {
+    const seen = useHandlers();
+    server.use(
+      http.get("/api/config", () =>
+        HttpResponse.json({
+          ...appConfig,
+          paths: {
+            ...appConfig.paths,
+            dest_roms: "/mnt/old",
+            retroarch_playlist: "/mnt/old/mame.lpl",
+          },
+        }),
+      ),
+      http.get("/api/fs/home", () => HttpResponse.json({ path: "/home/me" })),
+      http.get("/api/fs/drive-roots", () => HttpResponse.json({ roots: [] })),
+      http.get("/api/fs/allowed-roots", () => HttpResponse.json({ roots: [] })),
+      http.get("/api/fs/roots", () => HttpResponse.json({ roots: [] })),
+      http.get("/api/fs/list", ({ request }) =>
+        HttpResponse.json({
+          path: new URL(request.url).searchParams.get("path"),
+          parent: null,
+          entries: [
+            {
+              name: "dest",
+              path: "/mnt/dest",
+              is_dir: true,
+              hidden: false,
+              size: null,
+              mtime: "2026-05-01T00:00:00Z",
+            },
+          ],
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderGuide();
+    await press(user, g.which.everything);
+    await press(user, keepCompilations);
+    await press(user, keepLanguages);
+    await press(user, g.finds.copyThese);
+    await press(user, g.where.choose);
+    const dialog = await screen.findByRole("dialog");
+    await user.click(await within(dialog).findByRole("button", { name: /^dest/ }));
+    await user.click(
+      within(dialog).getByRole("button", {
+        name: strings.settings.fsBrowserUseDirectory,
+      }),
+    );
+    await vi.waitFor(() => expect(seen.patches).toHaveLength(1));
+    expect(seen.patches[0]).toEqual({
+      paths: { dest_roms: "/mnt/dest", retroarch_playlist: "/mnt/dest/mame.lpl" },
+    });
+  });
+
   it("INV-13: a chosen folder saves through PATCH /api/config, and a sandboxed folder asks first", async () => {
     const seen = useHandlers();
     server.use(

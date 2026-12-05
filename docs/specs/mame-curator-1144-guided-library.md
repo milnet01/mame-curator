@@ -1,7 +1,7 @@
 <!-- ants-spec-format: 1 -->
 # mame-curator-1144 — Guide a new or partially sighted user through choosing and copying games
 
-**Status:** shipped (2026-10-30); amended 2026-11-05 (mame-curator-1154: Check offers Start for games on the drive but not in the playlist; §4.4, INV-8, §6); amended 2026-11-10 (mame-curator-1156: simple view's walkthrough, view-button focus and search; text size keeps the place; §4.6, §4.7); amended 2026-11-10 (mame-curator-1216: a Compilations step after the group choice; §4.3, §4.4); amended 2026-11-11 (mame-curator-1217: a Languages step after Compilations; §4.3, §4.4); amended 2026-12-04 (mame-curator-1284: the Where step's save sends only `dest_roms`; §4.4).
+**Status:** shipped (2026-10-30); amended 2026-11-05 (mame-curator-1154: Check offers Start for games on the drive but not in the playlist; §4.4, INV-8, §6); amended 2026-11-10 (mame-curator-1156: simple view's walkthrough, view-button focus and search; text size keeps the place; §4.6, §4.7); amended 2026-11-10 (mame-curator-1216: a Compilations step after the group choice; §4.3, §4.4); amended 2026-11-11 (mame-curator-1217: a Languages step after Compilations; §4.3, §4.4); amended 2026-12-04 (mame-curator-1284: the Where step's save sends only `dest_roms`; §4.4); amended 2026-12-05 (mame-curator-1288: the playlist moves with the folder when it sat in the old one; §4.4).
 **Kind:** accessibility.
 **Source:** ROADMAP mame-curator-1144 (user, 2026-10-30, on the Library page: "I am lost. I don't know where to begin.").
 
@@ -110,7 +110,7 @@ N and X come from `GET /api/games` `total` and `total_bytes`. A guide query send
 
 **Look through them first** navigates to `/` with the selection in router state. `useLibraryController` applies it once, as the first state of the freshly mounted page: a tile through `filtersForTile`, which `handleTileSelect` also uses, a genre by setting `filters.genre`, and everything by leaving `DEFAULT_FILTERS`. It then clears the route state, so a reload starts clean. Focus moves to the Library's heading, so a screen reader says where the user is (mame-curator-1209). Add all needs an active tile, so only the tile path offers it. The Library still applies its default year range (mame-curator-1150), so it can list fewer than the guide's N. The guide ends there.
 
-**Choose another folder** saves through `useConfigPatch` with `{ paths: { dest_roms } }`, then invalidates `["setup", "check"]` and the config query. Like `updatePaths` in `SettingsPage`, it sends only the changed key, and the server merges it into the saved paths. A save failure stays on the step and shows why the server refused it: a plain sentence for each path it rejected, or the API's message for anything else. The folder shown is a `role="status"` region, so a saved choice is heard.
+**Choose another folder** saves through `useConfigPatch` with `{ paths: { dest_roms } }`, then invalidates `["setup", "check"]` and the config query. Like `updatePaths` in `SettingsPage`, it sends only the changed keys, and the server merges them into the saved paths. When `paths.retroarch_playlist` sits directly in the old folder, the save also moves it into the new one under the same file name (`playlistAfterMove`); a playlist placed anywhere else stays put. A save failure stays on the step and shows why the server refused it: a plain sentence for each path it rejected, or the API's message for anything else. The folder shown is a `role="status"` region, so a saved choice is heard.
 
 **Check** reads `DryRunReport`:
 

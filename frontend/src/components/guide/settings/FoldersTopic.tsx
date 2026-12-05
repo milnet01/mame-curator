@@ -8,6 +8,7 @@ import { useState } from "react";
 import { GuideAction } from "../GuideAction";
 import { ChoiceLabel, SettingsStep, type TopicProps } from "./SettingsStep";
 import { FsBrowser } from "@/components/settings/FsBrowser";
+import { playlistAfterMove } from "@/lib/playlistPath";
 import { strings } from "@/strings";
 
 type Folder = "source_roms" | "dest_roms";
@@ -72,8 +73,17 @@ export function FoldersTopic({ config, onChoose, onBack }: TopicProps) {
       setError(about.sameAsOther);
       return;
     }
+    const playlist =
+      folder === "dest_roms"
+        ? playlistAfterMove(paths.retroarch_playlist, paths.dest_roms, path)
+        : paths.retroarch_playlist;
     onChoose({
-      patch: { paths: { [folder]: path } },
+      patch: {
+        paths:
+          playlist === paths.retroarch_playlist
+            ? { [folder]: path }
+            : { [folder]: path, retroarch_playlist: playlist },
+      },
       saved: about.saved(path),
       same: path === paths[folder],
     });
