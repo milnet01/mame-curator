@@ -1210,6 +1210,11 @@ wave lands.
   ("Unable to find role=heading Which games would you like?") with 4
   project gates sharing the machine, load about 15-20; that file alone
   passed 3 of 3. Full log: Scratchpad pre-push/gate-3d22f776b8c4.log.
+  Sighting 2026-12-06 at load 22: a full Vitest run failed
+  App_route_failures "Settings says so instead of loading forever" and
+  GuidePage_entry INV-1 (a waitFor/findBy timed out); the same two files
+  failed once then passed twice alone, and the full suite passed at load
+  12.
   **Layman:** The frontend tests failed once for no clear reason during a push, then passed on their own and on the retry; find the unreliable test.
   Kind: investigate.
   Source: in-session-2026-10-15.
@@ -5242,7 +5247,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: gate-run-mame-curator-1234-2026-11-18.
   Lanes: frontend.
 
-- 📋 [mame-curator-1265] **Silence the "not wrapped in act(...)" warnings the Vitest run prints.**
+- ✅ [mame-curator-1265] **Silence the "not wrapped in act(...)" warnings the Vitest run prints.**
   The push gate of 2026-11-21 (9640254) printed "An update to X inside a
   test was not wrapped in act(...)" from these test files:
   LibraryGrid_keyboard, LibraryGrid_loadMore, LibraryPage_loadMore,
@@ -5252,6 +5257,9 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   focus effect update after a test's last await; Toaster and TestComponent
   name the rest. All tests pass. Fix: find each late update and await it
   (findBy / waitFor), or end the test once it settles.
+  Shipped 2026-12-06 (c7247ae): direct .focus()/.blur() calls and late
+  waits now run inside act(); a full Vitest run printed 0 act warnings
+  (was 49).
   **Layman:** The test run prints React warnings that some screen updates landed after a test stopped watching; they hide real problems in the output.
   Kind: test.
   Source: gate-run-mame-curator-1234-2026-11-21.
@@ -5342,7 +5350,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: mame-curator-1244 sweep 2026-11-30.
   Lanes: docs.
 
-- 📋 [mame-curator-1272] **Give the last few tests their own reply for requests a busy machine lets out early.**
+- ✅ [mame-curator-1272] **Give the last few tests their own reply for requests a busy machine lets out early.**
   A full Vitest run on a loaded machine (2026-11-30) printed MSW "intercepted a
   request without a matching request handler" for GET /api/fs/home, GET
   /api/fs/list?path=/mnt/dest and GET /api/help/index, once each, in the
@@ -5350,6 +5358,9 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   still passed. mame-curator-1249 gave the frequent ones (allowed-roots,
   roots, snapshots, validate) default replies in src/test/handlers.ts; these
   three need a reply in their own tests, or a default there.
+  Shipped 2026-12-06 (c7247ae): src/test/handlers.ts answers
+  /api/fs/home, /api/fs/list and /api/help/index by default; 0 MSW
+  unhandled-request lines in a full run (was 3).
   **Layman:** A few tests print "no handler for this request" warnings when the computer is busy.
   Kind: test.
   Source: gate-warning 2026-11-30 (mame-curator-1249 full Vitest run under load).
