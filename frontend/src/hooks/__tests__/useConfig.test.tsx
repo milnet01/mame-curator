@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import {
   QueryClient,
@@ -344,10 +344,12 @@ describe("useConfigPatch sends one save at a time", () => {
       () => ({ first: useConfigPatch(), second: useConfigPatch() }),
       { wrapper: renderWithClient() },
     );
-    result.current.first.mutate({ ui: { theme: "dark" } } as never);
+    act(() => result.current.first.mutate({ ui: { theme: "dark" } } as never));
     await waitFor(() => expect(seen).toEqual(["dark"]));
-    result.current.second.mutate({ ui: { theme: "light" } } as never);
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    act(() =>
+      result.current.second.mutate({ ui: { theme: "light" } } as never),
+    );
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(seen).toEqual(["dark"]);
     release();
     await waitFor(() => expect(result.current.second.isSuccess).toBe(true));

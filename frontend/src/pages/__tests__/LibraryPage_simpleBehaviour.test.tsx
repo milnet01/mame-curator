@@ -4,7 +4,7 @@
  * view button, and a search counts as a filter (spec §4.7).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { LIBRARY_VIEW_KEY } from "@/lib/libraryView";
@@ -67,7 +67,7 @@ describe("LibraryPage: simple-view behaviours (mame-curator-1156)", () => {
     const user = userEvent.setup();
     renderPage("simple");
     const first = await screen.findByRole("button", { name: "Pac-Man" });
-    first.focus();
+    act(() => first.focus());
     await user.keyboard("r");
     await waitFor(() => expect(marked).toEqual(["pacman"]));
     // Give a walkthrough the chance to move focus before checking it did not.
@@ -79,7 +79,7 @@ describe("LibraryPage: simple-view behaviours (mame-curator-1156)", () => {
     const user = userEvent.setup();
     renderPage("full");
     const first = await screen.findByRole("button", { name: "Pac-Man" });
-    first.focus();
+    act(() => first.focus());
     await user.keyboard("r");
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Galaga" })).toHaveFocus(),

@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -663,7 +669,7 @@ describe("FsBrowser (FP12 § G)", () => {
         <FsBrowser open onOpenChange={() => {}} onPick={() => {}} />,
       );
       await screen.findByRole("dialog");
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
       expect(
         screen.queryByText(strings.settings.fsBrowserNoFolders),
       ).not.toBeInTheDocument();

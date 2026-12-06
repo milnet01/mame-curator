@@ -47,6 +47,18 @@ export const baseHandlers: Parameters<typeof setupServer> = [
   ),
   http.get("/api/fs/roots", () => HttpResponse.json({ roots: [] })),
   http.get("/api/config/snapshots", () => HttpResponse.json({ items: [] })),
+  // mame-curator-1272: the folder picker asks for home and lists a folder,
+  // and the help menu asks for its topics, as they open; default to a home
+  // with nothing in it and no help topics.
+  http.get("/api/fs/home", () => HttpResponse.json({ path: "/home/me" })),
+  http.get("/api/fs/list", ({ request }) =>
+    HttpResponse.json({
+      path: new URL(request.url).searchParams.get("path") ?? "",
+      entries: [],
+      parent: null,
+    }),
+  ),
+  http.get("/api/help/index", () => HttpResponse.json({ topics: [] })),
   // mame-curator-1158: every useCopySession asks on mount whether a copy is
   // still in flight; default to "none". Reconnect tests override it.
   http.get("/api/copy/current", () => HttpResponse.json(null)),

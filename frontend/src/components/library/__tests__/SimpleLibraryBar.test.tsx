@@ -1,6 +1,6 @@
 /** mame-curator-1144 review — the simple Library's search box. */
 import { describe, expect, it } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 
 import { SimpleLibraryBar } from "../SimpleLibraryBar";
@@ -27,7 +27,7 @@ describe("SimpleLibraryBar search box", () => {
     const box = screen.getByRole("searchbox");
     fireEvent.change(box, { target: { value: "pa" } });
     await screen.findByDisplayValue("pa");
-    await new Promise((r) => setTimeout(r, 250)); // the debounce sends "pa"
+    await act(() => new Promise((r) => setTimeout(r, 250))); // the debounce sends "pa"
     expect(sent).toEqual(["pa"]);
     fireEvent.change(box, { target: { value: "pac" } });
     rerender(bar("pa", (s) => sent.push(s))); // "pa" arrives after the key
@@ -38,7 +38,7 @@ describe("SimpleLibraryBar search box", () => {
     const { rerender } = render(bar(""));
     const box = screen.getByRole("searchbox");
     fireEvent.change(box, { target: { value: "pa" } });
-    await new Promise((r) => setTimeout(r, 250));
+    await act(() => new Promise((r) => setTimeout(r, 250)));
     rerender(bar("pa"));
     rerender(bar(""));
     expect(box).toHaveValue("");

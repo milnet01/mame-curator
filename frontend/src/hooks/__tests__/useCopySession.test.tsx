@@ -594,7 +594,7 @@ describe("mame-curator-1144 — copy honesty", () => {
     const { result, send } = await startedSession();
     send("job_finished", { status: "OK" });
     act(() => result.current.abort({ recycle_partial: false }));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
     expect(result.current.state?.state).toBe("finished");
   });
 

@@ -4,7 +4,13 @@
  * frontend/e2e/library-keyboard.spec.ts.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createEvent, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { LibraryGrid } from "../LibraryGrid";
@@ -61,7 +67,7 @@ const add = (i: number) =>
 describe("LibraryGrid: arrow keys move real focus", () => {
   it("moves focus across and down, and Home and End reach the ends", async () => {
     const { user } = setup();
-    card(0).focus();
+    act(() => card(0).focus());
     await user.keyboard("{ArrowRight}");
     expect(card(1)).toHaveFocus();
     await user.keyboard("{ArrowDown}");
@@ -76,11 +82,11 @@ describe("LibraryGrid: arrow keys move real focus", () => {
 
   it("an arrow at the edge moves nothing and cannot pull focus back later", async () => {
     const { user, rerender } = setup();
-    card(0).focus();
+    act(() => card(0).focus());
     await user.keyboard("{ArrowLeft}");
     expect(card(0)).toHaveFocus();
     const outside = screen.getByRole("button", { name: "after the grid" });
-    outside.focus();
+    act(() => outside.focus());
     rerender(
       <>
         <LibraryGrid
@@ -112,7 +118,7 @@ describe("LibraryGrid: arrow keys move real focus", () => {
 
   it("Tab comes back to the card the arrows reached", async () => {
     const { user } = setup();
-    card(0).focus();
+    act(() => card(0).focus());
     await user.keyboard("{ArrowRight}");
     await user.tab();
     expect(add(1)).toHaveFocus();
@@ -124,7 +130,7 @@ describe("LibraryGrid: arrow keys move real focus", () => {
 describe("LibraryGrid: keys act on the game that has focus", () => {
   it("Enter opens the focused game, once", async () => {
     const { user, onOpen } = setup();
-    card(4).focus();
+    act(() => card(4).focus());
     await user.keyboard("{Enter}");
     expect(onOpen).toHaveBeenCalledTimes(1);
     expect(onOpen).toHaveBeenCalledWith(cards[4]);
@@ -139,10 +145,10 @@ describe("LibraryGrid: keys act on the game that has focus", () => {
 
   it("R and O still reach the game whose Add button has focus", async () => {
     const { user, onSetReviewState, onOpen } = setup();
-    add(3).focus();
+    act(() => add(3).focus());
     await user.keyboard("r");
     expect(onSetReviewState).toHaveBeenCalledWith("g3", "reviewed");
-    add(4).focus();
+    act(() => add(4).focus());
     await user.keyboard("o");
     expect(onOpen).toHaveBeenCalledWith(cards[4]);
   });
@@ -151,7 +157,7 @@ describe("LibraryGrid: keys act on the game that has focus", () => {
     "%s on Add adds the game and opens nothing",
     async (key) => {
       const { user, onToggleCart, onOpen } = setup();
-      add(2).focus();
+      act(() => add(2).focus());
       await user.keyboard(key);
       expect(onToggleCart).toHaveBeenCalledTimes(1);
       expect(onToggleCart).toHaveBeenCalledWith("g2");
@@ -161,7 +167,7 @@ describe("LibraryGrid: keys act on the game that has focus", () => {
 
   it("walkthrough moves focus to the next pending game after R", async () => {
     const { user } = setup({ entries: { g1: "reviewed" } } as StateView);
-    card(0).focus();
+    act(() => card(0).focus());
     await user.keyboard("r");
     expect(card(2)).toHaveFocus();
   });
@@ -179,7 +185,7 @@ describe("LibraryGrid: a key with Ctrl, Cmd or Alt is not the grid's", () => {
   ])("%s does nothing and stays the browser's", (_name, init) => {
     const { onOpen, onSetReviewState, onClearReviewState } = setup();
     const start = card(4);
-    start.focus();
+    act(() => start.focus());
     const event = createEvent.keyDown(start, init);
     fireEvent(start, event);
     expect(event.defaultPrevented).toBe(false);
@@ -193,7 +199,7 @@ describe("LibraryGrid: a key with Ctrl, Cmd or Alt is not the grid's", () => {
 describe("LibraryGrid: a focused card that leaves the list (mame-curator-1160)", () => {
   it("hands focus to the card that takes its place", async () => {
     const { rerender } = setup();
-    card(3).focus();
+    act(() => card(3).focus());
     const without = cards.filter((c) => c.short_name !== "g3");
     rerender(
       <>
@@ -213,7 +219,7 @@ describe("LibraryGrid: a focused card that leaves the list (mame-curator-1160)",
 
   it("takes the card before it when the last card leaves", async () => {
     const { rerender } = setup();
-    card(11).focus();
+    act(() => card(11).focus());
     rerender(
       <>
         <LibraryGrid
@@ -236,7 +242,7 @@ describe("LibraryGrid: a focused card that leaves the list (mame-curator-1160)",
       container.querySelector("[data-columns]")?.getAttribute("data-columns"),
     );
     // The first card of the second row moves to the end of the first.
-    card(columns).focus();
+    act(() => card(columns).focus());
     rerender(
       <>
         <LibraryGrid
@@ -255,9 +261,9 @@ describe("LibraryGrid: a focused card that leaves the list (mame-curator-1160)",
 
   it("leaves focus alone when it is outside the grid", async () => {
     const { rerender } = setup();
-    card(3).focus();
+    act(() => card(3).focus());
     const after = screen.getByRole("button", { name: "after the grid" });
-    after.focus();
+    act(() => after.focus());
     rerender(
       <>
         <LibraryGrid
@@ -294,16 +300,16 @@ describe("LibraryGrid: a filter that leaves no games (mame-curator-1203)", () =>
 
   it("moves focus from the grid to the empty-grid message", async () => {
     const { rerender } = setup();
-    card(3).focus();
+    act(() => card(3).focus());
     rerender(empty);
     await vi.waitFor(() => expect(message()).toHaveFocus());
   });
 
   it("leaves focus alone when it is in another control", async () => {
     const { rerender } = setup();
-    card(3).focus();
+    act(() => card(3).focus());
     const after = screen.getByRole("button", { name: "after the grid" });
-    after.focus();
+    act(() => after.focus());
     rerender(empty);
     await new Promise((r) => setTimeout(r, 50));
     expect(after).toHaveFocus();
@@ -311,9 +317,9 @@ describe("LibraryGrid: a filter that leaves no games (mame-curator-1203)", () =>
 
   it("leaves focus alone when it left the grid before the grid emptied", async () => {
     const { rerender } = setup();
-    card(3).focus();
-    screen.getByRole("button", { name: "after the grid" }).focus();
-    (document.activeElement as HTMLElement).blur();
+    act(() => card(3).focus());
+    act(() => screen.getByRole("button", { name: "after the grid" }).focus());
+    act(() => (document.activeElement as HTMLElement).blur());
     rerender(empty);
     await new Promise((r) => setTimeout(r, 50));
     expect(document.body).toHaveFocus();

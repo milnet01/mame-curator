@@ -4,7 +4,7 @@
  * before it says "All caught up" (P14 open design call 12).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
@@ -77,7 +77,7 @@ describe("LibraryGrid: loads more games near the end", () => {
     const onLoadMore = vi.fn();
     render(grid(makeCards(300), { hasMore: true, onLoadMore }));
     expect(onLoadMore).not.toHaveBeenCalled();
-    card(0).focus();
+    act(() => card(0).focus());
     await userEvent.setup().keyboard("{End}");
     expect(onLoadMore).toHaveBeenCalled();
   });
@@ -99,7 +99,7 @@ describe("LibraryGrid: the walkthrough looks in the next page", () => {
     };
     const { rerender } = render(grid(makeCards(3), props));
     onLoadMore.mockClear();
-    card(0).focus();
+    act(() => card(0).focus());
     await userEvent.setup().keyboard("r");
 
     expect(onLoadMore).toHaveBeenCalled();
@@ -122,7 +122,7 @@ describe("LibraryGrid: the walkthrough looks in the next page", () => {
         onSetReviewState: vi.fn(),
       }),
     );
-    card(0).focus();
+    act(() => card(0).focus());
     await userEvent.setup().keyboard("r");
     expect(success).toHaveBeenCalledWith(strings.library.walkthroughCaughtUp);
   });
@@ -143,7 +143,7 @@ describe("LibraryGrid: the walkthrough looks in the next page", () => {
       </>
     );
     const { rerender } = render(page(makeCards(3), true));
-    card(0).focus();
+    act(() => card(0).focus());
     const user = userEvent.setup();
     await user.keyboard("r");
     const elsewhere = screen.getByRole("button", { name: "elsewhere" });

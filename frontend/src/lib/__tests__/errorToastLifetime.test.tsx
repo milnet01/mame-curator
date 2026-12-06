@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
@@ -72,7 +72,7 @@ describe("error toasts (mame-curator-1190)", () => {
     expect(close).toHaveFocus();
     await user.keyboard("{Enter}");
 
-    await vi.waitFor(() =>
+    await waitFor(() =>
       expect(screen.queryByText(message)).not.toBeInTheDocument(),
     );
   });

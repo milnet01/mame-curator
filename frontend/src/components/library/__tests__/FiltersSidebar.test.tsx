@@ -42,7 +42,7 @@ describe("FiltersSidebar", () => {
       await user.type(input, "pacm");
       // No call before the debounce window elapses.
       expect(onChange).not.toHaveBeenCalled();
-      vi.advanceTimersByTime(250);
+      act(() => vi.advanceTimersByTime(250));
       expect(onChange).toHaveBeenCalled();
       const lastCall = onChange.mock.calls.at(-1)?.[0] as { search: string };
       expect(lastCall.search).toBe("pacm");

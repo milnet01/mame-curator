@@ -6,7 +6,7 @@ import { DownloadPackModal } from "../DownloadPackModal";
 import { strings } from "@/strings";
 
 describe("DownloadPackModal", () => {
-  it("copies the refresh-snaps command to the clipboard (no network)", () => {
+  it("copies the refresh-snaps command to the clipboard (no network)", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     // Define before render so userEvent's clipboard stub doesn't shadow it;
     // fireEvent (not userEvent) keeps this mock in force.
@@ -17,6 +17,7 @@ describe("DownloadPackModal", () => {
     render(<DownloadPackModal open onOpenChange={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: /copy command/i }));
     expect(writeText).toHaveBeenCalledWith("mame-curator refresh-snaps");
+    await screen.findByRole("button", { name: /copied/i });
   });
 
   it("FP32 H2: does not throw when navigator.clipboard is undefined (non-secure LAN)", () => {

@@ -3,7 +3,7 @@
  * next page as the user nears the end of those loaded, in both views.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { LIBRARY_VIEW_KEY } from "@/lib/libraryView";
@@ -70,7 +70,7 @@ describe.each(["simple", "full"] as const)(
       const first = await screen.findByRole("button", { name: "Game 0" });
       expect(pages).toEqual([1]);
 
-      first.focus();
+      act(() => first.focus());
       const user = userEvent.setup();
       await user.keyboard("{End}");
       await waitFor(() => expect(pages).toEqual([1, 2]));

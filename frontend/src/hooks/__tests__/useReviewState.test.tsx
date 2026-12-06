@@ -1,4 +1,4 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ERROR_TOAST } from "@/lib/apiErrorToast";
@@ -167,10 +167,12 @@ describe("review-state changes run one at a time", () => {
     const reloadAsked = () =>
       qc.getQueryState(["reviewState"])?.isInvalidated ?? false;
 
-    result.current.set.mutate({ short_name: "pacman", state: "reviewed" });
+    act(() =>
+      result.current.set.mutate({ short_name: "pacman", state: "reviewed" }),
+    );
     await waitFor(() => expect(seen).toEqual(["set"]));
-    result.current.clear.mutate("pacman");
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    act(() => result.current.clear.mutate("pacman"));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(seen).toEqual(["set"]);
 
     releaseSet();
