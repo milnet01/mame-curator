@@ -102,6 +102,18 @@ def _guarded_client() -> httpx.AsyncClient:
         "http://2130706433/a.png",
         "http://0x7f.1/a.png",
         "http://localhost./a.png",
+        # review-code 2026-12-07: names that are never public reach the LAN.
+        "http://router/a.png",
+        "http://nas.local/a.png",
+        "http://box.lan/a.png",
+        "http://svc.internal/a.png",
+        "http://pi.home.arpa/a.png",
+        "http://host.localdomain/a.png",
+        "http://wiki.intranet/a.png",
+        "http://NAS.Local./a.png",
+        "http://nas.home/a.png",
+        "http://files.corp/a.png",
+        "http://site.test/a.png",
     ],
 )
 async def test_fetch_refuses_a_local_or_private_address(tmp_path: Path, url: str) -> None:

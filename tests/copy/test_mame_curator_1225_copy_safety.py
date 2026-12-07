@@ -73,12 +73,20 @@ def test_a_declared_total_past_the_cap_is_refused(
 
 
 @pytest.mark.parametrize(
-    "name", ["con", "NUL", "Aux", "prn", "com1", "LPT9", "a*b", "a?b", 'a"b', "a<b", "a>b", "a|b"]
+    "name",
+    [
+        *("con", "NUL", "Aux", "prn", "com1", "LPT9", "a*b", "a?b", 'a"b', "a<b", "a>b", "a|b"),
+        # review-code 2026-12-07: Windows also reserves these, and a device
+        # name with an extension or a trailing space or dot.
+        *("con.x", "CON ", "nul.", "aux.zip", "conin$", "CONOUT$", "com¹", "lpt³"),
+    ],
 )
 def test_a_name_windows_cannot_hold_is_refused(name: str) -> None:
     assert not is_safe_short_name(name)
 
 
-@pytest.mark.parametrize("name", ["pacman", "conan", "nulla", "com", "lpt", "aux2x", "1942"])
+@pytest.mark.parametrize(
+    "name", ["pacman", "conan", "nulla", "com", "lpt", "aux2x", "1942", "console", "con_x"]
+)
 def test_a_plain_name_is_kept(name: str) -> None:
     assert is_safe_short_name(name)

@@ -350,3 +350,34 @@ def test_a_save_that_keeps_the_granted_roots_does_not_repeat_the_line(
         assert client.patch("/api/config", json={"ui": {"theme": "light"}}).status_code == 200
 
     assert not caplog.records
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "\\\\evil\\share\\x",
+        "//evil/share/x",
+        "\\\\?\\UNC\\evil\\x",
+        # Windows reads / and \\ alike, so mixed slashes are a network path too.
+        "/\\evil\\share\\x",
+        "\\/evil/share/x",
+    ],
+)
+def test_a_network_path_outside_the_sandbox_is_refused_before_it_is_opened(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, raw: str
+) -> None:
+    """review-code 2026-12-07: on Windows, resolving \\\\host\\share connects to
+    that host (and may send the user's login), so the sandbox check on the
+    plain text comes first. Linux CI stands in by failing any resolve()."""
+    from mame_curator.api.errors import FsSandboxError
+    from mame_curator.api.fs import validate_fs_path
+    from mame_curator.api.schemas import FsAllowedRoot
+
+    root = FsAllowedRoot(id="r", path=str(tmp_path), source="granted")
+
+    def _no_resolve(self: Path, strict: bool = False) -> Path:
+        raise AssertionError(f"resolved {self!s} before the sandbox check")
+
+    monkeypatch.setattr(Path, "resolve", _no_resolve)
+    with pytest.raises(FsSandboxError):
+        validate_fs_path(raw, (root,))

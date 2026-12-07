@@ -463,7 +463,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # Bumped 2026-12-05 (mame-curator-1285): a cancel's undo keeps a replacing copy. 1481 → 1482.
 # Bumped 2026-12-07 (mame-curator-1287): the streaming writers retry a locked file. 1482 → 1487.
 # Bumped 2026-12-07 (mame-curator-1257): a save re-reads a new reference file. 1487 → 1491.
-EXPECTED_PYTEST_DECLARATIONS = 1491
+# Bumped 2026-12-07 (review-code security fixes): a network path is checked first. 1491 → 1492.
+EXPECTED_PYTEST_DECLARATIONS = 1492
 # Bumped 2026-05-17 (P14 chunk 7): +3 vitest declarations for the new
 # frontend/src/hooks/__tests__/useReviewState.test.tsx (optimistic
 # update + rollback + clear). 289 → 292.

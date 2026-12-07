@@ -64,6 +64,10 @@ def test_a_missing_parent_is_not_made(client: Any, granted: Path) -> None:
         "trailing.",
         "trailing ",
         "é" * 128,  # 256 bytes
+        # review-code 2026-12-07: on Windows "D:x" replaces the parent with drive D.
+        "D:x",
+        "a:b",
+        *("a*b", "a?b", 'a"b', "a<b", "a>b", "a|b"),
     ],
 )
 def test_a_name_that_cannot_be_one_folder_here_is_refused(

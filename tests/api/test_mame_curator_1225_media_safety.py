@@ -36,22 +36,28 @@ def _guarded() -> TestClient:
     return TestClient(OriginGuard(inner), base_url=LOCAL_URL)
 
 
-def test_cross_site_picture_request_is_refused() -> None:
-    r = _guarded().get("/media/pacman/boxart", headers={**LOCAL, "sec-fetch-site": "cross-site"})
+# review-code 2026-12-07: same-site too, since browsers ignore the port, so a
+# page another program serves on 127.0.0.1 is "same-site".
+@pytest.mark.parametrize("site", ["cross-site", "same-site"])
+def test_cross_site_picture_request_is_refused(site: str) -> None:
+    r = _guarded().get("/media/pacman/boxart", headers={**LOCAL, "sec-fetch-site": site})
     assert r.status_code == 403
     assert r.json()["code"] == "cross_site_blocked"
 
 
-@pytest.mark.parametrize("site", ["same-origin", "same-site", "none"])
+@pytest.mark.parametrize("site", ["same-origin", "none"])
 def test_own_picture_request_passes(site: str) -> None:
     r = _guarded().get("/media/pacman/boxart", headers={**LOCAL, "sec-fetch-site": site})
     assert r.status_code == 200
 
 
-def test_cross_site_read_elsewhere_still_passes() -> None:
-    """Only /media/ fetches from third parties; other cross-site reads are unchanged."""
-    r = _guarded().get("/api/games", headers={**LOCAL, "sec-fetch-site": "cross-site"})
-    assert r.status_code == 200
+@pytest.mark.parametrize("site", ["cross-site", "same-site"])
+def test_cross_site_api_read_is_refused(site: str) -> None:
+    """review-code 2026-12-07: some /api/ reads fetch from third parties too
+    (picture candidates, the update check), so another site's /api/ GET is refused."""
+    r = _guarded().get("/api/games", headers={**LOCAL, "sec-fetch-site": site})
+    assert r.status_code == 403
+    assert r.json()["code"] == "cross_site_blocked"
 
 
 def test_served_picture_says_nosniff(client: Any) -> None:

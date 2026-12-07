@@ -74,10 +74,17 @@ class OriginGuard:
             return f"Refused a request addressed to host {headers.get('host')!r}."
         if origin is None and fetch_site is None:
             return None  # not a browser
-        if fetch_site == "cross-site" and path.startswith("/media/"):
-            # mame-curator-1225: a picture GET makes the app fetch from third
-            # parties (and spend the MobyGames quota), so it is not a safe read.
-            return "Refused a picture request from another site."
+        if (
+            fetch_site is not None
+            and fetch_site not in _ALLOWED_FETCH_SITES
+            and path.startswith(("/api/", "/media/"))
+        ):
+            # mame-curator-1225, review-code 2026-12-07: pictures, picture
+            # candidates and the update check make the app fetch from third
+            # parties, so a read here is not safe; no other site needs one.
+            # "same-site" too: browsers ignore the port, so another program's
+            # page on 127.0.0.1 is same-site.
+            return "Refused a request from another site."
         if method not in _UNSAFE_METHODS:
             return None  # a cross-site read cannot see the response without CORS
         if origin is not None:

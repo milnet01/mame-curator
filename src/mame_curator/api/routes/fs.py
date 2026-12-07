@@ -109,7 +109,8 @@ def _check_folder_name(name: str) -> None:
     if (
         not name
         or not fits
-        or any(c in name for c in "/\\\0")
+        # ":" too: on Windows, parent / "D:x" is "D:x", on another drive.
+        or any(c in name for c in '/\\\0:*?"<>|')
         # Covers "." and "..". Windows drops a trailing dot or space, so the
         # folder made would not be the one named.
         or name.endswith((".", " "))

@@ -127,6 +127,12 @@ def validate_fs_path(
     raw: str, allowlist: tuple[FsAllowedRoot, ...], *, require_dir: bool = False
 ) -> Path:
     """Combined resolve + sandbox + existence + is-dir check."""
+    if len(raw) >= 2 and all(c in "/\\" for c in raw[:2]):
+        # review-code 2026-12-07: on Windows, resolve() opens a network path
+        # (two leading slashes of either kind), connecting to that host and
+        # maybe sending the user's login. So its plain text must already be
+        # inside the sandbox.
+        validate_within_allowlist(Path(os.path.abspath(raw)), allowlist)
     requested = resolve_path(raw)
     validate_within_allowlist(requested, allowlist)
     if not requested.exists():

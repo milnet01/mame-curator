@@ -16,7 +16,8 @@ _NOT_IN_A_FILE_NAME = frozenset('/\\:\0*?"<>|')
 # mame-curator-1225: Windows opens these as devices, whatever the extension, so
 # `con.zip` would block a copy worker. No MAME 0.287 machine has one.
 _WINDOWS_DEVICES = frozenset(
-    {"con", "prn", "aux", "nul"} | {f"com{n}" for n in range(10)} | {f"lpt{n}" for n in range(10)}
+    {"con", "prn", "aux", "nul", "conin$", "conout$"}
+    | {f"{port}{n}" for port in ("com", "lpt") for n in [*range(10), "¹", "²", "³"]}
 )
 
 
@@ -25,7 +26,8 @@ def is_safe_short_name(short: str) -> bool:
     return (
         short not in ("", ".", "..")
         and _NOT_IN_A_FILE_NAME.isdisjoint(short)
-        and short.lower() not in _WINDOWS_DEVICES
+        # Windows ignores what follows the first dot, and trailing spaces.
+        and short.split(".")[0].rstrip(" ").lower() not in _WINDOWS_DEVICES
     )
 
 

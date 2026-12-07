@@ -438,7 +438,10 @@ All FS browsing crosses `api/fs.py`:
   keeps no state between calls.
 - **`validate_fs_path` / `validate_within_allowlist`** reject any requested
   path that resolves outside every allowed root → `FsSandboxError` (403).
-  Empty / NUL-byte / non-directory paths → `FsPathInvalidError` (400);
+  A network path (two leading slashes or backslashes, in any mix) is checked
+  as plain text first, and refused before it is resolved, since resolving one
+  on Windows connects to its host. Empty / NUL-byte / non-directory paths →
+  `FsPathInvalidError` (400);
   non-existent paths → `FsNotFoundError` (404).
 - **Listing** (`GET /api/fs/list`): one odd entry never stops a listing. An
   entry that cannot be read, or whose name is not UTF-8 and so cannot travel as
@@ -449,10 +452,11 @@ All FS browsing crosses `api/fs.py`:
   `{parent, name}`) makes one folder called `name` inside `parent` and returns
   its path (mame-curator-1169). `parent` passes `validate_fs_path` as a
   directory, so a folder is only ever made inside an allowed root. A `name`
-  that is empty, `.` or `..`, holds `/`, `\` or a NUL, ends in a dot or a
-  space, or is over 255 bytes as UTF-8 → `FsPathInvalidError` (400); Windows
-  drops a trailing dot or space, so the folder made would not be the one
-  named. Anything already there by that name → `FsFolderExistsError` (409).
+  that is empty, `.` or `..`, holds `/`, `\`, a NUL or one of `:*?"<>|`,
+  ends in a dot or a space, or is over 255 bytes as UTF-8 →
+  `FsPathInvalidError` (400). Windows drops a trailing dot or space, so the
+  folder made would not be the one named, and reads `D:x` as a path on
+  drive D, outside `parent`. Anything already there by that name → `FsFolderExistsError` (409).
   Any other failure to make it, such as no permission → `FsPathInvalidError`
   (400). It makes no missing parents and changes no config.
 - **Drive roots** (`GET /api/fs/roots`, `os_drive_roots`) are informational:
@@ -637,12 +641,17 @@ address `serve` binds (`create_app(..., bind_host=)`).
    (`localhost:5173`, proxying with `changeOrigin`) works.
 3. **Fetch metadata (unsafe methods without `Origin`).** `Sec-Fetch-Site`
    must be `same-origin` or `none`.
-4. **Pictures (every method).** A `/media/` request whose `Sec-Fetch-Site`
-   is `cross-site` is refused: it makes the app fetch from third parties
-   and spend the MobyGames quota (mame-curator-1225).
+4. **API and pictures (every method).** An `/api/` or `/media/` request
+   whose `Sec-Fetch-Site` is present and not `same-origin` or `none` is
+   refused. Pictures, picture candidates and the update check make the app
+   fetch from third parties and spend the MobyGames or GitHub quota
+   (mame-curator-1225), and no other site needs to read the API.
+   `same-site` is refused too: browsers ignore the port, so a page another
+   program serves on `127.0.0.1` is same-site.
 
-Other cross-site reads pass: without CORS headers the page cannot read
-the response, and they change nothing. Remote access beyond this stays out
+Other cross-site reads, such as a link to one of the app's pages, pass:
+without CORS headers the page cannot read the response, and they change
+nothing. Remote access beyond this stays out
 of scope (§ Out of scope).
 
 ## App self-update

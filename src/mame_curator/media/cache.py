@@ -42,6 +42,11 @@ DOWNLOAD_DEADLINE_S = 120.0
 # with, and the URL comes from upstream JSON. Only picture suffixes survive, so
 # an upstream ".html" can never be served as a page from the app's own origin.
 _PICTURE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp"})
+# review-code 2026-12-07: names that only ever mean a machine on the LAN.
+_LOCAL_SUFFIXES = (
+    *(".local", ".localdomain", ".internal", ".intranet", ".lan", ".home.arpa"),
+    *(".home", ".corp", ".test"),
+)
 
 
 class MediaError(Exception):
@@ -74,8 +79,9 @@ async def refuse_private_hosts(request: httpx.Request) -> None:
     mame-curator-1225: picture URLs come from upstream JSON (ArcadeDB,
     Wikipedia, MobyGames), so a hostile or spoofed reply could point the app
     at the user's own machine or LAN. Installed as a request hook, it runs on
-    every redirect hop too. Names are not resolved, so a public name that
-    resolves to a private address still passes.
+    every redirect hop too. A name with no dot or a LAN-only suffix is
+    refused; other names are not resolved, so a public name that resolves to
+    a private address still passes.
     """
     host = request.url.host.lower().removesuffix(".")
     if host == "localhost" or host.endswith(".localhost"):
@@ -83,8 +89,8 @@ async def refuse_private_hosts(request: httpx.Request) -> None:
     else:
         try:
             refused = not _address_literal(host).is_global
-        except ValueError:
-            refused = False  # a name, not an address literal
+        except ValueError:  # a name: refused only when it is never public
+            refused = "." not in host or host.endswith(_LOCAL_SUFFIXES)
     if refused:
         raise httpx.RequestError(f"refused a fetch from local address {host!r}", request=request)
 

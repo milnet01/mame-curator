@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-07 Security — five holes from the December code review are closed
+
+- **Another website can no longer make the app fetch pictures or check for updates. On Windows, a network path outside your folders is refused before the app opens it, and a new folder's name cannot put it on another drive. Picture downloads no longer reach machines on your home network by name, and more Windows device names are refused as game names.**
+
 ### 2026-12-07 Fixed — A new listxml or INI file in Settings works at once (mame-curator-1257)
 
 - **Choosing a different MAME listxml file, or a different category, language, best-games, mature or series INI file, in Settings now takes effect as soon as it is saved. Before, the app kept using the old files until you restarted it, and Settings said so under the listxml row; that note is gone.**

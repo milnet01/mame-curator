@@ -549,9 +549,11 @@ bare `Exception`.
   refused by `refuse_private_hosts`, the request hook on the app's media
   client, and surfaced as `MediaFetchError` (mame-curator-1225). A trailing
   dot is ignored, and an IPv4 address counts in the short forms the system
-  resolver reads, such as `127.1` or `2130706433` (mame-curator-1273). Names
-  are not resolved: a public name that resolves to a private address still
-  passes.
+  resolver reads, such as `127.1` or `2130706433` (mame-curator-1273). A
+  name that is never public is refused too: one with no dot, or one ending in
+  `.local`, `.localdomain`, `.internal`, `.intranet`, `.lan`, `.home.arpa`,
+  `.home`, `.corp` or `.test`. Other names are not resolved: a public name that resolves to
+  a private address still passes.
 - JSON nested too deep to parse (`RecursionError`) → treated like malformed
   JSON (mame-curator-1225).
 - A `progettoSnaps` short name that resolves outside the pack folder → no
