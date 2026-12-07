@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: mame-curator=1289 -->
+<!-- ants-roadmap-id-high-water: mame-curator=1290 -->
 
 <!-- mame-roadmap-format: 1 -->
 
@@ -5705,6 +5705,15 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   **Layman:** With every warning turned on, the test run reports files left open; close them so no file stays locked.
   Kind: test.
   Source: gate-warning 2026-12-05 (full pytest with -W default, mame-curator-1266).
+
+- ✅ [mame-curator-1290] **Cap the frontend test run at four workers.**
+  ~/.claude/standards/coding.md § 6 "Share the machine" (user, 2026-12-07) caps a worker pool at 4. frontend/vitest.config.ts sets no maxWorkers, so Vitest starts one worker per core (12 here). Set maxWorkers: 4, and measure the suite's time before and after on a quiet slot.
+  Shipped 2026-12-07 in 8f249b1: maxWorkers: 4; quiet-slot A/B four
+  workers 28.2s/26.6s vs default 47.0s/24.4s, 991 passed.
+  **Layman:** The screen tests use every processor core at once; limit them to four so the rest of the computer stays usable.
+  Kind: fix.
+  Source: claude-config inbox message 2966, 2026-12-07.
+  Lanes: frontend.
 
 ## Considered / under research (no target date)
 
