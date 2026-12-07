@@ -5107,7 +5107,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Kind: review-fix.
   Source: review-code + review-readability 2026-11-11 (tree 401db7a).
 
-- 📋 [mame-curator-1252] **The serve-signal test failed once when the machine was busy.**
+- ✅ [mame-curator-1252] **The serve-signal test failed once when the machine was busy.**
   tests/cli/test_fp28_serve_signal.py::test_serve_returns_130_on_keyboard_interrupt
   failed once on 2026-11-11 with "server did not bind to port within
   deadline" during a full pytest run at load average 26. It passed alone
