@@ -17,6 +17,9 @@ export default defineConfig({
     // mame-curator-1264: builds jsdom once per worker, not once per file;
     // each file still runs in its own context.
     pool: "vmThreads",
+    // mame-curator-1290: four workers, not one per core, so the machine
+    // stays usable (~/.claude/standards/coding.md § 6).
+    maxWorkers: 4,
     globals: true,
     setupFiles: ["./vitest.vm-globals.ts", "./src/test/setup.ts"],
     css: true,
