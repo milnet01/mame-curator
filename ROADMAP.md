@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: mame-curator=1290 -->
+<!-- ants-roadmap-id-high-water: mame-curator=1291 -->
 
 <!-- mame-roadmap-format: 1 -->
 
@@ -5718,6 +5718,31 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Kind: fix.
   Source: claude-config inbox message 2966, 2026-12-07.
   Lanes: frontend.
+
+- 📋 [mame-curator-1291] **Close the rest of the 2026-12-07 code review's findings.**
+  review-code ran over 401db7a..de046b8 (16 lanes, 143 findings: 10 high,
+  49 medium, 84 low, raw). The security group shipped in 37983d4. Still open,
+  by subject, in the order recommended:
+  1. Activity-log failures that turn finished work into an error
+     (api/routes/updates_ini.py, api/routes/updates.py, copy/run_state.py,
+     api/routes/activity.py).
+  2. Files written before the in-memory swap (api/routes/config.py,
+     api/routes/curate.py, sessions, grant/revoke).
+  3. Config from a newer version refused on downgrade (extra=forbid).
+  4. Promised features with nothing wired to them (purge route,
+     append_decisions, ini_check_on_startup, GameCard focus).
+  5. Uncaught filesystem errors becoming a 500 (media, copy, cli).
+  6. Keyboard focus lost after actions; text outside the strings module.
+  7. Specs that no longer match the code (P06-frontend-mvp.md and others).
+  8. Remaining low security items in api/routes/fs.py (the grant route
+     still resolves a network path), media/sources.py and api/markdown.py.
+  The lane reports are kept outside the repository (it is public):
+  /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-12-07/.
+  Still to run: review-tests on the test files changed in that range.
+  **Layman:** The December review found about 140 smaller problems; the security ones are fixed, and the rest are waiting to be worked through in groups.
+  Kind: review-fix.
+  Source: review-code-2026-12-07.
+  Lanes: api, frontend, copy, media, updates, cli.
 
 ## Considered / under research (no target date)
 
