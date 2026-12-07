@@ -5662,7 +5662,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: close-findings sweep of mame-curator-1274, 2026-11-30.
   Lanes: backend.
 
-- 📋 [mame-curator-1287] **Give the copy, downloads and media cache the Windows retry when a file is briefly locked.**
+- ✅ [mame-curator-1287] **Give the copy, downloads and media cache the Windows retry when a file is briefly locked.**
   mame-curator-1276 added _atomic._replace, which retries os.replace on
   Windows while a scanner or indexer holds the new file. The writers that
   stream their own tmp file still call os.replace directly:
