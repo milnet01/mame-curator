@@ -3,10 +3,14 @@
 The commands a session or contributor runs most. Moved out of `CLAUDE.md` on 2026-10-15 so it is read when needed, not loaded on every request.
 
 ```bash
-# Setup. The local hooksPath keeps pre-commit working under the global
-# ~/.claude/githooks; the copied pre-push hands every push to the machine-wide
-# gate (secret scan, then local-CI.sh per .ants/gate.conf).
-uv sync && git config core.hooksPath .git/hooks && uv run pre-commit install \
+# Setup. pre-commit refuses to install while any core.hooksPath is set, so it
+# installs with the global ~/.claude/githooks hidden. The local hooksPath is then
+# absolute: a relative one finds no hooks in a git worktree. The copied pre-push
+# hands every push to the machine-wide gate (secret scan, then local-CI.sh per
+# .ants/gate.conf).
+uv sync && { git config --unset-all core.hooksPath || true; } \
+    && GIT_CONFIG_GLOBAL=/dev/null uv run pre-commit install \
+    && git config core.hooksPath "$(git rev-parse --path-format=absolute --git-common-dir)/hooks" \
     && cp ~/.claude/skeleton/files/.githooks/pre-push .git/hooks/pre-push
 
 # Full CI mirror — runs every check .github/workflows/ci.yml runs, in the
