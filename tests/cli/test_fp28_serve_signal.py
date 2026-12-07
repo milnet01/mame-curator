@@ -108,8 +108,10 @@ def test_serve_returns_130_on_keyboard_interrupt(tmp_path: Path) -> None:
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
     ) as proc:
-        # Wait for port to bind (max ~10 s — server has to parse DAT + INIs).
-        deadline = time.monotonic() + 10.0
+        # Binds in 1-2 s alone, but took over 10 s in a full run at load 26
+        # (mame-curator-1252). The poll ends at the bind, so a long deadline
+        # costs only on failure; 60 s and 30 s match test_serve_browser.py.
+        deadline = time.monotonic() + 60.0
         bound = False
         while time.monotonic() < deadline:
             if proc.poll() is not None:
@@ -132,7 +134,7 @@ def test_serve_returns_130_on_keyboard_interrupt(tmp_path: Path) -> None:
 
         proc.send_signal(signal.SIGINT)
         try:
-            proc.wait(timeout=5.0)
+            proc.wait(timeout=30.0)
         except subprocess.TimeoutExpired:
             proc.kill()
             proc.wait()
