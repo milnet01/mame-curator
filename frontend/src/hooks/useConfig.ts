@@ -73,6 +73,16 @@ export async function refreshEverything(qc: QueryClient): Promise<void> {
   }
 }
 
+/** Paths the server reads again on a save, changing the games (mame-curator-1257). */
+const REFERENCE_PATHS = [
+  "listxml",
+  "catver",
+  "languages",
+  "bestgames",
+  "mature",
+  "series",
+] as const;
+
 /** Cancels first, or an older answer still on its way overwrites this one. */
 async function storeReply(qc: QueryClient, next: AppConfigResponse) {
   await qc.cancelQueries({ queryKey: KEY, exact: true });
@@ -125,7 +135,11 @@ export function useConfigPatch({ quiet = false }: { quiet?: boolean } = {}) {
       // mame-curator-1145 §4.3: a save that ended setup mode changed every
       // answer the page holds. Waiting keeps the mutation pending until they
       // are fresh. The reply says so, because a cached answer can be out of date.
-      if (next.setup_ended) await refreshEverything(qc);
+      // A new listxml or reference INI is read by the save, so the same holds.
+      const newReference = REFERENCE_PATHS.some(
+        (name) => patch.paths?.[name] !== undefined,
+      );
+      if (next.setup_ended || newReference) await refreshEverything(qc);
     },
     onError: (err) => {
       if (!quiet) toastApiError(err);

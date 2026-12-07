@@ -309,9 +309,6 @@ export function SettingsPage({
               {strings.settings.listxmlBuild(setupInfo.listxml_build)}
             </p>
           )}
-          <p className="text-sm text-muted-foreground">
-            {strings.settings.listxmlRestartHint}
-          </p>
           {pendingDat !== null && (
             <ConfirmationDialog
               open

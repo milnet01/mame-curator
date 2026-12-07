@@ -28,11 +28,8 @@ describe("SettingsPage — listxml row", () => {
         paths: expect.objectContaining({ listxml: "/mame/listxml.xml" }),
       }),
     );
-    expect(
-      screen.getByText(
-        "A new listxml file is read the next time the app starts.",
-      ),
-    ).toBeInTheDocument();
+    // mame-curator-1257: the save reads it, so no restart hint.
+    expect(screen.queryByText(/next time the app starts/)).toBeNull();
   });
 
   it("mame-curator-1254: saves an empty listxml as null", async () => {

@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-07 Fixed — A new listxml or INI file in Settings works at once (mame-curator-1257)
+
+- **Choosing a different MAME listxml file, or a different category, language, best-games, mature or series INI file, in Settings now takes effect as soon as it is saved. Before, the app kept using the old files until you restarted it, and Settings said so under the listxml row; that note is gone.**
+
 ### 2026-12-07 Fixed — Copies and downloads on Windows survive a virus scan (mame-curator-1287)
 
 - **On Windows, copying a game, saving a picture, downloading an INI file or snap pack, and downloading an app update no longer fail just because a virus scanner or the search indexer looked at the new file at that moment. They wait briefly and try again, as saving your settings already did.**

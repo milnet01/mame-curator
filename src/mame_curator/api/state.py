@@ -354,12 +354,43 @@ def retry_setup(world: WorldState) -> WorldState:
     Any other input that fails leaves the app in setup mode: the save stands
     and the reply asks for the restart.
     """
-    try:
-        rebuilt = build_world(world.config_path)
-    except (ParserError, FilterError, ConfigError, OSError) as exc:
-        logger.warning("still in setup mode: could not reload the world: %s", exc)
+    rebuilt = _rebuild(world, "still in setup mode")
+    return world if rebuilt is None or rebuilt.setup_required else rebuilt
+
+
+# The config paths read only by `build_world`; a save changing one re-reads them.
+REFERENCE_PATHS = ("listxml", "catver", "languages", "bestgames", "mature", "series")
+
+
+def references_changed(old: AppConfig, new: AppConfig) -> bool:
+    """Does `new` name a different listxml or reference INI than `old`?"""
+    return any(getattr(old.paths, n) != getattr(new.paths, n) for n in REFERENCE_PATHS)
+
+
+def reload_references(world: WorldState) -> WorldState:
+    """Re-read everything from disk after a save named a new reference file.
+
+    `build_world`, as `retry_setup` does, because the listxml's driver status
+    is applied to the parsed machines (mame-curator-1257). When the rebuild
+    fails, or the DAT no longer loads, `world` stands and a WARNING says so.
+    """
+    kept = "kept the reference data read before"
+    rebuilt = _rebuild(world, kept)
+    if rebuilt is None:
         return world
-    return world if rebuilt.setup_required else rebuilt
+    if rebuilt.setup_required:
+        logger.warning("%s: the DAT did not load", kept)
+        return world
+    return rebuilt
+
+
+def _rebuild(world: WorldState, kept: str) -> WorldState | None:
+    """`build_world` for `world`'s config; None, logging `kept`, when an input fails."""
+    try:
+        return build_world(world.config_path)
+    except (ParserError, FilterError, ConfigError, OSError) as exc:
+        logger.warning("%s: could not reload the world: %s", kept, exc)
+        return None
 
 
 def _compute_bytes_by_machine(machines: dict[str, Machine]) -> Mapping[str, int]:

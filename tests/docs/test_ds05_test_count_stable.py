@@ -462,7 +462,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # Bumped 2026-12-04 (mame-curator-1283): a session year range open at one end. 1478 → 1481.
 # Bumped 2026-12-05 (mame-curator-1285): a cancel's undo keeps a replacing copy. 1481 → 1482.
 # Bumped 2026-12-07 (mame-curator-1287): the streaming writers retry a locked file. 1482 → 1487.
-EXPECTED_PYTEST_DECLARATIONS = 1487
+# Bumped 2026-12-07 (mame-curator-1257): a save re-reads a new reference file. 1487 → 1491.
+EXPECTED_PYTEST_DECLARATIONS = 1491
 # Bumped 2026-05-17 (P14 chunk 7): +3 vitest declarations for the new
 # frontend/src/hooks/__tests__/useReviewState.test.tsx (optimistic
 # update + rollback + clear). 289 → 292.
@@ -694,7 +695,8 @@ EXPECTED_PYTEST_DECLARATIONS = 1487
 # Bumped 2026-12-04 (mame-curator-1283): a session year range open at one end. 882 → 884.
 # Bumped 2026-12-04 (mame-curator-1284): setup wizard Back while busy. 884 → 886.
 # Bumped 2026-12-05 (mame-curator-1288): the playlist moves with the copy folder. 886 → 890.
-EXPECTED_VITEST_DECLARATIONS = 890
+# Bumped 2026-12-07 (mame-curator-1257): a reference-file save refreshes the page. 890 → 891.
+EXPECTED_VITEST_DECLARATIONS = 891
 
 # Match both ``def test_…`` and ``async def test_…`` so async tests can't
 # be silently dropped by a typo'd import without firing this guard.

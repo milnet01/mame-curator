@@ -41,6 +41,8 @@ from mame_curator.api.state import (
     deep_merge,
     filter_relevant_changed,
     load_app_config,
+    references_changed,
+    reload_references,
     replace_world,
     retry_setup,
 )
@@ -94,9 +96,12 @@ async def swap_in_and_reply(request: Request, new_world: WorldState) -> AppConfi
 
     mame-curator-1145 §4.1, INV-4, INV-15: the swap comes first, so an
     unexpected failure in the retry cannot leave the running config behind the
-    file. Off the event loop, because a full DAT takes seconds to read.
+    file. Off the event loop, because a full DAT takes seconds to read. Outside
+    setup mode, a new listxml or reference INI is re-read the same way
+    (mame-curator-1257).
     """
     state = request.app.state
+    previous: WorldState = state.world
     set_world(request, new_world)
     setup_ended = False
     if new_world.setup_required:
@@ -109,6 +114,12 @@ async def swap_in_and_reply(request: Request, new_world: WorldState) -> AppConfi
             # context over the one just built.
             state.ini_staged = None
             setup_ended = True
+    elif references_changed(previous.config, new_world.config):
+        reloaded = await asyncio.to_thread(reload_references, new_world)
+        if reloaded is not new_world:
+            set_world(request, reloaded)
+            # Previewed against the old files.
+            state.ini_staged = None
     return _to_response(
         new_world.config,
         restart_required=_restart_required(request),

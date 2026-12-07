@@ -356,3 +356,41 @@ describe("useConfigPatch sends one save at a time", () => {
     expect(seen).toEqual(["dark", "light"]);
   });
 });
+
+// mame-curator-1257: the server reads a new listxml or reference INI on the save.
+describe("useConfigPatch after a save naming a new reference file", () => {
+  function client() {
+    const qc = new QueryClient();
+    qc.setQueryData(["games", "anything"], { total: 0 });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+    );
+    return { qc, wrapper };
+  }
+
+  it.each([
+    ["listxml", "/mame/listxml.xml"],
+    ["listxml", null],
+    ["catver", "/ini/catver.ini"],
+    ["series", "/ini/series.ini"],
+  ])(
+    "refreshes everything when paths.%s is saved as %s",
+    async (name, value) => {
+      server.use(http.patch("/api/config", () => HttpResponse.json(config)));
+      const { qc, wrapper } = client();
+      const { result } = renderHook(() => useConfigPatch(), { wrapper });
+      result.current.mutate({ paths: { [name]: value } } as never);
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+      expect(qc.getQueryState(["games", "anything"])?.isInvalidated).toBe(true);
+    },
+  );
+
+  it("refreshes nothing extra when another path is saved", async () => {
+    server.use(http.patch("/api/config", () => HttpResponse.json(config)));
+    const { qc, wrapper } = client();
+    const { result } = renderHook(() => useConfigPatch(), { wrapper });
+    result.current.mutate({ paths: { dest_roms: "/roms" } } as never);
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(qc.getQueryState(["games", "anything"])?.isInvalidated).toBe(false);
+  });
+});
