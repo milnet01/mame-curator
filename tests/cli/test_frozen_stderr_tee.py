@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import io
 import sys
+from collections.abc import Iterator
 from pathlib import Path
+from typing import TextIO
 
 import pytest
 
@@ -17,10 +19,22 @@ from mame_curator import main as main_mod
 
 
 @pytest.fixture
-def log_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def log_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     path = tmp_path / "logs" / "mame-curator.log"
     monkeypatch.setattr(main_mod, "user_log_path", lambda: path)
-    return path
+    # mame-curator-1289: a real run keeps the log open until it exits. pytest
+    # swaps stderr back before teardown, so each log is kept here to close.
+    logs: list[TextIO] = []
+    real_tee = main_mod._Tee
+
+    def recording_tee(console: TextIO | None, log: TextIO) -> main_mod._Tee:
+        logs.append(log)
+        return real_tee(console, log)
+
+    monkeypatch.setattr(main_mod, "_Tee", recording_tee)
+    yield path
+    for log in logs:
+        log.close()
 
 
 def test_source_tree_run_keeps_plain_stderr(

@@ -209,23 +209,26 @@ def _stream_machines(xml_path: Path, *, source: Path) -> dict[str, Machine]:
     machines: dict[str, Machine] = {}
     seen_unknown_statuses: set[str] = set()
     try:
-        for _event, elem in etree.iterparse(
-            str(xml_path),
-            events=("end",),
-            tag="machine",
-            **HARDENED_ITERPARSE_KWARGS,
-        ):
-            machine = _machine_from_element(elem, seen_unknown_statuses)
-            if machine.name in machines:
-                raise DATError(f"duplicate machine name: {machine.name}", path=source)
-            machines[machine.name] = machine
-            # Canonical lxml fast-iter cleanup: clear() empties the element's children
-            # but doesn't detach it from the parent <datafile>, so the spine accumulates
-            # empty <machine> siblings throughout the parse — defeating streaming on a
-            # 43k-machine DAT. Detaching previous siblings keeps memory bounded to ~1.
-            elem.clear()
-            while elem.getprevious() is not None:
-                del elem.getparent()[0]
+        # mame-curator-1289: opened here, not by iterparse, so a parse that
+        # raises part-way still closes the file.
+        with xml_path.open("rb") as xml_file:
+            for _event, elem in etree.iterparse(
+                xml_file,
+                events=("end",),
+                tag="machine",
+                **HARDENED_ITERPARSE_KWARGS,
+            ):
+                machine = _machine_from_element(elem, seen_unknown_statuses)
+                if machine.name in machines:
+                    raise DATError(f"duplicate machine name: {machine.name}", path=source)
+                machines[machine.name] = machine
+                # Canonical lxml fast-iter cleanup: clear() empties the element's children
+                # but doesn't detach it from the parent <datafile>, so the spine accumulates
+                # empty <machine> siblings throughout the parse — defeating streaming on a
+                # 43k-machine DAT. Detaching previous siblings keeps memory bounded to ~1.
+                elem.clear()
+                while elem.getprevious() is not None:
+                    del elem.getparent()[0]
     except DATError as exc:
         # mame-curator-1236: a machine's own fault is raised without a path.
         if exc.path is not None:
@@ -234,9 +237,9 @@ def _stream_machines(xml_path: Path, *, source: Path) -> dict[str, Machine]:
     except etree.XMLSyntaxError as exc:
         raise DATError(f"XML parse failed: {exc}", path=source) from exc
     except OSError as exc:
-        # FP04 A3: iterparse opens the file lazily on first __next__ — OSError
-        # (file disappeared race, EIO, perms revoked between exists() and read)
-        # would otherwise propagate raw past the CLI's ParserError catch.
+        # FP04 A3: an OSError from opening or reading (file disappeared race,
+        # EIO, perms revoked between exists() and read) would otherwise
+        # propagate raw past the CLI's ParserError catch.
         raise DATError(f"failed to read DAT XML: {exc}", path=source) from exc
     if not machines:
         raise DATError(

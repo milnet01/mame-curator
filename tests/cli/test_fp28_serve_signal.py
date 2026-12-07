@@ -83,7 +83,8 @@ def test_serve_returns_130_on_keyboard_interrupt(tmp_path: Path) -> None:
     # untrusted input here and the partial path is the canonical install
     # invocation. Threat-model: this test runs inside the project's own
     # test suite against the same `mame-curator` the developer just built.
-    proc = subprocess.Popen(  # noqa: S603
+    # mame-curator-1289: the with block closes the output pipes.
+    with subprocess.Popen(  # noqa: S603
         [  # noqa: S607
             "mame-curator",
             "serve",
@@ -106,41 +107,40 @@ def test_serve_returns_130_on_keyboard_interrupt(tmp_path: Path) -> None:
         ],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-    )
+    ) as proc:
+        # Wait for port to bind (max ~10 s — server has to parse DAT + INIs).
+        deadline = time.monotonic() + 10.0
+        bound = False
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+                _stdout, stderr = proc.communicate()
+                pytest.fail(
+                    f"server exited before binding "
+                    f"(rc={proc.returncode}); stderr={stderr.decode(errors='replace')!r}"
+                )
+            try:
+                with socket.create_connection(("127.0.0.1", port), timeout=0.5):
+                    bound = True
+                    break
+            except OSError:
+                time.sleep(0.1)
 
-    # Wait for port to bind (max ~10 s — server has to parse DAT + INIs).
-    deadline = time.monotonic() + 10.0
-    bound = False
-    while time.monotonic() < deadline:
-        if proc.poll() is not None:
-            _stdout, stderr = proc.communicate()
-            pytest.fail(
-                f"server exited before binding "
-                f"(rc={proc.returncode}); stderr={stderr.decode(errors='replace')!r}"
-            )
+        if not bound:
+            proc.kill()
+            proc.wait()
+            pytest.fail("server did not bind to port within deadline")
+
+        proc.send_signal(signal.SIGINT)
         try:
-            with socket.create_connection(("127.0.0.1", port), timeout=0.5):
-                bound = True
-                break
-        except OSError:
-            time.sleep(0.1)
+            proc.wait(timeout=5.0)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+            pytest.fail("server did not exit within deadline after SIGINT")
 
-    if not bound:
-        proc.kill()
-        proc.wait()
-        pytest.fail("server did not bind to port within deadline")
-
-    proc.send_signal(signal.SIGINT)
-    try:
-        proc.wait(timeout=5.0)
-    except subprocess.TimeoutExpired:
-        proc.kill()
-        proc.wait()
-        pytest.fail("server did not exit within deadline after SIGINT")
-
-    assert proc.returncode == 130, (
-        f"FP28 D1 — expected exit 130 (POSIX Ctrl-C convention), got {proc.returncode}"
-    )
+        assert proc.returncode == 130, (
+            f"FP28 D1 — expected exit 130 (POSIX Ctrl-C convention), got {proc.returncode}"
+        )
 
 
 def test_serve_does_not_swallow_unknown_exception(tmp_path: Path) -> None:
