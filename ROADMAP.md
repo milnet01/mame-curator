@@ -3152,7 +3152,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   ship with the next tagged release. Key commits: 3166663, 14b82db,
   93887bd, eb90b24, ec22b32, ecdf612.
 
-- 📋 [mame-curator-1121] **Check CI after ubuntu-latest moves to Ubuntu 26 on 2026-10-19.**
+- ✅ [mame-curator-1121] **Check CI after ubuntu-latest moves to Ubuntu 26 on 2026-10-19.**
   Every ubuntu-latest job in ci.yml carries a GitHub notice: "The
   ubuntu-latest label will migrate to Ubuntu 26 beginning October 19,
   2026" (actions/runner-images#14748). After that date, confirm the first
@@ -3170,6 +3170,9 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   2026-10-30: CI on c8cfdc7 (v1.4.1) was green, and its ubuntu-latest
   log still reads "Image: ubuntu-24.04", so the move to 26 has still not
   reached this repo. Re-check the image line on a later run.
+  2026-12-07: CI on 2b00882 was green on all 8 jobs, and both
+  ubuntu-latest jobs' "Set up job" log reads "Image: ubuntu-26.04"
+  (Python 3.12 and 3.13). The move to 26 has landed; no pin needed.
   **Layman:** GitHub is upgrading the Linux computers that test this app; after that date, check the tests still pass.
   Kind: chore.
   Source: in-session-2026-09-28 (CI annotations on run for b5d9ea9).
