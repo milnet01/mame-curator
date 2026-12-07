@@ -5237,13 +5237,16 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: gate-run-mame-curator-1234-2026-11-18.
   Lanes: frontend.
 
-- 📋 [mame-curator-1264] **Cut the frontend test suite's time spent rebuilding its test page.**
+- ✅ [mame-curator-1264] **Cut the frontend test suite's time spent rebuilding its test page.**
   npx vitest run on 2026-11-18 (tree 1ed8a3e) reported: jsdom was
   created 103 times, 124.78s total, 33% of tracked time. Vitest
   suggests pool: 'vmThreads' (keeps per-file isolation) or
   isolate: false in frontend/vitest.config.ts. Measure the suite's
   time before and after, and check no test starts depending on
   another's leftovers (localStorage, msw handlers, module mocks).
+  Shipped 2026-12-07 in f8077aa: pool vmThreads, with web stream globals
+  for MSW and the suite's TZ fixed to Pacific/Auckland. Quiet-slot A/B:
+  forks 31.2s/33.7s, vmThreads 13.4s/13.2s; 991 passed.
   **Layman:** The screen tests spend about a third of their time setting up a fake browser over and over; set it up less often so checks finish sooner.
   Kind: perf.
   Source: gate-run-mame-curator-1234-2026-11-18.
@@ -5684,7 +5687,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: user decision 2026-12-05 on lane 11 question.
   Lanes: frontend.
 
-- 📋 [mame-curator-1289] **Close the files the DAT parser and three frozen-run tests leave open.**
+- ✅ [mame-curator-1289] **Close the files the DAT parser and three frozen-run tests leave open.**
   A full pytest run with -W default on 2026-12-05 (tree 6db3a67's parent)
   printed 20 ResourceWarnings that the default run hides:
   - parser/dat.py lines 218 and 220: the BufferedReader parse_dat opens
@@ -5695,6 +5698,10 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   - two unclosed fds (12, 14) reported from _pytest/python.py.
   Find each owner, close it (a with block or a fixture teardown), and
   show the run clean with -W error::ResourceWarning.
+  Shipped 2026-12-07 in a584e50: parse_dat opens the XML in a with
+  block; the tee tests close their log; the serve-signal test's Popen
+  runs in a with block (the fds 12 and 14). Full pytest with -W
+  error::ResourceWarning: 1961 passed.
   **Layman:** With every warning turned on, the test run reports files left open; close them so no file stays locked.
   Kind: test.
   Source: gate-warning 2026-12-05 (full pytest with -W default, mame-curator-1266).
