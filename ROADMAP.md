@@ -5221,7 +5221,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: close-findings mame-curator-1237 CR-01-2, 2026-11-18.
   Lanes: frontend, api.
 
-- 📋 [mame-curator-1263] **Clear the lint warning on the folder list's windowed rows.**
+- ✅ [mame-curator-1263] **Clear the lint warning on the folder list's windowed rows.**
   npm run lint on 2026-11-18 (tree 1ed8a3e) warned once:
   frontend/src/components/settings/FsEntryList.tsx, WindowedRows,
   react-hooks/incompatible-library: TanStack Virtual's useVirtualizer
@@ -5230,6 +5230,8 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   warning; find out why first. Then either opt the component out of
   the compiler with a reason, or restructure, and show the folder
   list still redraws as it scrolls.
+  Shipped 2026-12-07 in 5354fc2: FsEntryList added to the eslint
+  exemption LibraryGrid already had (allowlist-002); lint 1 warning → 0.
   **Layman:** A checking tool warns that one part of the folder picker may show out-of-date rows; settle it so the warning goes.
   Kind: fix.
   Source: gate-run-mame-curator-1234-2026-11-18.
