@@ -5179,7 +5179,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: build-mame-curator-1253-2026-11-15.
   Lanes: frontend.
 
-- 📋 [mame-curator-1257] **A new listxml path saved in Settings takes effect only at the next start.**
+- ✅ [mame-curator-1257] **A new listxml path saved in Settings takes effect only at the next start.**
   Found building mame-curator-1254. The config save calls replace_world,
   which keeps the old cloneof_map, bios_chain and chd_required;
   build_world reads paths.listxml at start-up only (retry_setup also
