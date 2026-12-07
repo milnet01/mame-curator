@@ -2,6 +2,11 @@ import { defineConfig, configDefaults } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
+// mame-curator-1264: the time zone belongs to the whole process, so a test
+// cannot switch it under pool "vmThreads". Every test runs in Auckland,
+// UTC+12 or +13, where the local date often differs from UTC's.
+process.env.TZ = "Pacific/Auckland";
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
@@ -9,8 +14,11 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
+    // mame-curator-1264: builds jsdom once per worker, not once per file;
+    // each file still runs in its own context.
+    pool: "vmThreads",
     globals: true,
-    setupFiles: ["./src/test/setup.ts"],
+    setupFiles: ["./vitest.vm-globals.ts", "./src/test/setup.ts"],
     css: true,
     // FP11 § I2: spread Vitest's defaults so editor temp dirs and
     // build configs stay excluded; add `e2e/**` so Playwright's

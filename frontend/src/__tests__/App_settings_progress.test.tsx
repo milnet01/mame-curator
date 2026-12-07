@@ -133,8 +133,8 @@ describe("Settings backup export", () => {
   });
 
   it("names the file by the user's own date and time, not UTC", async () => {
-    // Auckland is UTC+12 in May, so the local date differs from UTC's.
-    vi.stubEnv("TZ", "Pacific/Auckland");
+    // The suite runs in Auckland (vitest.config.ts), UTC+12 in May, so the
+    // local date differs from UTC's.
     server.use(
       http.post("/api/config/export", () =>
         HttpResponse.json({
