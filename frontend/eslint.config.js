@@ -52,7 +52,10 @@ export default defineConfig([
   // emits an "incompatible library" warning every render. Library-by-
   // design, not a project defect (audit-allowlist.md § allowlist-002).
   {
-    files: ["src/components/library/LibraryGrid.tsx"],
+    files: [
+      "src/components/library/LibraryGrid.tsx",
+      "src/components/settings/FsEntryList.tsx",
+    ],
     rules: {
       "react-hooks/incompatible-library": "off",
     },

@@ -90,9 +90,9 @@ Do not delete revoked entries — the history is the value.
 
 - **Status:** active
 - **Tool / rule:** eslint `react-hooks/incompatible-library` (FP11 closing /audit, 2026-05-02).
-- **Location:** `frontend/src/components/library/LibraryGrid.tsx` (`useVirtualizer({ ... })`).
+- **Location:** `frontend/src/components/library/LibraryGrid.tsx` and `frontend/src/components/settings/FsEntryList.tsx` (`useVirtualizer({ ... })`).
 - **Why this is a false positive:** the lint rule warns that `@tanstack/react-virtual`'s `useVirtualizer` returns functions that cannot be safely memoized by the React Compiler. This is documented and intentional behaviour of the library — every grid + list virtualizer has the same shape (the returned `getVirtualItems()` is intentionally non-stable so consumers re-render on scroll). The warning is a generic library-compat advisory, not a project-level defect; the spec mandates `@tanstack/react-virtual` (P06-frontend-mvp.md § Toolchain).
-- **Suppression applied:** none — the rule emits only a `warning`, not an `error`, and is correct to surface as a project-onboarding hint. Future contributors who pipe values from the virtualizer through a `useMemo`-d child should heed the warning; the audit-fold check should pre-discard it.
+- **Suppression applied:** the rule is off for these files only, in `frontend/eslint.config.js`. The build does not run the React Compiler, so the skipped memoisation changes nothing at runtime. A new file that calls `useVirtualizer` must be added there, and must not pass the virtualizer's functions to a memoised child.
 - **Logged:** 2026-05-02
 - **Confirmed by phase:** FP11.
 
