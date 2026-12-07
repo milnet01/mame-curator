@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-07 Fixed — Copies and downloads on Windows survive a virus scan (mame-curator-1287)
+
+- **On Windows, copying a game, saving a picture, downloading an INI file or snap pack, and downloading an app update no longer fail just because a virus scanner or the search indexer looked at the new file at that moment. They wait briefly and try again, as saving your settings already did.**
+
 ### 2026-12-05 Fixed — Your game list moves with a new copy folder (mame-curator-1288)
 
 - **Choosing a new copy folder in the guide, on its "Copy them here?" step or under Settings → Folders, now moves the game list (playlist) with it when the list sat in the old folder, as the setup wizard already did. A game list you keep somewhere else, such as RetroArch's own playlists folder, stays where it is.**

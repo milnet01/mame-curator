@@ -2,7 +2,8 @@
 
 Every write goes to a unique `.tmp` sibling, is fsynced, given its mode, then
 renamed over the target. Writers that stream a large body in chunks (the
-copy, downloads, the media caches, updates) keep their own tmp and rename.
+copy, downloads, the media caches, updates) keep their own tmp and rename it
+with `replace_retrying`.
 """
 
 from __future__ import annotations
@@ -54,7 +55,7 @@ def atomic_write_bytes(path: Path, data: bytes, *, mode: int = 0o644) -> None:
                     os.fchmod(tmp_handle.fileno(), mode)
         finally:
             tmp_handle.close()
-        _replace(tmp_path, path)
+        replace_retrying(tmp_path, path)
         fsync_parent_dir(path)  # makes the rename survive a power cut
         completed = True
     finally:
@@ -78,7 +79,7 @@ def replace_keeping_links(src: Path, dst: Path) -> None:
     """
     target = _resolve(dst)
     try:
-        _replace(src, target)
+        replace_retrying(src, target)
     except OSError as exc:
         if exc.errno != errno.EXDEV:
             raise
@@ -109,7 +110,7 @@ def _resolve(path: Path) -> Path:
         raise OSError(errno.ELOOP, str(exc), str(path)) from exc
 
 
-def _replace(src: Path, dst: Path) -> None:
+def replace_retrying(src: Path, dst: Path) -> None:
     """``os.replace``, retried briefly on Windows while another program holds the file."""
     delays = _REPLACE_RETRY_DELAYS_S if sys.platform == "win32" else ()
     for delay in delays:

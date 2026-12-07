@@ -25,7 +25,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-from mame_curator._atomic import fsync_parent_dir
+from mame_curator._atomic import fsync_parent_dir, replace_retrying
 from mame_curator._http import BodyTooLarge, BodyTooSlow, refused_scheme, stream_capped
 
 logger = logging.getLogger(__name__)
@@ -224,7 +224,7 @@ async def download_into(
             raise MediaFetchError(f"empty body for {url!r}")
         if check is not None:
             check(tmp.read_bytes())
-        os.replace(tmp, path)
+        replace_retrying(tmp, path)
         kept = True
         fsync_parent_dir(path)
         return True

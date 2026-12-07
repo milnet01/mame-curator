@@ -29,7 +29,7 @@ primitive (sha256-verified, atomic, retrying — see "Out of scope"); this
 module owns only the *what to fetch / where to put it / how to report it*
 layer.
 
-Layering: `updates/ ← parser/ + downloads.py + _resources.py` (no other
+Layering: `updates/ ← parser/ + downloads.py + _atomic.py + _resources.py` (no other
 internal deps). `updates/app.py` never imports `api/`: the route hands it
 the snapshot step as a callable and records the result itself.
 The caller owns the `AsyncClient` lifecycle (project convention — one

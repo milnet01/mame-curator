@@ -25,6 +25,7 @@ from typing import Literal, TypeGuard
 
 import httpx
 
+from mame_curator._atomic import replace_retrying
 from mame_curator._resources import bundle_root
 from mame_curator.downloads import DownloadError, ManualFallback, download
 
@@ -400,7 +401,7 @@ async def download_bundle(
     try:
         if name.endswith(".AppImage"):
             partial.chmod(0o755)
-        os.replace(partial, dest)
+        replace_retrying(partial, dest)
     except OSError as e:
         # CR-04-10, INV-9: every failure leaves no file.
         with contextlib.suppress(OSError):

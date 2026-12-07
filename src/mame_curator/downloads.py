@@ -32,7 +32,7 @@ from pathlib import Path
 
 import httpx
 
-from mame_curator._atomic import fsync_parent_dir
+from mame_curator._atomic import fsync_parent_dir, replace_retrying
 from mame_curator._http import ALLOWED_URL_SCHEMES, BodyTooLarge, refused_scheme, stream_capped
 
 logger = logging.getLogger(__name__)
@@ -206,7 +206,7 @@ async def download(
                     break
 
             try:
-                os.replace(tmp, dest)
+                replace_retrying(tmp, dest)
             except OSError as e:
                 # CR-03-11c: the caller is promised a path or a ManualFallback.
                 last_error = f"{type(e).__name__}: {e}"

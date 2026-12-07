@@ -33,7 +33,7 @@ filter/    ← parser/
 copy/      ← parser/ + filter/
 api/       ← all of the above
 media/     ← parser/
-updates/   ← parser/ + downloads.py + _resources.py
+updates/   ← parser/ + downloads.py + _atomic.py + _resources.py
 cli/       ← parser/ + filter/ + copy/ + api/
 main.py    ← wires everything together
 frontend/  ← React/Vite SPA, separate JS tree

@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import contextlib
 import logging
-import os
 import re
 import shutil
 import zipfile
@@ -29,6 +28,7 @@ from pathlib import Path
 
 import httpx
 
+from mame_curator._atomic import replace_retrying
 from mame_curator.downloads import ManualFallback, download
 
 logger = logging.getLogger(__name__)
@@ -256,7 +256,7 @@ def _extract_pack(pack_path: Path, snap_dir: Path, *, force: bool) -> tuple[int,
             try:
                 with zf.open(info) as src, part.open("wb") as dst:
                     shutil.copyfileobj(src, dst)
-                os.replace(part, dest)
+                replace_retrying(part, dest)
             except BaseException:
                 with contextlib.suppress(OSError):
                     part.unlink(missing_ok=True)

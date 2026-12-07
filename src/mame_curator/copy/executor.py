@@ -10,7 +10,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
-from mame_curator._atomic import fsync_file, fsync_parent_dir
+from mame_curator._atomic import fsync_file, fsync_parent_dir, replace_retrying
 from mame_curator.copy.errors import CopyExecutionError
 from mame_curator.copy.types import CopyOutcome, CopyOutcomeStatus
 
@@ -112,7 +112,7 @@ def copy_one(
                 total,
                 progress if progress is not None else lambda _done, _total: None,
             )
-            os.replace(tmp, dst)
+            replace_retrying(tmp, dst)
             # FP27 B1: fsync the parent dir so the rename hits the
             # journal — same protocol as `mame_curator._atomic`.
             fsync_parent_dir(dst)
