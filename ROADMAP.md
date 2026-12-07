@@ -5192,7 +5192,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: build-mame-curator-1254-2026-11-15.
   Lanes: api, frontend.
 
-- 📋 [mame-curator-1258] **A commit made in a git worktree runs no pre-commit checks.**
+- ✅ [mame-curator-1258] **A commit made in a git worktree runs no pre-commit checks.**
   core.hooksPath is the relative path .git/hooks. In a linked worktree
   .git is a file, so the path resolves to nothing and git runs no
   pre-commit hook, silently. Seen 2026-11-15: the 1254 commit in
@@ -5200,6 +5200,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   running pre-commit by hand then failed test_ds05_file_size_caps.
   Fix: an absolute hooksPath, or $(git rev-parse --git-common-dir)/hooks.
   Check whether the machine-wide hook installer sets it.
+  f4019bd: absolute core.hooksPath; setup line fixed
   **Layman:** Work done in a side copy of the project skipped the automatic checks, which caught a real problem when run by hand.
   Kind: chore.
   Source: build-mame-curator-1254-2026-11-15.
