@@ -1,7 +1,7 @@
 <!-- ants-spec-format: 1 -->
 # mame-curator-1292 — Let people make their own themes and import them
 
-**Status:** spec draft (2026-12-22).
+**Status:** accepted (2026-12-22).
 **Kind:** feature.
 **Source:** ROADMAP mame-curator-1292 (user, 2026-12-22).
 
@@ -100,7 +100,7 @@ This is also the starter file: the built-in `dark` theme with readable text on r
 
 Every key is required. Unknown and repeated keys are refused. A leading byte order mark is ignored. Text holding U+FFFD, which the browser puts where a file is not UTF-8, is refused before the JSON is read: "Save the file as UTF-8 and try again." Nothing is converted: `#abc`, `red` and `rgb(…)` are refused with an example of the right form.
 
-**Refusal messages** are plain sentences in the error's `detail`. Each names the key and the fix, for example: "card: 'red' is not a colour this app can read. Write it like #ff0000." JSON errors give the line number. At most five problems are listed, and text quoted from the file is cut to 40 characters.
+**Refusal messages** are plain sentences in the error's `detail`. Each names the key and the fix, for example: "card: 'red' is not a colour this app can read. Write it like #ff0000." JSON errors give the line number. At most five problems are listed, all on one line, as `api/spec.md` requires of `detail`. Text quoted from the file is cut to 40 characters and written with Python's `repr`, so it cannot break the line.
 
 **Contrast** is WCAG 2.2's ratio, compared unrounded (Sources: <https://www.w3.org/WAI/WCAG22/Techniques/general/G18> and <https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html>, read 2026-12-22).
 
@@ -121,7 +121,7 @@ Every key is required. Unknown and repeated keys are refused. A leading byte ord
 ### 4.3 Storage and choice
 
 - **`data/themes.json`** holds `{"themes": {"<id>": <theme>}}`, each theme in §4.2's shape. An id is 16 lower-case hex digits made by the server. No name or path is built from the file's text.
-- **Loading** follows `load_pictures`: a missing or unreadable file means no themes, with a WARNING. One invalid entry is skipped with a WARNING; the others load. `WorldState.themes` holds the result.
+- **Loading** follows `load_pictures`: a missing file means no themes, silently; an unreadable or invalid one means no themes, with a WARNING. One invalid entry is skipped with a WARNING; the others load. `WorldState.themes` holds the result.
 - **Saving** snapshots the current file, then writes it atomically, as `write_pictures` does. At most 50 themes; one more is refused as `theme_invalid`, saying to delete one first.
 - **`ui.custom_theme: str | None = None`** is a new config key holding the chosen id. `ui.theme` keeps its list. An id with no theme is not an error.
 - Choosing an imported theme saves `{custom_theme: id, theme: base}`. Choosing a built-in saves `{custom_theme: null, theme: name}`. So a missing theme, or going back to v1.4.x, shows Dark or Light to match the theme's `base`. This replaces "always fall back to Dark", which would turn a light theme dark.
@@ -191,13 +191,13 @@ Rules for the bar:
 - It is a labelled, non-modal dialog above everything else, so the user can visit other pages while it is open. It scrolls inside itself when text is large.
 - Focus moves to **Go back** when it opens, and returns to the control that started it when it closes. Escape inside the bar goes back. The countdown is announced at the start and at 20 seconds, not every second.
 - Time running out, Go back, or reloading the page all restore the saved theme. Starting another preview restarts the bar with that theme.
-- **Keep** stops the clock. For an import it saves the theme, then saves the choice. If either save fails, the saved theme comes back and the error shows on the page.
+- **Keep** stops the clock. For an import it saves the theme, then saves the choice. If the theme save fails, the saved theme comes back. If only the choice save fails, the page shows the choice the server still holds; when the import replaced the theme in use, that is its new version. Either way the error shows on the page.
 
 ### 4.7 Backup and snapshots
 
 - **Snapshots:** `themes.json` joins `persist.user_files`, so restore, update rollback and import cover it. `restore_config_snapshot` reloads it. A snapshot from an older release leaves it alone.
 - **Export:** `ConfigExportBundle` gains an optional `themes`, holding the whole `themes.json` object, only when there are themes. A release without this item refuses a backup with themes, as with `pictures`. v1.4.x refuses every backup from this release anyway, because its import refuses newer config keys, so the exported config keeps `ui.custom_theme`.
-- **Import:** themes in the backup are added; one with the same id replaces. Themes not in the backup stay. An invalid one refuses the whole backup, with nothing written. The limit of 50 applies only to `POST /api/themes`.
+- **Import:** themes in the backup are added under their own ids. One replaces any saved theme with the same id or, ignoring case, the same name, so names stay unique and the backup's own choice still finds its theme. Every other theme stays. An invalid one refuses the whole backup, with nothing written. The limit of 50 applies only to `POST /api/themes`.
 
 ### 4.8 Build slices
 
@@ -216,13 +216,13 @@ Each slice ships alone and leaves the app working. A frontend change includes it
 - **INV-2** — The red button draws `destructive-foreground` on unfaded `destructive`, and that pair is at least 4.5:1 in `dark`, `pacman` and `sf2`.
   *Test:* same file: the button's classes, and the ratio computed from `index.css`.
   *Breaks when:* `text-white` or `/60` returns, or one of the three values reverts.
-- **INV-3** — Trust boundary: only a file meeting every rule in §4.2's table is accepted, and each refusal is a 422 `theme_invalid` whose `detail` is §4.2's message.
+- **INV-3** — Trust boundary: only a file meeting every rule in §4.2 is accepted, and each refusal is a 422 `theme_invalid` whose `detail` is §4.2's message.
   *Test:* `tests/api/test_mame_curator_1292_theme_file.py`, one case per rule, including a CSS string as a colour, a repeated key, a newer `format`, a U+FFFD in the name, deeply nested JSON and an over-size file.
   *Breaks when:* a value such as `red;}body{` passes, or a bad file gives a 500.
 - **INV-4** — The colour names are the same in the server, `schemas.ts` and every theme block of `index.css`.
   *Test:* same file, reading both frontend files.
   *Breaks when:* a colour is added to one place only.
-- **INV-5** — `foreground` on `background` under 3:1 is refused. Every other listed pair under 4.5:1 gives one warning and still imports. The starter file gives none.
+- **INV-5** — `foreground` on `background` under 3:1 is refused. Any listed pair under 4.5:1 that is not refused, that one included, gives one warning and still imports. The starter file gives none.
   *Test:* same file: one case each side of both limits, and one failing case per pair.
   *Breaks when:* a pair is missing from the check, or a ratio is rounded before it is compared.
 - **INV-6** — `check` writes nothing. A save writes `themes.json` under a server-made id after snapshotting the old file, and a same-name save keeps the id.
@@ -234,7 +234,7 @@ Each slice ships alone and leaves the app working. A frontend change includes it
 - **INV-8** — v1.4.x, which has no `custom_theme`, still loads the config.
   *Test:* same file: every config this item writes has a `ui.theme` from the six-name list. `test_mame_curator_1131_unknown_config_keys.py` already covers the dropped key.
   *Breaks when:* an id is written to `ui.theme`.
-- **INV-9** — Export holds `themes` exactly when there are some. Import adds them and deletes none. An invalid one changes no file. Restore returns the snapshot's themes.
+- **INV-9** — Export holds `themes` exactly when there are some. Import adds or replaces them and leaves every other theme. An invalid one changes no file. Restore returns the snapshot's themes.
   *Test:* `tests/api/test_mame_curator_1292_backup.py`.
   *Breaks when:* a backup from an earlier release clears the user's themes.
 - **INV-10** — An imported theme sets every colour and the radius on `<html>`. A built-in chosen afterwards leaves none of them and keeps the text size.
@@ -243,7 +243,7 @@ Each slice ships alone and leaves the app working. A frontend change includes it
 - **INV-11** — With no theme for the chosen id, or a failed theme list, the page shows `ui.theme`.
   *Test:* same file.
   *Breaks when:* the page waits for ever or shows no theme.
-- **INV-12** — A preview sends no save until **Keep**. Time out, **Go back** and Escape each restore the saved theme and return focus. A failed save restores it too.
+- **INV-12** — A preview sends no save until **Keep**. Time out, **Go back** and Escape each restore the saved theme and return focus. A failed theme save restores it too. After a failed choice save the page shows the choice the server holds.
   *Test:* `frontend/src/components/layout/__tests__/ThemePreviewBar.test.tsx`, with fake timers and recorded requests.
   *Breaks when:* the choice is saved on pick, or the timer dies on a page change.
 - **INV-13** — The bar's colours, focus outline included, do not depend on the previewed theme.
@@ -257,7 +257,7 @@ Each slice ships alone and leaves the app working. A frontend change includes it
 
 - **The user picks the wrong file**, such as a Backup: it has no `format`, so the answer is "This is not a MAME Curator theme file."
 - **The file is saved in another encoding:** the browser reads files as UTF-8 (Source: <https://developer.mozilla.org/en-US/docs/Web/API/Blob/text>, read 2026-12-22), so any other encoding's accented letters arrive as U+FFFD and the file is refused (§4.2). The Help page says to save as UTF-8.
-- **The theme is saved but the choice is not** (a games folder is missing, so `patch_config` refuses): the theme stays in the list, unused, and the error shows.
+- **The theme is saved but the choice is not** (a games folder is missing, so `patch_config` refuses): the theme stays in the list and the error shows. It is unused, unless it replaced the theme in use.
 - **The theme in use is deleted, here or in another tab:** the page shows its base.
 - **A damaged `themes.json` is followed by an import:** the snapshot taken first keeps the damaged file when it can be read.
 
