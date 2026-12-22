@@ -28,11 +28,11 @@ Decided by the user, 2026-12-22:
 - The first version is file-based, with a Help page as the guide. An in-app editor is a later item.
 - An import whose main text is nearly invisible is refused, saying what to fix. Any other hard-to-read pair imports with a warning.
 
-Recommended by this spec, not yet confirmed by the user:
+Confirmed by the user, 2026-12-22:
 
-- "Main text" is `foreground` on `background`. "Nearly invisible" is under 3:1 (§4.2, §15).
-- Three built-in themes get black text on red buttons (§4.1, §15).
-- Importing a theme with the name of one already saved replaces it, after the preview says so. Editing a file means importing it many times, and each import would otherwise leave a copy.
+- "Main text" is `foreground` on `background`. "Nearly invisible" is under 3:1 (§4.2).
+- Three built-in themes get black text on red buttons (§4.1).
+- Importing a theme, or a backup holding one, replaces a saved theme of the same name. A theme file's preview says so first; a backup import does not ask. Editing a file means importing it many times, and each import would otherwise leave a copy.
 
 ## 4. Design
 
@@ -320,5 +320,4 @@ A MINOR release: one optional config key, one new data file, one optional backup
 
 ## 15. Open questions
 
-1. **How faint may main text be before the app refuses the theme?** Recommended: under 3:1, about the grey `#949494` on white. A lower limit lets in fainter themes, and their focus outline would be hard to find.
-2. **May Dark, Pac-Man and SF2 show black words on their red buttons?** Recommended: yes. White there is too faint once the button is drawn in its true red.
+None. The user settled the last three on 2026-12-22 (§3).
