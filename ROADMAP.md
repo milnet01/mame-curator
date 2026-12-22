@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: mame-curator=1293 -->
+<!-- ants-roadmap-id-high-water: mame-curator=1294 -->
 
 <!-- mame-roadmap-format: 1 -->
 
@@ -2688,6 +2688,11 @@ P14 (per-game review state).
   in Chromium, so the games now keep at least 60% of the window height
   with the cart open. Not run: a real screen reader, browsers other than
   Chromium.
+  2026-12-22, from verify-delivery before 1.5.0: straight after setup the
+  guide offered every version of every game, because setup never asks for
+  the listxml or the reference INIs. The user chose to have the guide say
+  what is missing. Built as notes on the affected steps, a BIOS line on
+  Check and a section in Help.
   **Layman:** The Library page shows too much at once and gives no starting point. Add step-by-step guidance so a partially sighted user knows what to do first.
   Kind: accessibility.
   Source: user-2026-10-30.
@@ -2918,6 +2923,27 @@ P14 (per-game review state).
   Kind: ux.
   Source: measured-2026-12-22.
   Lanes: cli, api, tests, docs.
+
+- 📋 [mame-curator-1294] **Smooth the rough edges found walking the setup wizard and guide.**
+  Seen by verify-delivery on 2026-12-22; none blocks 1.5.0.
+  - Leaving setup part-way opens a Library that says "No games match your
+    filters". The cause is unfinished setup, not filters (emptyTitle).
+  - "Which type?" is one alphabetical list of hundreds of buttons,
+    including calculators and slot machines.
+  - "Stop the copy?" is in small text while the guide around it is large.
+  - Without a listxml, a finished copy lists one BIOS warning per game,
+    which is one line for each of thousands of games.
+  2026-12-22, from the review of the guide's missing-file notes:
+  - A reference INI that exists but cannot be read gets no note, because
+    /api/setup/check only says whether the file exists. Report what loaded.
+  - A listxml moved after start-up is called missing, though its data is
+    still in use until a restart.
+  - The Settings guide's language screen says only that no languages are
+    listed, without saying languages.ini is missing.
+  **Layman:** Clearer messages and shorter lists in the first-time setup and the step-by-step guide.
+  Kind: ux.
+  Source: verify-delivery-2026-12-22.
+  Lanes: frontend, api, tests.
 
 ### 📚 Documentation
 

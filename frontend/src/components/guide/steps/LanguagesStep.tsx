@@ -6,7 +6,9 @@
 import { useState } from "react";
 import { GuideStep } from "../GuideStep";
 import { LanguagePicker } from "../LanguagePicker";
+import { MissingFileNote } from "../MissingFileNote";
 import { useConfig, useConfigPatch } from "@/hooks/useConfig";
+import { useMissingFiles } from "@/hooks/useMissingFiles";
 import { apiErrorMessage } from "@/lib/apiErrorToast";
 import { sameLanguages } from "@/lib/languages";
 import { strings } from "@/strings";
@@ -28,6 +30,7 @@ export function LanguagesStep({
   // quiet: the step moves on or says what went wrong, so no toast repeats it.
   const patch = useConfigPatch({ quiet: true });
   const [error, setError] = useState<string | null>(null);
+  const missing = useMissingFiles();
   const filters = config.data?.filters;
 
   const save = (next: string[]) => {
@@ -61,6 +64,7 @@ export function LanguagesStep({
           {apiErrorMessage(config.error)}
         </p>
       )}
+      {missing.languages && <MissingFileNote file="languages" startsOver />}
       {filters && (
         <LanguagePicker
           current={filters.keep_languages}

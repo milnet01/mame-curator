@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { GuideAction } from "../GuideAction";
 import { GuideStep } from "../GuideStep";
 import { useDryRun } from "@/hooks/useDryRun";
+import { useMissingFiles } from "@/hooks/useMissingFiles";
 import { apiErrorMessage } from "@/lib/apiErrorToast";
 import { strings } from "@/strings";
 import type { CopyJobRequest, DryRunReport } from "@/api/types";
@@ -18,7 +19,10 @@ interface CheckStepProps {
 }
 
 /** The report in plain words, and whether a copy could work at all (INV-8). */
-function readReport({ counts, summary }: DryRunReport) {
+function readReport(
+  { counts, summary }: DryRunReport,
+  listxmlMissing: boolean,
+) {
   const newGames = counts.new ?? 0;
   const missing = counts.missing_source ?? 0;
   // On the drive but not in the playlist: Start adds them (mame-curator-1154).
@@ -41,6 +45,8 @@ function readReport({ counts, summary }: DryRunReport) {
     missing > 0 && strings.guide.check.missingSource(missing),
     biosIncluded > 0 && strings.guide.check.bios(biosIncluded),
     biosMissing > 0 && strings.guide.check.biosMissing(biosMissing),
+    // The dry run cannot count what no listxml names, so say so before Start.
+    canStart && listxmlMissing && strings.guide.missing.biosUnknown,
     canStart &&
       Boolean(summary.existing_playlist) &&
       strings.guide.check.existingPlaylist,
@@ -84,7 +90,8 @@ export function CheckStep({
     mutate(request);
   }, [mutate, request]);
 
-  const report = dryRun.data ? readReport(dryRun.data) : null;
+  const missing = useMissingFiles();
+  const report = dryRun.data ? readReport(dryRun.data, missing.listxml) : null;
 
   return (
     <GuideStep

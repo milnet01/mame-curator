@@ -25,6 +25,27 @@ asks these questions again.
 Your RetroArch playlist goes in the folder you copy to, as `mame.lpl`. To
 put it somewhere else, use **Settings**.
 
+## Two extra sets of files
+
+The app works without these, but its choices are much better with them. The
+guide says when one is missing, with a link to the right part of **Settings**.
+
+**The MAME listxml file** tells the app which games are versions of each
+other, which ones do not work yet or need extra disc files, and which BIOS
+files a game needs. It is not the game list you chose in setup. The MAME
+program makes it:
+
+1. Open a terminal (on Windows, a Command Prompt) in the folder MAME is in.
+2. Type `mame -listxml > mame.xml` and press Enter. It can take a minute.
+   On Linux and macOS you may need `./mame` in place of `mame`.
+3. In **Settings → Paths**, choose that file under **MAME listxml file**.
+
+**The reference INI files** are free community lists of each game's type,
+languages and ratings, and of the games for adults. In **Settings → Updates**,
+under **Reference INI files**, press **Preview**, then **Apply**.
+
+Both take effect at once. Then choose **Start here** to go back to the guide.
+
 ## The guide
 
 The first time the app opens, it shows a guide. It asks one question per

@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { GuideAction } from "../GuideAction";
 import { GuideStep } from "../GuideStep";
+import { MissingFileNote } from "../MissingFileNote";
 import { useGames } from "@/hooks/useGames";
+import { useMissingFiles } from "@/hooks/useMissingFiles";
 import { apiErrorMessage } from "@/lib/apiErrorToast";
 import {
   fetchGameNames,
@@ -27,6 +29,7 @@ export function WhatThatFindsStep({
   onNames,
 }: WhatThatFindsStepProps) {
   const navigate = useNavigate();
+  const missing = useMissingFiles();
   const query = guideQueryFor(selection);
   const countQuery = useGames({ ...query, page: 1, pageSize: 1 });
   const [progress, setProgress] = useState<[number, number] | null>(null);
@@ -93,6 +96,7 @@ export function WhatThatFindsStep({
       )}
       {total !== undefined && total > 0 && (
         <>
+          {missing.listxml && <MissingFileNote file="listxml" startsOver />}
           <GuideAction
             primary
             onClick={() => void copyThese()}

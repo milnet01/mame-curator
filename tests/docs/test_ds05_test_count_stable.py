@@ -698,7 +698,8 @@ EXPECTED_PYTEST_DECLARATIONS = 1496
 # Bumped 2026-12-04 (mame-curator-1284): setup wizard Back while busy. 884 → 886.
 # Bumped 2026-12-05 (mame-curator-1288): the playlist moves with the copy folder. 886 → 890.
 # Bumped 2026-12-07 (mame-curator-1257): a reference-file save refreshes the page. 890 → 891.
-EXPECTED_VITEST_DECLARATIONS = 891
+# Bumped 2026-12-22 (mame-curator-1144): the guide names missing files. 891 → 897.
+EXPECTED_VITEST_DECLARATIONS = 897
 
 # Match both ``def test_…`` and ``async def test_…`` so async tests can't
 # be silently dropped by a typo'd import without firing this guard.

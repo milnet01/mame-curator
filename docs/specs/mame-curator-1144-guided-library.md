@@ -1,7 +1,7 @@
 <!-- ants-spec-format: 1 -->
 # mame-curator-1144 — Guide a new or partially sighted user through choosing and copying games
 
-**Status:** shipped (2026-10-30); amended 2026-11-05 (mame-curator-1154: Check offers Start for games on the drive but not in the playlist; §4.4, INV-8, §6); amended 2026-11-10 (mame-curator-1156: simple view's walkthrough, view-button focus and search; text size keeps the place; §4.6, §4.7); amended 2026-11-10 (mame-curator-1216: a Compilations step after the group choice; §4.3, §4.4); amended 2026-11-11 (mame-curator-1217: a Languages step after Compilations; §4.3, §4.4); amended 2026-12-04 (mame-curator-1284: the Where step's save sends only `dest_roms`; §4.4); amended 2026-12-05 (mame-curator-1288: the playlist moves with the folder when it sat in the old one; §4.4).
+**Status:** shipped (2026-10-30); amended 2026-11-05 (mame-curator-1154: Check offers Start for games on the drive but not in the playlist; §4.4, INV-8, §6); amended 2026-11-10 (mame-curator-1156: simple view's walkthrough, view-button focus and search; text size keeps the place; §4.6, §4.7); amended 2026-11-10 (mame-curator-1216: a Compilations step after the group choice; §4.3, §4.4); amended 2026-11-11 (mame-curator-1217: a Languages step after Compilations; §4.3, §4.4); amended 2026-12-04 (mame-curator-1284: the Where step's save sends only `dest_roms`; §4.4); amended 2026-12-05 (mame-curator-1288: the playlist moves with the folder when it sat in the old one; §4.4); amended 2026-12-22 (the guide says which helper files are missing; §4.4).
 **Kind:** accessibility.
 **Source:** ROADMAP mame-curator-1144 (user, 2026-10-30, on the Library page: "I am lost. I don't know where to begin.").
 
@@ -104,6 +104,8 @@ export const GUIDE_SEEN_KEY = "mame-curator:guide-seen:v1";
 
 N and X come from `GET /api/games` `total` and `total_bytes`. A guide query sends only the selection's own filters: a tile's year bounds where the tile's `query` names them, and no year filter otherwise. The Library's default year range never applies, so undated games are included (mame-curator-1150 is the Library's version of this).
 
+**Missing helper files.** Setup does not ask for the listxml or the reference INIs, so the guide says when one is missing, what that changes, and links to the Settings tab that adds it (`MissingFileNote`). `useMissingFiles` reads `GET /api/setup/check`; a listxml that gave no clone data counts as missing, and nothing is called missing before the check answers. The listxml note shows on Which games and beside the count on What that finds. The reference-file note shows on Which games (no catver, languages, bestgames or mature file) and Group or type (no catver). Languages has its own note (no languages file). Past the first step a note also says that opening Settings ends the guide. A note never blocks a step. *Test:* `frontend/src/pages/__tests__/GuidePage_missing_files.test.tsx`.
+
 **Compilations** saves its answer as `filters.drop_multigame` through `useConfigPatch`, as Choose another folder saves its folder, because the server applies it in the filter (`filter/spec.md` Phase A). The group choice is different: it stays in the guide and is sent as `/api/games` parameters. An answer already in use moves on without saving. A save invalidates the `["games"]` queries, so the next step counts again. A save failure stays on the step and shows the reason in a `role="alert"` element. Back from this step goes to the group or type step, or, after "every game", to the first step and unchooses it (mame-curator-1216).
 
 **Languages** saves `filters.keep_languages` the same way, with the same rules: an answer already in use moves on without saving, a save invalidates the `["games"]` queries, and a failure stays on the step with a `role="alert"` element, shown above Done. Each language is a `GuideAction` toggle (`aria-pressed`) marked "Chosen" when ticked; it starts ticked when the config keeps it. Done saves the ticked languages in the list's order; "Keep every language" saves `[]`. Back goes to Compilations. The Settings guide's leave-out topic offers the same screen (mame-curator-1217).
@@ -122,6 +124,7 @@ N and X come from `GET /api/games` `total` and `total_bytes`. A guide query send
 | `counts.missing_source` > 0 | "N could not be found in your ROM folder and will be skipped." | |
 | `counts.bios` less `counts.bios_missing_source`, when > 0 | "N BIOS files these games need will be included." | |
 | `counts.bios_missing_source` > 0 | "N BIOS files these games need are not in your ROM folder, so some games may not run." | |
+| no listxml, or one with no clone data, when Start is offered | "Without the MAME listxml file, the app cannot tell which BIOS files these games need, so some may not run." | Start is still offered |
 | `summary.existing_playlist`, when Start is offered | "These will be added to your existing game list." | |
 | `summary.dest_writable` false | "This folder cannot be written to." | Start is hidden; offers Back |
 | `summary.free_space_gap_bytes` < 0 | "This needs X more free space.", where X is its absolute value | Start is hidden; offers Back |

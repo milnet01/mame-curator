@@ -60,7 +60,17 @@ const gamesPage = (names: string[]) => ({
 function useHandlers(report: Report = {}) {
   const starts: { selected_names: string[] }[] = [];
   server.use(
-    http.get("/api/setup/check", () => HttpResponse.json(setupCheckFixture)),
+    // A listxml in place, or the guide would add its own BIOS warning.
+    http.get("/api/setup/check", () =>
+      HttpResponse.json({
+        ...setupCheckFixture,
+        reference_files: {
+          ...setupCheckFixture.reference_files,
+          listxml: { path: "/ref/mame.xml", exists: true },
+        },
+        cloneof_map_size: 1,
+      }),
+    ),
     http.get("/api/games", ({ request }) => {
       const year = new URL(request.url).searchParams.get("year_min");
       return HttpResponse.json(gamesPage(year ? ["galaga"] : ["pacman"]));

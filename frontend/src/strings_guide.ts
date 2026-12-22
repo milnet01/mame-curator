@@ -50,6 +50,24 @@ export const guideStrings = {
     sameFolder:
       "Please choose a different folder from the one holding your games.",
   },
+  /**
+   * Helper files setup does not ask for. "listxml" and "reference files" match
+   * the Settings labels, so the page each link opens uses the same words.
+   */
+  missing: {
+    listxml:
+      "The MAME listxml file is missing or could not be read. Without it, every version of a game counts as a separate game, and games that do not work may be included. It is not the game list you chose in setup: MAME makes this file, and Help says how.",
+    addListxml: "Add the MAME listxml file",
+    lists:
+      "Some free reference files are missing. They tell the app each game's type, languages and ratings, and which games are for adults. Without them, some choices may find nothing, and adult games may be included.",
+    languages:
+      "The free reference file that lists each game's languages is missing, so there are none to choose from yet.",
+    getLists: "Get the reference files",
+    startsOver:
+      "Opening Settings ends the guide. Choose Start here to begin it again.",
+    biosUnknown:
+      "Without the MAME listxml file, the app cannot tell which BIOS files these games need, so some may not run.",
+  },
   which: {
     heading: "Which games would you like?",
     everything: "The best version of every game",

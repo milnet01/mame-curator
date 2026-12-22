@@ -1,6 +1,8 @@
 import { GuideAction } from "../GuideAction";
 import { GuideStep } from "../GuideStep";
+import { MissingFileNote } from "../MissingFileNote";
 import { useFacets } from "@/hooks/useFacets";
+import { useMissingFiles } from "@/hooks/useMissingFiles";
 import { apiErrorMessage } from "@/lib/apiErrorToast";
 import { strings } from "@/strings";
 
@@ -16,6 +18,7 @@ export function ChooseGroupStep({
   onBack,
   onChoose,
 }: ChooseStepProps & { onChoose: (tileId: string) => void }) {
+  const missing = useMissingFiles();
   return (
     <GuideStep
       heading={strings.guide.chooseGroup.heading}
@@ -24,6 +27,7 @@ export function ChooseGroupStep({
       onBack={onBack}
       exitLabel={strings.guide.exit}
     >
+      {missing.catver && <MissingFileNote file="lists" startsOver />}
       {strings.library.featured.tiles.map((tile) => (
         <GuideAction key={tile.id} onClick={() => onChoose(tile.id)}>
           {tile.title}
@@ -40,6 +44,7 @@ export function ChooseTypeStep({
   onChoose,
 }: ChooseStepProps & { onChoose: (genre: string) => void }) {
   const facets = useFacets();
+  const missing = useMissingFiles();
   const genres = facets.data?.genres ?? [];
   return (
     <GuideStep
@@ -58,6 +63,7 @@ export function ChooseTypeStep({
       {facets.isSuccess && genres.length === 0 && (
         <p className="text-xl">{strings.guide.chooseType.none}</p>
       )}
+      {missing.catver && <MissingFileNote file="lists" startsOver />}
       {genres.map((genre) => (
         <GuideAction key={genre} onClick={() => onChoose(genre)}>
           {genre}

@@ -17,6 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-22 Fixed — The guide says when a helper file is missing (mame-curator-1144)
+
+- **Straight after setup, the guide now says when the MAME listxml file or the free reference files are missing, what that changes, and links to the part of Settings that adds them.**
+  Before, "The best version of every game" could offer every version of a game without a word, some groups and types found nothing, and the check did not say it could not tell which BIOS files your games need.
+
+- **Help → Getting started now says what those files are and how to get them.**
+
 ### 2026-12-22 Fixed — A full disk no longer makes finished work look failed (mame-curator-1291)
 
 - **When the Activity log cannot be written, a finished copy, app update, rollback or INI refresh is no longer reported as failed.**
