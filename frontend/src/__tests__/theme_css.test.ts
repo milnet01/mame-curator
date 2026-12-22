@@ -62,6 +62,34 @@ describe("dark styles (mame-curator-1292 INV-1)", () => {
     expect(compiled).toContain('[data-theme="light"]');
     expect(compiled).not.toContain("prefers-color-scheme");
   });
+
+  it("reach every dark theme and nothing inside a light part", () => {
+    const selector = /@custom-variant\s+dark\s+\(&(.*)\);/.exec(source)?.[1];
+    const page = document.implementation.createHTMLDocument();
+    page.body.innerHTML = '<p></p><div data-theme="light"><b></b></div>';
+    const reached = (theme: string | null, tag: string) => {
+      if (theme === null) page.documentElement.removeAttribute("data-theme");
+      else page.documentElement.setAttribute("data-theme", theme);
+      return page.querySelector(tag)?.matches(`*${selector}`);
+    };
+    expect(reached(null, "p")).toBe(true);
+    expect(reached("neogeo", "p")).toBe(true);
+    expect(reached("neogeo", "b")).toBe(false);
+    expect(reached("light", "p")).toBe(false);
+  });
+});
+
+describe("outline and ghost buttons under the pointer", () => {
+  it("keep the theme's own hover fill, which its hover text is made for", () => {
+    for (const variant of ["outline", "ghost"] as const) {
+      const classes = buttonVariants({ variant }).split(" ");
+      expect(classes).toContain("hover:bg-accent");
+      expect(classes).toContain("hover:text-accent-foreground");
+      expect(
+        classes.filter((name) => name.startsWith(["dark", "hover:"].join(":"))),
+      ).toEqual([]);
+    }
+  });
 });
 
 describe("the red button (mame-curator-1292 INV-2)", () => {

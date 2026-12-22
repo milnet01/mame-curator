@@ -50,6 +50,7 @@ The `:not` part keeps `dark:` styles out of the preview bar (§4.6), which is li
 
 - The `destructive` button becomes `bg-destructive text-destructive-foreground` and loses `dark:bg-destructive/60`.
 - Without the fade, light text on red is about 3.5:1 in `dark` and `pacman` and 4.3:1 in `sf2`. Their `--destructive-foreground` becomes `oklch(0 0 0)`, which gives 5.9, 5.9 and 4.8 (computed from `index.css`, 2026-12-22).
+- The `outline` and `ghost` buttons lose their `dark:hover:` fill. It kept the hover text colour but not its background, about 1.1:1 in `neogeo` and `double_dragon`. The theme's `accent` pair is used instead.
 - `DryRunModal`'s amber warning takes the normal text colour, in medium weight.
 - **Left as they are:** the review icons in `GameCard` (`P14-review-state.md` fixes their colours; shape and label carry the meaning), the amber tint behind `ListxmlBanner` and the `SettingsPage` notice, the dot in `MediaSourceRow` (its label says the same), and the black overlays.
 - **The other weak built-in colours belong to mame-curator-1039:** the green or red main button in `light`, `double_dragon` and `sf2`, and the red button in `light`. This item does not make them worse.

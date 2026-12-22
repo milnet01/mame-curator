@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 2026-12-22 Fixed — Colours follow the app's theme (mame-curator-1292)
 
-- **Colours now follow the app's theme instead of the computer's light or dark setting, and red buttons are easier to read in three themes.** The three are Dark, Pac-Man and Street Fighter II, where the text on a red button is now black. The warning about missing BIOS files before a copy is now in the normal text colour.
+- **Colours now follow the app's theme instead of the computer's light or dark setting.** The words on a red button are now black in Dark, Pac-Man and Street Fighter II, so they are readable whatever the computer is set to. In Neo Geo and Double Dragon, the words on ordinary buttons no longer fade away under the pointer. The warning about missing BIOS files before a copy is now in the normal text colour.
 
 ## [1.5.1] - 2026-12-23
 
