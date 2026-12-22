@@ -2397,6 +2397,9 @@ P14 (per-game review state).
   Dependencies: none.
   User decision (2026-09-28): add all three new themes, Galaga, Donkey
   Kong and CPS-2, alongside the polish pass on the existing four.
+  2026-12-22, seen in a v1.4.1 screenshot and still in the code: the
+  versions panel (AlternativesDrawer.tsx) has no side padding, so the
+  Wikipedia text and the version cards touch the panel's edges.
 
 - ✅ [mame-curator-1010] **P12 — In-app self-update + INI diff-preview UI.**
   App self-update via `updates/app.py` (version compare; snapshot

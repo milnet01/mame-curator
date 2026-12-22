@@ -166,7 +166,7 @@ else
         run_in frontend "Bundle size (size-limit)"  npm run size
         run_in frontend "Vitest"                   npm test
         # Local only (user, 2026-11-11): the browser walk-throughs run here
-        # before every push, not in ci.yml. They use ports 8080 and 4173.
+        # before every push, not in ci.yml. They use ports 18080 and 4173.
         local_only_in frontend "Playwright (local only)" npx playwright test --reporter=line
     fi
 fi

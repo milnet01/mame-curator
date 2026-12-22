@@ -20,6 +20,10 @@ for (const folder of ["source-roms", "dest-roms"]) {
   });
 }
 
+// Not 8080, the app's own default: qBittorrent and other programs use it too,
+// and the suite must never talk to a running app with the user's real data.
+const API_PORT = 18080;
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: false,
@@ -56,18 +60,19 @@ export default defineConfig({
       // config.yaml would silently win, and the suite would assert
       // against the wrong dataset. Always spawn a fresh process
       // pointing at the fixture config.
-      command: `uv run mame-curator serve --config ${fixtureConfig}`,
+      command: `uv run mame-curator serve --config ${fixtureConfig} --port ${API_PORT}`,
       cwd: projectRoot,
-      port: 8080,
+      port: API_PORT,
       reuseExistingServer: false,
       timeout: 30_000,
     },
     {
-      // Preview is reusable — it's deterministic from `frontend/dist/`,
-      // not data-bound.
+      // Not reusable: a preview started by hand passes /api to port 8080,
+      // where the user's own app may be running.
       command: "npm run preview -- --port 4173 --host 127.0.0.1",
       port: 4173,
-      reuseExistingServer: !process.env.CI,
+      env: { MAME_CURATOR_API_TARGET: `http://127.0.0.1:${API_PORT}` },
+      reuseExistingServer: false,
       timeout: 30_000,
     },
   ],
