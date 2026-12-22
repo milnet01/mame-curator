@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-22 Security — Packages with known security holes are updated
+
+- **The packages the app uses to serve its pages, download files and show Help and release notes are updated to versions without known security holes.**
+  These are starlette, anyio, certifi and dompurify. The tools used only to build and check the app are updated too, among them httpx2, httpcore2, filelock, virtualenv, setuptools, cross-spawn and minimatch.
+
 ### 2026-12-22 Fixed — The guide says when a helper file is missing (mame-curator-1144)
 
 - **Straight after setup, the guide now says when the MAME listxml file or the free reference files are missing, what that changes, and links to the part of Settings that adds them.**
