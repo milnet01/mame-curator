@@ -1,33 +1,69 @@
 # MAME Curator
 
-> Curate the best playable arcade games from a MAME ROM set, with a modern web UI.
+> Turns a huge MAME arcade collection into a short list of games worth playing.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-db61a2?logo=GitHub)](https://github.com/sponsors/milnet01)
 
-MAME Curator turns a ~43,000-machine MAME DAT (about 26,000 of those
-are arcade games after BIOS / device / non-arcade entries are dropped)
-into a small, human-usable arcade library: it picks the best version
-of each game from parent/clone groups, lets you override picks through
-a browser UI, and copies the chosen ROMs (plus required BIOSes) to a
-separate destination — leaving the source untouched and writing a
-RetroArch playlist (`mame.lpl`) on the way out.
+MAME is a program that plays old arcade games. A full MAME collection holds
+many copies of the same game, and much that is not a game at all. MAME Curator
+is for anyone who has such a collection and wants only the good games, once
+each. It picks a version of every game, lets you change its choices, and
+copies the games you want into a separate folder, ready for RetroArch (a
+program that plays them). Your original folder is never changed.
 
-![MAME Curator library page](docs/screenshots/library.png)
+It runs on your own computer and you use it in your web browser. It is free.
 
-## Download and run (no install)
+**Get it:** download one file from the
+[Releases page](https://github.com/milnet01/mame-curator/releases/latest) and
+run it. There is nothing else to install.
 
-Releases after 1.3.0 attach a single file per platform to the
-[Releases page](https://github.com/milnet01/mame-curator/releases). Each
-carries its own Python and everything else it needs: nothing else to
-install, no terminal. Run it and MAME Curator opens in your browser. The first-time setup asks
-where your ROMs and DAT are.
+![The MAME Curator library, filtered to Capcom games from 1988 to 2000: a grid of arcade cover art including 1941: Counter Attack, 19XX: The War Against Destiny, Three Wonders, Armored Warriors and Alien vs. Predator, each with its year and publisher. Search and filters are in a left sidebar, featured collections run across the top, and an Add all 93 button is at the foot.](docs/screenshots/library.png)
 
-| Platform | File | How to start it |
+## What you need
+
+- **Your own game files (ROMs).** None are supplied. They must be a
+  "non-merged" set: each game's file holds everything for that game, apart
+  from shared system (BIOS) files.
+- **The matching DAT file**, a list of the games in your set (`.xml` or
+  `.zip`).
+- **Strongly recommended: MAME's own game list**, made with
+  `mame -listxml > mame.xml`. Without it, versions of one game show as
+  separate games, and BIOS files are not copied.
+- A modern web browser.
+
+## Download and start
+
+| Computer | File | How to start it |
 |---|---|---|
-| Linux | `MAME_Curator-<version>-x86_64.AppImage` | Make it executable (`chmod +x`, or Properties → Permissions), then double-click it. |
-| Windows | `MAME_Curator-<version>-x86_64.exe` | Double-click it. It keeps a console window open: that is the server, and closing it stops the app. Windows may show a SmartScreen warning because the file is not code-signed. |
-| macOS (Apple Silicon) | `MAME_Curator-<version>-arm64.dmg` | Open the `.dmg` and drag **MAME Curator** to Applications. The app is not signed, so the first time right-click (or Control-click) it, choose **Open**, then **Open** again. If macOS still refuses, run `xattr -dr com.apple.quarantine "/Applications/MAME Curator.app"`. |
+| Linux (Ubuntu 22.04, Debian 12 or newer) | `MAME_Curator-<version>-x86_64.AppImage` | Allow it to run as a program (Properties → Permissions, or `chmod +x`), then double-click it. |
+| Windows | `MAME_Curator-<version>-x86_64.exe` | Double-click it. It keeps a console window open; closing that window stops the app. The file is not code-signed, so Windows may show a SmartScreen warning. |
+| Mac with Apple Silicon | `MAME_Curator-<version>-arm64.dmg` | Open it and drag **MAME Curator** to Applications. The app is not signed, so the first time, right-click it and choose **Open**. If macOS still refuses, use **Open Anyway** under System Settings → Privacy & Security, or run `xattr -dr com.apple.quarantine "/Applications/MAME Curator.app"`. |
+
+On a Mac with an Intel processor, [run it from the source code](#run-from-the-source-code).
+
+**The first time:**
+
+1. Start the app. It opens in your browser.
+2. In **Settings → Paths**, choose your game folder, your DAT file and the
+   folder to copy to.
+3. Stop the app. On Linux and macOS the download has no window of its own, so
+   stop it from your system monitor, or log out.
+4. Add MAME's game list, if you have it. Version 1.4.1 has no box for it on
+   screen, so open `config.yaml` in a text editor. Under `paths:`, change the
+   line `listxml: null` to this, or add the line if it is not there:
+
+   ```yaml
+     listxml: /full/path/to/mame.xml
+   ```
+
+   Keep the two spaces at the start. The file is in `~/.config/mame-curator/` on Linux,
+   `%LOCALAPPDATA%\mame-curator\` on Windows and
+   `~/Library/Application Support/mame-curator/` on macOS.
+5. Start the app again. Your games appear.
+6. In **Settings → Updates**, under **Reference INI files**, press **Preview**,
+   then **Apply**. These are free community lists (of categories, languages and
+   ratings) that the filters and version picking use.
 
 **If it closes straight away**, the reason is in its log file:
 
@@ -35,134 +71,69 @@ where your ROMs and DAT are.
 - Windows: `%LOCALAPPDATA%\mame-curator\Logs\mame-curator.log`
 - macOS: `~/Library/Logs/mame-curator/mame-curator.log`
 
-## Quickstart (from source)
-
-```bash
-git clone https://github.com/milnet01/mame-curator.git
-cd mame-curator
-./run.sh             # macOS / Linux  —  use run.bat on Windows
-```
-
-`run.sh` checks for Python 3.12+ (and says how to install it if
-missing), installs `uv`, syncs deps, then opens
-[http://127.0.0.1:8080](http://127.0.0.1:8080) in your browser. The first
-time, the browser asks where your ROMs, MAME DAT and destination are, one
-question per screen.
-
-Re-run `./run.sh` anytime — it's idempotent.
-
 ## What it does
 
-- **Reads a MAME non-merged ROM set + DAT XML** (~48 MB / 43k machines
-  streams in ~5 s via `lxml.iterparse`).
-- **Drops non-arcade entries** (BIOSes, devices, computers, console
-  BIOSes, mahjong / casino / mature) using community reference data
-  (`catver.ini`, `languages.ini`, `bestgames.ini`, ...).
-- **Picks the best version** from each parent/clone group via a
-  deterministic rule chain (community ratings → parent over clone →
-  driver status → region → revision → ...).
-- **Lets you override picks** through a browser UI with cover art,
-  screenshots, and side-by-side comparisons of alternative versions.
-- **Saves curation focus as named sessions** (year range + preferred
-  genres / publishers / developers) you can switch between.
-- **Copies the chosen ROMs** (plus required BIOSes) atomically to a
-  separate destination, leaving the source untouched, with a recycle-
-  bin for replaced files.
-- **Writes a RetroArch playlist** (`mame.lpl`) so games show pretty
-  descriptions in RetroArch without renaming files.
-- **Stays local-only** — no telemetry, no analytics, no cloud sync,
-  ever (enforced by `tests/docs/test_no_telemetry.py`).
-
-## Requirements
-
-- **Python ≥ 3.12** — `run.sh` / `run.bat` will tell you where to
-  install it if missing.
-- **A modern web browser** — the SPA is shipped pre-built in
-  `frontend/dist/` so no Node toolchain is needed for end users.
-- **A MAME non-merged ROM set + matching DAT XML** — you supply
-  these. The first-time setup in the browser asks where they are.
-- **(Optional)** the four progettoSnaps reference INIs — fetch them
-  any time after first run with `uv run mame-curator refresh-inis
-  --dest data/ini`.
-
-## Common operations
-
-```bash
-# Refresh the four mandatory progettoSnaps reference INIs
-uv run mame-curator refresh-inis --dest data/ini
-
-# Answer the setup questions in the terminal (overwrites the app's config)
-uv run mame-curator setup --force
-
-# Run the API server explicitly (run.sh does this for you)
-uv run mame-curator serve --port 8080
-
-# CLI dry-run / copy without the UI
-uv run mame-curator filter --dat ... --listxml ... --catver ... --languages ... --bestgames ... --out report.json
-uv run mame-curator copy --dry-run --dat ... --listxml ... --filter-report report.json --source ... --dest ...
-```
-
-These two commands read no config file; every input is a flag.
-[`docs/help/04-command-line.md`](docs/help/04-command-line.md) says where the
-app's own config file is.
-
-## Developer setup
-
-If you want to hack on the SPA itself (HMR, Vite dev server):
-
-```bash
-git clone https://github.com/milnet01/mame-curator.git
-cd mame-curator
-uv sync
-uv run pre-commit install
-( cd frontend && npm install )
-./scripts/dev.sh                  # backend :8080 + Vite :5173 (HMR)
-```
-
-The full local CI gate (must be green on `main`):
-
-```bash
-uv run pytest && uv run ruff check && uv run ruff format --check \
-    && uv run mypy && uv run bandit -c pyproject.toml -r src
-( cd frontend && npx vitest run && npm run build )   # build runs tsc -b
-# ./local-CI.sh runs every check CI runs, in CI's order.
-```
+- **Leaves out what you do not want.** By default: system files and machines
+  that are not games, games that do not yet run properly, games needing disc
+  images (CHD), games with Japanese-only text and adult games. In
+  **Settings → Filters** you can also drop categories (such as casino or
+  mahjong), genres, publishers or years. Several of these rules need MAME's
+  game list and the reference files above.
+- **Picks one version of each game**, going by community ratings, then
+  original over variant, how well it runs, region and revision.
+- **Lets you overrule it.** Click a game to see all its versions and choose
+  another.
+- **Shows cover art and a short Wikipedia summary**, and can use art that
+  ES-DE or RetroArch already downloaded.
+- **Keeps your place.** Mark games as reviewed or skipped, and save a choice of
+  years, genres and makers as a named session.
+- **Copies your games**, with the BIOS files they need. **Dry-run** shows what
+  would happen first. Replaced files go to a recycle folder.
+- **Writes a RetroArch playlist** (`mame.lpl`), so games show their full
+  names. Once RetroArch is set up in Settings, you can launch a game from the
+  app.
 
 ## Screenshots
 
 | | |
 |--|--|
-| ![Alternatives drawer — parent/clone picker](docs/screenshots/alternatives-drawer.png) | ![Filters tab in Settings](docs/screenshots/settings-filters.png) |
-| **Alternatives drawer.** Click any game to inspect parent/clone siblings, see the auto-picked version, and override it with one click. | **Filters.** Toggle which games get dropped before they reach the library — BIOSes, Japanese-only text adventures, mature content, year ranges, specific publishers. |
-| ![Named sessions](docs/screenshots/sessions.png) | _Want more shots?_ |
-| **Sessions.** Save the current filter set as a named session (e.g. `80s shooters`, `co-op only`) and switch between them without losing context. | The capture spec at [`frontend/screenshots/capture.spec.ts`](frontend/screenshots/capture.spec.ts) regenerates everything in `docs/screenshots/` — run `npx playwright test --config screenshots/playwright.config.ts` from `frontend/`. |
+| ![The Alternative versions panel for Street Fighter II: The World Warrior, saying 38 versions in this family, with a Wikipedia summary and a list of versions, including two bootleg sets and the 1991 World release, each with a Use this version button.](docs/screenshots/alternatives-drawer.png) | ![The Settings page on its Filters tab, with switches for what to leave out and boxes for years, categories, genres, publishers and developers.](docs/screenshots/settings-filters.png) |
+| **Versions.** See every version of a game and choose one. | **Filters.** Choose what is left out. |
+| ![The Sessions page with no saved sessions yet and a New session button.](docs/screenshots/sessions.png) | |
+| **Sessions.** Save a selection under a name, such as `80s shooters`. | |
 
-## Project structure
+## Privacy and limits
 
-Layered, acyclic dependency graph:
+- No telemetry, no analytics, no accounts, no cloud sync. The app goes online
+  only to fetch pictures, game summaries and reference files, and to look for
+  updates.
+- It does not supply ROMs.
+- It does not export to LaunchBox or EmulationStation, and does not handle
+  MAME's software lists (console and computer games).
 
+## Coming in the next release
+
+Not in version 1.4.1: setup questions in the browser, one per screen, followed
+by a step-by-step guide from choosing games to a finished copy, and a box for
+MAME's game list in Settings.
+[`CHANGELOG.md`](CHANGELOG.md) lists everything waiting for release.
+
+## Run from the source code
+
+This needs Python 3.12 or newer and git.
+
+```bash
+git clone https://github.com/milnet01/mame-curator.git
+cd mame-curator
+./run.sh             # macOS / Linux; use run.bat on Windows
 ```
-parser/    ← pure, no internal deps           (P01)
-filter/    ← parser/                          (P02)
-copy/      ← parser/ + filter/                (P03)
-api/       ← all of the above                 (P04)
-media/     ← parser/                          (P05)
-frontend/  ← React 19 + Tailwind v4 + shadcn  (P06)
-updates/   ← parser/ + downloads.py           (P07)
-main.py    ← wires everything together
-```
 
-## Project docs
+The script installs what else it needs, then opens the app at
+<http://127.0.0.1:8080>. Run it again whenever you want the app.
 
-- [`ROADMAP.md`](ROADMAP.md) — what shipped + post-v1 backlog.
-- [`CHANGELOG.md`](CHANGELOG.md) — release notes (Keep-a-Changelog).
-- [`CLAUDE.md`](CLAUDE.md) — project rules.
-- [`docs/standards/coding-standards.md`](docs/standards/coding-standards.md)
-  — enforceable code rules.
-- [`docs/glossary.md`](docs/glossary.md) — MAME / Pleasuredome /
-  listxml / BIOS-chain terminology.
-- [`docs/decisions/`](docs/decisions/) — ADRs for non-obvious choices.
-- [`docs/journal/`](docs/journal/) — per-phase shipping journals.
+A fresh copy holds newer code than 1.4.1. It asks the setup questions in the
+browser, and has a box for MAME's game list under **Settings → Paths**.
+[Command-line use](docs/help/04-command-line.md) covers the other commands.
 
 ## Disclaimer
 
@@ -172,12 +143,30 @@ differs from country to country, so check yours. Game names and art
 belong to their owners. MAME Curator is not made by, affiliated with or
 endorsed by the MAME team or any game maker.
 
+## For developers
+
+Issues and pull requests are welcome. [`CONTRIBUTING.md`](CONTRIBUTING.md)
+covers setup, the checks to run and the conventions.
+
+The parts of the code, each depending only on those it names:
+
+```
+parser/    ← pure, no internal deps
+filter/    ← parser/
+copy/      ← parser/ + filter/
+api/       ← all of the above
+media/     ← parser/
+updates/   ← parser/ + downloads.py
+frontend/  ← the React web interface
+main.py    ← wires everything together
+```
+
+- [Developer commands](docs/dev-commands.md)
+- [Coding standards](docs/standards/coding-standards.md)
+- [Decisions](docs/decisions/) and why they were made
+- [Glossary](docs/glossary.md) of MAME terms
+- [Roadmap](ROADMAP.md) and [changelog](CHANGELOG.md)
+
 ## License
 
 [MIT](LICENSE).
-
-## Contributing
-
-Issues and PRs welcome. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the
-local CI gate, TDD policy, commit conventions, and the per-feature `spec.md`
-requirement.
