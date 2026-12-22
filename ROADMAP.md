@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: mame-curator=1292 -->
+<!-- ants-roadmap-id-high-water: mame-curator=1293 -->
 
 <!-- mame-roadmap-format: 1 -->
 
@@ -2400,6 +2400,9 @@ P14 (per-game review state).
   2026-12-22, seen in a v1.4.1 screenshot and still in the code: the
   versions panel (AlternativesDrawer.tsx) has no side padding, so the
   Wikipedia text and the version cards touch the panel's edges.
+  2026-12-22, from the review of mame-curator-1292 slice 1: in SF2 the red
+  button's black text drops to about 4.0:1 while hovered (bg-destructive/90
+  over the page background). At rest it is 4.76:1.
 
 - ✅ [mame-curator-1010] **P12 — In-app self-update + INI diff-preview UI.**
   App self-update via `updates/app.py` (version compare; snapshot
@@ -2879,7 +2882,7 @@ P14 (per-game review state).
   Source: user-2026-12-03.
   Lanes: frontend, api.
 
-- 📋 [mame-curator-1292] **Let people make their own themes and import them.**
+- 🚧 [mame-curator-1292] **Let people make their own themes and import them.**
   User decisions 2026-12-22: a theme is a data file of named colours plus
   corner roundness, never CSS, fonts or pictures. The first version is
   file-based: save a starter file, edit it, import it, with a Help page as
@@ -2895,10 +2898,26 @@ P14 (per-game review state).
   sf2. Some warning and status colours are fixed Tailwind classes that a
   theme cannot change (GameCard, ListxmlBanner, SettingsPage,
   MediaSourceRow, DryRunModal).
+  2026-12-22: spec accepted, docs/specs/mame-curator-1292-importable-themes.md.
+  Slice 1 (colours follow the app's theme) is built on branch spec-1292.
+  The user chose to release the setup wizard and the security updates first,
+  so themes ship in the release after that.
   **Layman:** Make your own colour scheme in a small file, or use one somebody shared, and load it into the app.
   Kind: feature.
   Source: user-2026-12-22.
   Lanes: frontend, api, docs, tests.
+
+- 📋 [mame-curator-1293] **Start on a free port when 8080 is taken.**
+  Approved by the user 2026-12-22. qBittorrent holds 8080 on the user's
+  machine, and serve only says the port may be in use, then stops. Pick a
+  free port when the port came from the default or from config.yaml, open
+  the browser there and say which address it uses. An explicit --port or
+  $PORT that is taken still refuses, because the user asked for it. Check
+  the already-running message and the port rules in cli/spec.md first.
+  **Layman:** MAME Curator still opens when another program, such as qBittorrent, is already using its usual address.
+  Kind: ux.
+  Source: measured-2026-12-22.
+  Lanes: cli, api, tests, docs.
 
 ### 📚 Documentation
 
