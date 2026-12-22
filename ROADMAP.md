@@ -2722,7 +2722,7 @@ P14 (per-game review state).
   Source: user-2026-10-30.
   Lanes: frontend, api, tests.
 
-- 🚧 [mame-curator-1146] **Wizard to fix a game's picture or version.**
+- ✅ [mame-curator-1146] **Wizard to fix a game's picture or version.**
   User decision 2026-10-30. Uses the guide screens from mame-curator-1144. No route or UI chooses a picture per game today, so the picture half is new backend and frontend work and needs its own design. The version half depends on mame-curator-1149.
   2026-11-02: 1149 shipped in 5d00641. The parent is on the alternatives
   reply, not the card. The earlier note saying it was on the card was
@@ -2740,6 +2740,15 @@ P14 (per-game review state).
   build started.
   2026-11-10: picture half built in 47d991e, 2f29568, 3c54f5b, 7b045d4, 3e54a8e; no fold-backs. Every INV has a test; pytest 1501 and vitest 809 passed; version-choice and guide-flow e2e 15 passed. Not yet done: spec section 10's manual checks on the running app (a real browser shows the new picture, the labels and large images read well, a real Look in more places), then check-code and review-code.
   User 2026-12-22: the pictures and wording suit.
+  2026-12-23: closed. Spec section 10's manual checks: a live run on the
+  real library (sf2) showed the browser fetching and showing the new
+  picture on the done screen and in the Library, and "Look in more places"
+  reaching arcadeDB and Wikipedia; the user judged the pictures and wording.
+  review-code of 2026-12-07 read this code (lanes 06, 15, 16); its open
+  findings, such as the picture list reloading when the window regains
+  focus, are in mame-curator-1291. check-code: ruff, mypy, bandit, eslint
+  and tsc clean; semgrep's three hits are two allowlisted sanitised renders
+  and a log line that names a source, not its secret; vulture clean.
   **Layman:** Step-by-step help to pick a different version of a game, or a different picture for it.
   Kind: accessibility.
   Source: user-2026-10-30.

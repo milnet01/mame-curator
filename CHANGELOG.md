@@ -29,7 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Help → Getting started now says what those files are and how to get them.**
 
-### 2026-12-22 Fixed — A full disk no longer makes finished work look failed (mame-curator-1291)
+### 2026-12-22 Fixed — A full disk no longer makes finished work look failed (part of mame-curator-1291)
 
 - **When the Activity log cannot be written, a finished copy, app update, rollback or INI refresh is no longer reported as failed.**
 

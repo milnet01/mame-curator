@@ -44,26 +44,20 @@ On a Mac with an Intel processor, [run it from the source code](#run-from-the-so
 
 **The first time:**
 
-1. Start the app. It opens in your browser.
-2. In **Settings → Paths**, choose your game folder, your DAT file and the
-   folder to copy to.
-3. Stop the app. On Linux and macOS the download has no window of its own, so
-   stop it from your system monitor, or log out.
-4. Add MAME's game list, if you have it. Version 1.4.1 has no box for it on
-   screen, so open `config.yaml` in a text editor. Under `paths:`, change the
-   line `listxml: null` to this, or add the line if it is not there:
-
-   ```yaml
-     listxml: /full/path/to/mame.xml
-   ```
-
-   Keep the two spaces at the start. The file is in `~/.config/mame-curator/` on Linux,
-   `%LOCALAPPDATA%\mame-curator\` on Windows and
-   `~/Library/Application Support/mame-curator/` on macOS.
-5. Start the app again. Your games appear.
-6. In **Settings → Updates**, under **Reference INI files**, press **Preview**,
+1. Start the app. It opens in your browser and asks three questions, one per
+   screen: where your games are, where your DAT file is, and which folder to
+   copy to.
+2. Your games load and a guide begins. It takes you step by step from choosing
+   games to a finished copy. Choose **Look around on my own** to leave it, and
+   **Start here** to come back.
+3. Add MAME's game list, if you have it: in **Settings → Paths**, choose it
+   under **MAME listxml file**.
+4. In **Settings → Updates**, under **Reference INI files**, press **Preview**,
    then **Apply**. These are free community lists (of categories, languages and
    ratings) that the filters and version picking use.
+
+**To stop the app** on Linux or macOS, use your system monitor, or log out: the
+download has no window of its own there.
 
 **If it closes straight away**, the reason is in its log file:
 
@@ -73,6 +67,8 @@ On a Mac with an Intel processor, [run it from the source code](#run-from-the-so
 
 ## What it does
 
+- **Guides you.** One question per screen, in large text, from choosing games
+  to a finished copy. A **Text size** box is at the top of every page.
 - **Leaves out what you do not want.** By default: system files and machines
   that are not games, games that do not yet run properly, games needing disc
   images (CHD), games with Japanese-only text and adult games. In
@@ -82,7 +78,7 @@ On a Mac with an Intel processor, [run it from the source code](#run-from-the-so
 - **Picks one version of each game**, going by community ratings, then
   original over variant, how well it runs, region and revision.
 - **Lets you overrule it.** Click a game to see all its versions and choose
-  another.
+  another, or to choose a different picture for it.
 - **Shows cover art and a short Wikipedia summary**, and can use art that
   ES-DE or RetroArch already downloaded.
 - **Keeps your place.** Mark games as reviewed or skipped, and save a choice of
@@ -99,8 +95,8 @@ On a Mac with an Intel processor, [run it from the source code](#run-from-the-so
 |--|--|
 | ![The Alternative versions panel for Street Fighter II: The World Warrior, saying 38 versions in this family, with a Wikipedia summary and a list of versions, including two bootleg sets and the 1991 World release, each with a Use this version button.](docs/screenshots/alternatives-drawer.png) | ![The Settings page on its Filters tab, with switches for what to leave out and boxes for years, categories, genres, publishers and developers.](docs/screenshots/settings-filters.png) |
 | **Versions.** See every version of a game and choose one. | **Filters.** Choose what is left out. |
-| ![The Sessions page with no saved sessions yet and a New session button.](docs/screenshots/sessions.png) | |
-| **Sessions.** Save a selection under a name, such as `80s shooters`. | |
+| ![The Sessions page with no saved sessions yet and a New session button.](docs/screenshots/sessions.png) | ![The guide's first screen, asking Which games would you like? Its choices are The best version of every game, A ready-made group, A type of game, and Look around on my own.](docs/screenshots/guide.png) |
+| **Sessions.** Save a selection under a name, such as `80s shooters`. | **Guide.** Answer one question per screen. |
 
 ## Privacy and limits
 
@@ -110,13 +106,6 @@ On a Mac with an Intel processor, [run it from the source code](#run-from-the-so
 - It does not supply ROMs.
 - It does not export to LaunchBox or EmulationStation, and does not handle
   MAME's software lists (console and computer games).
-
-## Coming in the next release
-
-Not in version 1.4.1: setup questions in the browser, one per screen, followed
-by a step-by-step guide from choosing games to a finished copy, and a box for
-MAME's game list in Settings.
-[`CHANGELOG.md`](CHANGELOG.md) lists everything waiting for release.
 
 ## Run from the source code
 
@@ -131,8 +120,7 @@ cd mame-curator
 The script installs what else it needs, then opens the app at
 <http://127.0.0.1:8080>. Run it again whenever you want the app.
 
-A fresh copy holds newer code than 1.4.1. It asks the setup questions in the
-browser, and has a box for MAME's game list under **Settings → Paths**.
+A fresh copy may hold newer code than the latest release.
 [Command-line use](docs/help/04-command-line.md) covers the other commands.
 
 ## Disclaimer
