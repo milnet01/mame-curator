@@ -460,7 +460,7 @@ A `CopyPlan` is constructed by the CLI from parsed config + a `FilterResult`, or
 - `UnsafeShortNameError` — a name that is not one plain file name (§ CopyPlan). `run_copy` turns it into a `FAILED` outcome or a warning.
 - `ActivityLogError` — `os.open` / `os.write` / parent-`mkdir` failure inside `append_activity` (FP25-B + FP26-B). Wraps the originating `OSError` via `__cause__`.
 
-**An unexpected exception** (anything that is not handled into an outcome or a warning) after `copy_started` is recorded, then propagates unchanged (mame-curator-1157). `run_copy` appends one `copy_aborted` event for the run's `session_id`, and calls its `on_crash` callback, when given, with an `ERROR` report: the outcomes so far, and a last warning `stopped because of an error: <first line>`. Neither step raises; a failure in either is logged and dropped. An exception before `copy_started` records nothing.
+**An unexpected exception** (anything that is not handled into an outcome or a warning) after `copy_started` is recorded, then propagates unchanged (mame-curator-1157). `run_copy` appends one `copy_aborted` event for the run's `session_id`, and calls its `on_crash` callback, when given, with an `ERROR` report: the outcomes so far, and a last warning `stopped because of an error: <first line>`. Neither step raises; a failure in either is logged and dropped. A closing `copy_finished` or `copy_aborted` entry that cannot be written is not such an exception: the run keeps its own status, and the failure is logged and becomes a report warning (mame-curator-1291). An exception before `copy_started` records nothing.
 
 (`PreflightError` retired in FP27 — never `raise`-d in `src/`; the
 deferred preflight-check feature will raise a fresh typed error when

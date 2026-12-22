@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-22 Fixed — A full disk no longer makes finished work look failed (mame-curator-1291)
+
+- **When the Activity log cannot be written, a finished copy, app update, rollback or INI refresh is no longer reported as failed.**
+
+- **One damaged line in the Activity log no longer stops the Activity page from loading.**
+
 ### 2026-12-07 Security — five holes from the December code review are closed
 
 - **Another website can no longer make the app fetch pictures or check for updates. On Windows, a network path outside your folders is refused before the app opens it, and a new folder's name cannot put it on another drive. Picture downloads no longer reach machines on your home network by name, and more Windows device names are refused as game names.**

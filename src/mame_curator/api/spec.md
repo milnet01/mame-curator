@@ -682,6 +682,8 @@ activity log.
   puts the earlier record back where git refuses the merge, and afterwards
   rewrites it without `pending` and adds an `app_updated` activity entry.
   After a bundle download it records the download only.
+  Once the tree has moved, for an apply or a rollback, or the bundle has
+  downloaded, a record or entry that cannot be written is logged, not raised.
 - `POST /api/updates/rollback` answers `409 update_nothing_to_roll_back`
   without a recorded `previous_commit` that is a full commit id, and `409
   update_head_moved` where `HEAD` is not the recorded `to_commit`. It

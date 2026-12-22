@@ -45,7 +45,8 @@ def get_activity(
     # is bounded by `page * page_size`, never by the size of the log.
     window = deque[dict[str, Any]](maxlen=page * page_size)
     total = 0
-    with log_path.open("r", encoding="utf-8") as fh:
+    # errors="replace": one bad byte spoils its own line, not the whole page.
+    with log_path.open("r", encoding="utf-8", errors="replace") as fh:
         for line in fh:
             line = line.strip()
             if not line:

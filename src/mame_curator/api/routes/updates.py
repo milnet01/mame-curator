@@ -29,6 +29,7 @@ from mame_curator.api.persist import snapshot_files, user_files, write_json_atom
 from mame_curator.api.schemas import AppUpdateInfo, UpdateApplyResult, UpdatesCheck
 from mame_curator.api.state import WorldState
 from mame_curator.copy.activity import append_activity
+from mame_curator.copy.errors import ActivityLogError
 from mame_curator.copy.types import ActivityEvent, ActivityEventType, AppUpdatedDetails
 from mame_curator.media import _build_user_agent
 from mame_curator.updates.app import (
@@ -241,8 +242,8 @@ def _keep_record(
         _write_record(world, record)
         if log is not None:
             _log(world, *log)
-    except OSError:
-        logger.exception("update applied but its record could not be written")
+    except (OSError, ActivityLogError):
+        logger.exception("update work done but its record or activity entry could not be written")
 
 
 async def _apply_git(request: Request, world: WorldState) -> UpdateApplyResult:

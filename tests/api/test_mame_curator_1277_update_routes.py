@@ -42,6 +42,11 @@ def _git_install(client: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -
     return repo
 
 
+def _block_activity_log(client: Any) -> None:
+    """Make every activity append fail the way it really does: a folder holds the name."""
+    (client.app.state.world.data_dir / "activity.jsonl").mkdir(parents=True)
+
+
 def _record(client: Any) -> dict[str, Any]:
     path = client.app.state.world.data_dir / "update-state.json"
     data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
@@ -175,6 +180,23 @@ def test_a_record_that_will_not_write_keeps_rollback(
 
 
 @posix_only
+def test_an_update_whose_activity_will_not_write_still_succeeds(
+    client: Any, gh: _updates.FakeGitHub, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """mame-curator-1291: the tree already moved, so apply and rollback both say so."""
+    repo = _git_install(client, monkeypatch, tmp_path)
+    old = git(repo, "rev-parse", "HEAD")
+    gh.tag = "v1.1.0"
+    _block_activity_log(client)
+
+    applied = client.post("/api/updates/apply")
+    assert applied.status_code == 200, applied.text
+    rolled = client.post("/api/updates/rollback")
+    assert rolled.status_code == 200, rolled.text
+    assert git(repo, "rev-parse", "HEAD") == old
+
+
+@posix_only
 def test_a_dev_check_does_not_fetch_during_an_update(
     client: Any, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -202,15 +224,11 @@ def test_an_ini_apply_whose_activity_will_not_write_still_succeeds(
     winner: str,
     upstream: dict[str, bytes],
     mature_ini: Path,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """RC30-03-5: the files and the world already changed; the answer says so."""
     assert client.post("/api/updates/ini/preview").status_code == 200
 
-    def disk_full(*_a: Any, **_k: Any) -> None:
-        raise OSError(28, "No space left on device")
-
-    monkeypatch.setattr(ini_routes, "append_activity", disk_full)
+    _block_activity_log(client)
     response = client.post("/api/updates/ini/apply")
 
     assert response.status_code == 200, response.text

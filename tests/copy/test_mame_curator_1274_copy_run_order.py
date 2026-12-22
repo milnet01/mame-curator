@@ -12,12 +12,15 @@ from typing import Any
 
 import pytest
 
-from mame_curator.copy import run_recycle, runner
+from mame_curator.copy import run_recycle, run_state, runner
+from mame_curator.copy.activity import append_activity
 from mame_curator.copy.controller import CopyController
-from mame_curator.copy.errors import CopyExecutionError, PlaylistError
+from mame_curator.copy.errors import ActivityLogError, CopyExecutionError, PlaylistError
 from mame_curator.copy.executor import copy_one
 from mame_curator.copy.recyclebin import recycle_file
 from mame_curator.copy.types import (
+    ActivityEvent,
+    ActivityEventType,
     AppendDecision,
     AppendDecisionKind,
     ConflictStrategy,
@@ -192,6 +195,51 @@ def test_the_clear_out_spares_a_failed_or_missing_source_game(
     assert (dest / "neogeo.zip").read_bytes() == b"old neogeo"
     assert not (dest / "pacman.zip").exists()
     assert [r.original_path.name for r in report.recycled] == ["pacman.zip"]
+
+
+# ---- mame-curator-1291: the closing activity entry -----------------------------
+
+
+def _only_the_start_is_logged(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail_at_the_end(event: ActivityEvent, **kwargs: Any) -> None:
+        if event.event_type is not ActivityEventType.COPY_STARTED:
+            raise ActivityLogError("failed to write activity event")
+        append_activity(event, **kwargs)
+
+    monkeypatch.setattr(run_state, "append_activity", fail_at_the_end)
+
+
+def test_a_finished_copy_stays_finished_when_its_entry_will_not_write(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """mame-curator-1291: every file and the playlist were written, yet it was an ERROR."""
+    src = _src(tmp_path, "mslug")
+    dest = _dest(tmp_path)
+    _only_the_start_is_logged(monkeypatch)
+
+    report = runner.run_copy(_overwrite_plan(src, dest, "mslug"), data_dir=tmp_path / "data")
+
+    assert report.status is CopyReportStatus.OK
+    assert _paths(dest) == ["mslug.zip"]
+    assert any("activity log" in w for w in report.warnings)
+
+
+def test_an_early_cancel_stays_a_cancel_when_its_entry_will_not_write(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """mame-curator-1291: the same for a copy cancelled before its first file."""
+    src = _src(tmp_path, "mslug")
+    dest = _dest(tmp_path)
+    ctl = CopyController()
+    ctl.cancel()
+    _only_the_start_is_logged(monkeypatch)
+
+    report = runner.run_copy(
+        _overwrite_plan(src, dest, "mslug"), controller=ctl, data_dir=tmp_path / "data"
+    )
+
+    assert report.status is CopyReportStatus.CANCELLED
+    assert any("activity log" in w for w in report.warnings)
 
 
 # ---- RC30-01-9: a second cancel ----------------------------------------------

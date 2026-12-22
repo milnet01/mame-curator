@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from mame_curator.copy.activity import append_activity, record_copy_error, short_error_message
+from mame_curator.copy.errors import ActivityLogError
 from mame_curator.copy.types import (
     ActivityEvent,
     ActivityEventType,
@@ -190,6 +191,15 @@ def _finished_event(
     )
 
 
+def _log_end(event: ActivityEvent, state: RunState, *, data_dir: Path) -> None:
+    """Log the run's end; a failure becomes a report warning, as the run's work is done."""
+    try:
+        append_activity(event, log_path=data_dir / "activity.jsonl")
+    except ActivityLogError:
+        logger.exception("the copy ended but its activity entry could not be written")
+        state.warnings.append("the activity log could not be written, so Activity misses this copy")
+
+
 def finish_early(
     plan: CopyPlan,
     state: RunState,
@@ -200,11 +210,8 @@ def finish_early(
 ) -> CopyReport:
     """End a run before any file was copied: an empty report and `copy_aborted`."""
     finished_at = datetime.now(UTC)
-    report = _build_report(plan, state, plan_summary, status, finished_at)
-    append_activity(
-        _aborted_event(state, status, finished_at), log_path=data_dir / "activity.jsonl"
-    )
-    return report
+    _log_end(_aborted_event(state, status, finished_at), state, data_dir=data_dir)
+    return _build_report(plan, state, plan_summary, status, finished_at)
 
 
 def finish_report(
@@ -224,10 +231,9 @@ def finish_report(
     else:
         status = CopyReportStatus.OK
 
-    report = _build_report(plan, state, plan_summary, status, finished_at)
     if status in (CopyReportStatus.OK, CopyReportStatus.PARTIAL_FAILURE):
         event = _finished_event(state, status, finished_at)
     else:
         event = _aborted_event(state, status, finished_at)
-    append_activity(event, log_path=data_dir / "activity.jsonl")
-    return report
+    _log_end(event, state, data_dir=data_dir)
+    return _build_report(plan, state, plan_summary, status, finished_at)

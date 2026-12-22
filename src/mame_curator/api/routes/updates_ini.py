@@ -32,6 +32,7 @@ from mame_curator.api.state import (
     validate_app_config,
 )
 from mame_curator.copy.activity import append_activity
+from mame_curator.copy.errors import ActivityLogError
 from mame_curator.copy.types import ActivityEvent, ActivityEventType, IniRefreshedDetails
 from mame_curator.filter import FilterContext, run_filter
 from mame_curator.parser import ParserError
@@ -226,7 +227,7 @@ async def ini_apply(request: Request) -> IniPreview:
                     ),
                     log_path=world.data_dir / "activity.jsonl",
                 )
-        except OSError:
+        except (OSError, ActivityLogError):
             # RC30-03-5: the files and the world already changed; say so.
             logger.exception("INI apply done but its activity entry could not be written")
         state.ini_staged = None

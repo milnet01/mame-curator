@@ -30,6 +30,19 @@ def test_route_r28_missing_file_returns_empty_page(client: Any) -> None:
     assert body["items"] == []
 
 
+def test_a_bad_byte_spoils_only_its_own_line(client: Any, tmp_path: Path) -> None:
+    """mame-curator-1291: a torn or non-UTF-8 line must not take the page down."""
+    log = tmp_path / "data" / "activity.jsonl"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    good = b'{"event_type": "copy_finished", "summary": "%s"}\n'
+    log.write_bytes(good % b"first" + b"\xff\xfe torn\n" + good % b"last")
+
+    response = client.get("/api/activity")
+
+    assert response.status_code == 200, response.text
+    assert [i["summary"] for i in response.json()["items"]] == ["last", "first"]
+
+
 def test_activity_log_paginated(client: Any, tmp_path: Path) -> None:
     """L11 — paginated + filterable by event_type, since, until."""
     # Synthesize 50 events into data/activity.jsonl by running 50 mini-copies
