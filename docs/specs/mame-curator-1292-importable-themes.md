@@ -43,8 +43,10 @@ New code goes in new modules: `api/themes.py` (format, contrast, storage), `api/
 In `index.css`:
 
 ```css
-@custom-variant dark (&:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *));
+@custom-variant dark (&:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *):not(:where([data-theme="light"], [data-theme="light"] *)));
 ```
+
+The `:not` part keeps `dark:` styles out of the preview bar (§4.6), which is light inside a dark page.
 
 - The `destructive` button becomes `bg-destructive text-destructive-foreground` and loses `dark:bg-destructive/60`.
 - Without the fade, light text on red is about 3.5:1 in `dark` and `pacman` and 4.3:1 in `sf2`. Their `--destructive-foreground` becomes `oklch(0 0 0)`, which gives 5.9, 5.9 and 4.8 (computed from `index.css`, 2026-12-22).
@@ -96,7 +98,7 @@ This is also the starter file: the built-in `dark` theme with readable text on r
 | `corner_radius` | Whole number, 0 to 24: pixels at the browser's normal text size |
 | `colors` | Exactly the colour names above, which are `index.css`'s. Each value is `#rrggbb`, either case, stored in lower case |
 
-Every key is required. Unknown and repeated keys are refused. A leading byte order mark is ignored. Nothing is converted: `#abc`, `red` and `rgb(…)` are refused with an example of the right form.
+Every key is required. Unknown and repeated keys are refused. A leading byte order mark is ignored. Text holding U+FFFD, which the browser puts where a file is not UTF-8, is refused before the JSON is read: "Save the file as UTF-8 and try again." Nothing is converted: `#abc`, `red` and `rgb(…)` are refused with an example of the right form.
 
 **Refusal messages** are plain sentences in the error's `detail`. Each names the key and the fix, for example: "card: 'red' is not a colour this app can read. Write it like #ff0000." JSON errors give the line number. At most five problems are listed, and text quoted from the file is cut to 40 characters.
 
@@ -120,7 +122,7 @@ Every key is required. Unknown and repeated keys are refused. A leading byte ord
 
 - **`data/themes.json`** holds `{"themes": {"<id>": <theme>}}`, each theme in §4.2's shape. An id is 16 lower-case hex digits made by the server. No name or path is built from the file's text.
 - **Loading** follows `load_pictures`: a missing or unreadable file means no themes, with a WARNING. One invalid entry is skipped with a WARNING; the others load. `WorldState.themes` holds the result.
-- **Saving** snapshots the current file, then writes it atomically, as `write_pictures` does. At most 50 themes; one more is refused.
+- **Saving** snapshots the current file, then writes it atomically, as `write_pictures` does. At most 50 themes; one more is refused as `theme_invalid`, saying to delete one first.
 - **`ui.custom_theme: str | None = None`** is a new config key holding the chosen id. `ui.theme` keeps its list. An id with no theme is not an error.
 - Choosing an imported theme saves `{custom_theme: id, theme: base}`. Choosing a built-in saves `{custom_theme: null, theme: name}`. So a missing theme, or going back to v1.4.x, shows Dark or Light to match the theme's `base`. This replaces "always fall back to Dark", which would turn a light theme dark.
 
@@ -158,7 +160,7 @@ class ThemesListing(BaseModel):
 | DELETE | `/api/themes/{id}` | `ThemesListing` | yes |
 
 - All models are frozen with `extra="forbid"`.
-- New errors: `ThemeInvalidError` (422, `theme_invalid`) and `ThemeNotFoundError` (404, `theme_not_found`). The page shows `theme_invalid`'s `detail`, so `byCode` gets no entry for it.
+- New errors: `ThemeInvalidError` (422, `theme_invalid`) and `ThemeNotFoundError` (404, `theme_not_found`). Each gets a `byCode` entry, as `api/spec.md` requires. For `theme_invalid` the page shows `detail` instead, through `apiErrorDetail`.
 - `POST /api/themes` checks the text again. It never trusts an earlier check.
 - `OriginGuard` already refuses another site's request to any `/api/` path. No change is needed.
 
@@ -194,7 +196,7 @@ Rules for the bar:
 ### 4.7 Backup and snapshots
 
 - **Snapshots:** `themes.json` joins `persist.user_files`, so restore, update rollback and import cover it. `restore_config_snapshot` reloads it. A snapshot from an older release leaves it alone.
-- **Export:** `ConfigExportBundle` gains an optional `themes`, holding the whole `themes.json` object, only when there are themes. A backup without themes still opens in older releases. One with themes does not, as with `pictures`.
+- **Export:** `ConfigExportBundle` gains an optional `themes`, holding the whole `themes.json` object, only when there are themes. A release without this item refuses a backup with themes, as with `pictures`. v1.4.x refuses every backup from this release anyway, because its import refuses newer config keys, so the exported config keeps `ui.custom_theme`.
 - **Import:** themes in the backup are added; one with the same id replaces. Themes not in the backup stay. An invalid one refuses the whole backup, with nothing written. The limit of 50 applies only to `POST /api/themes`.
 
 ### 4.8 Build slices
@@ -203,8 +205,8 @@ Each slice ships alone and leaves the app working. A frontend change includes it
 
 1. **Colours follow the theme** (§4.1). INV-1, INV-2.
 2. **Server** (§4.2 to §4.4, §4.7), plus the matching frontend types and schemas, because `UiConfigSchema` refuses a key it does not know. INV-3 to INV-9.
-3. **Frontend** (§4.5, §4.6). INV-10 to INV-13.
-4. **Help page** `docs/help/06-themes.md`: the steps, what each colour paints, how to pick a colour code, what the warnings mean. It uses lists, not tables, because `render_markdown` renders plain CommonMark. INV-14.
+3. **Frontend** (§4.5, §4.6, without the Help link). INV-10 to INV-13.
+4. **Help page** `docs/help/06-themes.md`: the steps, what each colour paints, how to pick a colour code, what the warnings mean. The Settings link to it comes with this slice. It uses lists, not tables, because `render_markdown` renders plain CommonMark. INV-14.
 
 ## 5. Invariants
 
@@ -214,8 +216,8 @@ Each slice ships alone and leaves the app working. A frontend change includes it
 - **INV-2** — The red button draws `destructive-foreground` on unfaded `destructive`, and that pair is at least 4.5:1 in `dark`, `pacman` and `sf2`.
   *Test:* same file: the button's classes, and the ratio computed from `index.css`.
   *Breaks when:* `text-white` or `/60` returns, or one of the three values reverts.
-- **INV-3** — Trust boundary: only a file meeting every rule in §4.2's table is accepted, and each refusal is a 422 `theme_invalid` naming the key at fault.
-  *Test:* `tests/api/test_mame_curator_1292_theme_file.py`, one case per rule, including a CSS string as a colour, a repeated key, a newer `format`, deeply nested JSON and an over-size file.
+- **INV-3** — Trust boundary: only a file meeting every rule in §4.2's table is accepted, and each refusal is a 422 `theme_invalid` whose `detail` is §4.2's message.
+  *Test:* `tests/api/test_mame_curator_1292_theme_file.py`, one case per rule, including a CSS string as a colour, a repeated key, a newer `format`, a U+FFFD in the name, deeply nested JSON and an over-size file.
   *Breaks when:* a value such as `red;}body{` passes, or a bad file gives a 500.
 - **INV-4** — The colour names are the same in the server, `schemas.ts` and every theme block of `index.css`.
   *Test:* same file, reading both frontend files.
@@ -254,7 +256,7 @@ Each slice ships alone and leaves the app working. A frontend change includes it
 ## 6. Failure modes
 
 - **The user picks the wrong file**, such as a Backup: it has no `format`, so the answer is "This is not a MAME Curator theme file."
-- **The file is saved in another encoding:** the browser reads files as UTF-8 (Source: <https://developer.mozilla.org/en-US/docs/Web/API/Blob/text>, read 2026-12-22), so it arrives garbled and is refused as unreadable JSON. The Help page says to save as UTF-8.
+- **The file is saved in another encoding:** the browser reads files as UTF-8 (Source: <https://developer.mozilla.org/en-US/docs/Web/API/Blob/text>, read 2026-12-22), so any other encoding's accented letters arrive as U+FFFD and the file is refused (§4.2). The Help page says to save as UTF-8.
 - **The theme is saved but the choice is not** (a games folder is missing, so `patch_config` refuses): the theme stays in the list, unused, and the error shows.
 - **The theme in use is deleted, here or in another tab:** the page shows its base.
 - **A damaged `themes.json` is followed by an import:** the snapshot taken first keeps the damaged file when it can be read.
