@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: mame-curator=1291 -->
+<!-- ants-roadmap-id-high-water: mame-curator=1292 -->
 
 <!-- mame-roadmap-format: 1 -->
 
@@ -2688,7 +2688,7 @@ P14 (per-game review state).
   Lanes: frontend, tests.
   Blocked-by: mame-curator-1152.
 
-- 🚧 [mame-curator-1145] **First-time setup wizard in the browser.**
+- ✅ [mame-curator-1145] **First-time setup wizard in the browser.**
   User decision 2026-10-30. Uses the guide screens from mame-curator-1144. Writes the same four paths.* keys as `mame-curator setup`, through PATCH /api/config.
   2026-10-30: spec docs/specs/mame-curator-1145-setup-wizard.md (gated,
   2 loops, capped calm). Decided: three questions, the playlist goes in
@@ -2703,7 +2703,7 @@ P14 (per-game review state).
   findings disposed: docs/reviews/close-findings-2026-11-02-1145.md.
   Only the user's judgement of the wording on the running app is still
   owed before this flips to shipped.
-  Waiting-on: user (do the wizard's wording and large text suit you?, 2026-11-05)
+  User 2026-12-22: the wording and large text suit.
   2026-11-10: the user will try it once the magnifier findings from the LocalWebServerManager screen check are fixed. 1145 stays in progress until then.
   Decided by user 2026-11-10: setup with no --out writing the per-user config is a fix, not a MAJOR break.
   **Layman:** A new user picks their ROM folder, game list file and destination one screen at a time in the browser, instead of answering questions in a terminal or finding Settings.
@@ -2728,7 +2728,7 @@ P14 (per-game review state).
   the user's section 15 answers recorded, Status accepted. Picture half
   build started.
   2026-11-10: picture half built in 47d991e, 2f29568, 3c54f5b, 7b045d4, 3e54a8e; no fold-backs. Every INV has a test; pytest 1501 and vitest 809 passed; version-choice and guide-flow e2e 15 passed. Not yet done: spec section 10's manual checks on the running app (a real browser shows the new picture, the labels and large images read well, a real Look in more places), then check-code and review-code.
-  Waiting-on: user (try Fix this game's picture on the running app: do the pictures and wording suit you?, 2026-11-10)
+  User 2026-12-22: the pictures and wording suit.
   **Layman:** Step-by-step help to pick a different version of a game, or a different picture for it.
   Kind: accessibility.
   Source: user-2026-10-30.
@@ -2875,6 +2875,27 @@ P14 (per-game review state).
   Kind: feature.
   Source: user-2026-12-03.
   Lanes: frontend, api.
+
+- 📋 [mame-curator-1292] **Let people make their own themes and import them.**
+  User decisions 2026-12-22: a theme is a data file of named colours plus
+  corner roundness, never CSS, fonts or pictures. The first version is
+  file-based: save a starter file, edit it, import it, with a Help page as
+  the guide; an in-app colour editor may follow later. An import with
+  nearly invisible main text is refused; any other hard-to-read pair
+  imports with a warning. Order: after group 1 of mame-curator-1291.
+  Proposed, for the spec to settle: size and name limits, a preview that
+  undoes itself unless confirmed, and falling back to Dark when the chosen
+  theme is missing. The file format must keep working in later versions,
+  so write-spec first, then review-contract.
+  Measured 2026-12-22 from index.css: button text is under 4.5:1 on the
+  primary or destructive colour in dark, light, double_dragon, pacman and
+  sf2. Some warning and status colours are fixed Tailwind classes that a
+  theme cannot change (GameCard, ListxmlBanner, SettingsPage,
+  MediaSourceRow, DryRunModal).
+  **Layman:** Make your own colour scheme in a small file, or use one somebody shared, and load it into the app.
+  Kind: feature.
+  Source: user-2026-12-22.
+  Lanes: frontend, api, docs, tests.
 
 ### 📚 Documentation
 
@@ -5719,13 +5740,15 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: claude-config inbox message 2966, 2026-12-07.
   Lanes: frontend.
 
-- 📋 [mame-curator-1291] **Close the rest of the 2026-12-07 code review's findings.**
+- 🚧 [mame-curator-1291] **Close the rest of the 2026-12-07 code review's findings.**
   review-code ran over 401db7a..de046b8 (16 lanes, 143 findings: 10 high,
   49 medium, 84 low, raw). The security group shipped in 37983d4. Still open,
   by subject, in the order recommended:
-  1. Activity-log failures that turn finished work into an error
-     (api/routes/updates_ini.py, api/routes/updates.py, copy/run_state.py,
-     api/routes/activity.py).
+  1. Shipped 2026-12-22: activity-log failures no longer turn finished work
+     into an error, and a bad byte no longer breaks the Activity page. Found
+     beside it, still open: a copy report's warnings are shown nowhere (not
+     in the finish event, the CLI or the frontend), and GET /api/activity
+     answers 500 when the log cannot be opened (group 5).
   2. Files written before the in-memory swap (api/routes/config.py,
      api/routes/curate.py, sessions, grant/revoke).
   3. Config from a newer version refused on downgrade (extra=forbid).
