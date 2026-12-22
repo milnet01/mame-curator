@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-22 Fixed — Colours follow the app's theme (mame-curator-1292)
+
+- **Colours now follow the app's theme instead of the computer's light or dark setting, and red buttons are easier to read in three themes.** The three are Dark, Pac-Man and Street Fighter II, where the text on a red button is now black. The warning about missing BIOS files before a copy is now in the normal text colour.
+
 ## [1.5.1] - 2026-12-23
 
 **Theme:** Guided from start to finish.

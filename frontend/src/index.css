@@ -8,6 +8,11 @@
    page scrolls as a whole, so the header does not take most of the screen. */
 @custom-variant roomy (@media (min-width: 40rem) and (min-height: 30rem));
 
+/* mame-curator-1292: `dark:` styles follow the app's theme (data-theme), not
+   the computer's light or dark setting. Nothing inside a light element gets
+   them, so a light part of a dark page stays light. */
+@custom-variant dark (&:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *):not(:where([data-theme="light"], [data-theme="light"] *)));
+
 /* shadcn/Tailwind v4 token bridge.
  * Six themes per design §8.5; each is a CSS variable swap, no per-theme assets.
  * Variables follow shadcn naming so generated primitives consume them as-is. */
@@ -57,7 +62,7 @@
   --accent: oklch(0.27 0.012 286);
   --accent-foreground: oklch(0.96 0.005 286);
   --destructive: oklch(0.65 0.22 27);
-  --destructive-foreground: oklch(0.99 0 0);
+  --destructive-foreground: oklch(0 0 0);
   --border: oklch(0.27 0.012 286);
   --input: oklch(0.27 0.012 286);
   --ring: oklch(0.78 0.17 162);
@@ -134,7 +139,7 @@
   --accent: oklch(0.42 0.21 245);
   --accent-foreground: oklch(0.99 0 0);
   --destructive: oklch(0.65 0.22 27);
-  --destructive-foreground: oklch(0.99 0 0);
+  --destructive-foreground: oklch(0 0 0);
   --border: oklch(0.42 0.18 245);
   --input: oklch(0.18 0 0);
   --ring: oklch(0.92 0.18 95);
@@ -159,7 +164,7 @@
   --accent: oklch(0.55 0.18 250);
   --accent-foreground: oklch(0.99 0 0);
   --destructive: oklch(0.6 0.22 22);
-  --destructive-foreground: oklch(0.99 0 0);
+  --destructive-foreground: oklch(0 0 0);
   --border: oklch(0.35 0.1 245);
   --input: oklch(0.35 0.1 245);
   --ring: oklch(0.6 0.22 22);

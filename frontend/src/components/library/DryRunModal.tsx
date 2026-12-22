@@ -66,7 +66,7 @@ export function DryRunModal({
           ))}
         </ul>
         {biosMissing > 0 && (
-          <p className="text-sm text-amber-700 dark:text-amber-400">
+          <p className="text-sm font-medium">
             {strings.guide.check.biosMissing(biosMissing)}
           </p>
         )}
