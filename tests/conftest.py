@@ -23,6 +23,12 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+# A commit made from a git worktree runs its hooks with GIT_DIR and
+# GIT_INDEX_FILE pointing at the real repository. Tests that build throwaway
+# repositories would then write into it, so drop them before any test runs.
+for _name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_PREFIX"):
+    os.environ.pop(_name, None)
+
 # mame-curator-1186: `data/` at the repo root is the user's real data when they
 # run the app from a checkout. Absent in CI, which the snapshot treats as empty.
 _USER_DATA = Path(__file__).resolve().parents[1] / "data"
