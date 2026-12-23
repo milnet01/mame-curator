@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import os
 import shutil
-import sys
 import threading
 import time
 from collections.abc import Iterable
@@ -51,7 +50,7 @@ def _reset_running_checks() -> None:
 
 
 def _is_program(raw: Path) -> bool:
-    if sys.platform == "win32":
+    if os.name == "nt":  # not sys.platform: mypy would call one half unreachable
         # os.X_OK says little there; `which` goes by the extension, as Windows does.
         return shutil.which(str(raw)) is not None
     # A file, not just X_OK: a folder carries the execute bit too.

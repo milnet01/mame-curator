@@ -42,12 +42,13 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 RUN_BAT = REPO_ROOT / "run.bat"
 
 # Delayed expansion so a PORT holding cmd metacharacters is logged, not
-# parsed. `%*` is safe: run.bat's own arguments never carry them.
+# parsed, and !UV_LOG! so a "!" in the log's own path is kept. `%*` is safe:
+# run.bat's own arguments never carry them.
 _STUB_UV = """@echo off
 setlocal enabledelayedexpansion
->>"%UV_LOG%" echo %*
-if "%1"=="run" >>"%UV_LOG%" echo PORT=[!PORT!]
-if "%1"=="run" >>"%UV_LOG%" echo CD=[!CD!]
+>>"!UV_LOG!" echo %*
+if "%1"=="run" >>"!UV_LOG!" echo PORT=[!PORT!]
+if "%1"=="run" >>"!UV_LOG!" echo CD=[!CD!]
 if "%1"=="sync" if defined UV_SYNC_RC exit /b %UV_SYNC_RC%
 if "%1"=="run" if defined UV_RUN_RC exit /b %UV_RUN_RC%
 exit /b 0

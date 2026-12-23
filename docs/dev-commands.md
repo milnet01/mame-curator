@@ -16,7 +16,8 @@ uv sync && { git config --unset-all core.hooksPath || true; } \
 # Full CI mirror — runs every check .github/workflows/ci.yml runs, in the
 # same order (backend gates + api-type-sync + frontend + gitleaks). Keep it
 # in lockstep with ci.yml. `--fresh` provisions first (uv sync + npm ci).
-# It also runs the Playwright browser tests, which ci.yml does not; they
+# It also runs mypy a second time as if on Windows, where ci.yml runs it
+# too, and the Playwright browser tests, which ci.yml does not run; they
 # need ports 18080 and 4173 free; a running app on 8080 can stay up.
 ./local-CI.sh
 
