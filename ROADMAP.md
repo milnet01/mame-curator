@@ -2647,6 +2647,8 @@ P14 (per-game review state).
   Dependencies: P05 ✅; P10 (more useful alongside expanded local
   sources).
   User decision (2026-09-28): build it this round.
+  User decision (2026-12-23): the app prepares the files and the user sends
+  them on the GitHub website. No token and no automatic pull request.
 
 - ✅ [mame-curator-1144] **Guide a new or partially sighted user through the Library instead of showing everything at once.**
   User, 2026-10-30, on the Library page: "I am lost. I don't know where
@@ -2851,6 +2853,13 @@ P14 (per-game review state).
   Open design question for the user: a second library beside MAME,
   or one library with a choice of emulator per game.
   Needs a spec (several subsystems; parser, filter, copy, frontend).
+  User decision (2026-12-23): two libraries with a switch, MAME or FBNeo,
+  each with its own ROM folder, choices and RetroArch playlist.
+  Measured 2026-12-23, FBNeo v1.0.0.03 arcade DAT against the MAME 0.284
+  non-merged DAT: 9,269 sets, 8,082 share a MAME short name, 1,187 do not
+  (165 of those are parents; most are hacks, homebrew or bootlegs). The DAT
+  is Logiqx XML with cloneof, romof, isbios and driver status, and no genre.
+  The official DATs are in dats/ of github.com/libretro/FBNeo.
   **Layman:** FBNeo is another arcade emulator that runs some games MAME does not, or runs them better; the app should be able to sort and copy an FBNeo collection too.
   Kind: feature.
   Source: user-request-2026-11-16.
@@ -5266,6 +5275,10 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   chain: typescript-eslint 8.72.2 (the newest) pulls minimatch 10.2.6
   (GHSA range 7.0.0 - 11.0.0). A lint-time tool only; nothing ships in
   dist/. Recheck when typescript-eslint moves to minimatch 11.
+  Checked 2026-12-23: typescript-eslint 8.77.0 supports TypeScript below
+  6.1.0, so TypeScript stays on 6.0. Its minimatch is now ^11.0.1, which
+  closes the advisory. framer-motion is at 15, jsdom 31, msw 3. @types/node
+  stays on 24, the Node version in use.
   **Layman:** Some of the tools the screens are built with have bigger new versions, which need more care than a routine update.
   Kind: chore.
   Source: build-mame-curator-1253-2026-11-15.
