@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: mame-curator=1295 -->
+<!-- ants-roadmap-id-high-water: mame-curator=1296 -->
 
 <!-- mame-roadmap-format: 1 -->
 
@@ -4045,6 +4045,12 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   media-cache. It also removes
   /mnt/Games/Trailers/incoming/mame-curator/. Not run yet; do not run it
   during a gate, whose data/ guard would go red.
+  2026-12-23: the script named above was gone, so it was written again at the
+  same path. Without --delete it only previews. It removes a recycle folder or
+  a log session only when its own record names a pytest folder. Preview today:
+  all 274 recycle folders (285 MB) and 47,037 of 47,052 log lines go; the real
+  2026-10-30 copy, four small copies of 2026-09-26 and the purge lines stay. It
+  no longer touches the Trailers folder. Tried on a copy of the data first.
   **Layman:** Your recycle folder and Activity page hold leftovers from test runs. Clearing them is your choice.
   Kind: chore.
   Source: measured-2026-11-02.
@@ -5819,21 +5825,41 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   The lane reports are kept outside the repository (it is public):
   /mnt/Emulators/.claude/Scratchpad/MAME_Curator/reviews/review-code-2026-12-07/.
   Still to run: review-tests on the test files changed in that range.
+  2026-12-23: groups 2 to 8 are closed (e915c3f, a62edac). All 143 findings
+  have an outcome; the dismissed ones and their reasons are in a62edac's
+  message. The copy report's warnings are now shown. Three cold review lanes on
+  the fixes found 15 defects, all fixed. Left: review-tests on the test files
+  changed in 401db7a..de046b8.
   **Layman:** The December review found about 140 smaller problems; the security ones are fixed, and the rest are waiting to be worked through in groups.
   Kind: review-fix.
   Source: review-code-2026-12-07.
   Lanes: api, frontend, copy, media, updates, cli.
 
-- 📋 [mame-curator-1295] **Pin the start-up program that goes inside the Linux download.**
+- ✅ [mame-curator-1295] **Pin the start-up program that goes inside the Linux download.**
   appimagetool 1.9.1 downloads type2-runtime's rolling `continuous` build
   while it packs, and puts it in the AppImage unchecked (its
   src/appimagetool_fetch_runtime.cpp). Fetch a dated type2-runtime release
   instead, check its sha256, and pass it with --runtime-file. Found while
   fixing the stopped v1.5.0 release build.
+  2026-12-23: shipped in e915c3f. type2-runtime 20251108 is pinned and checked
+  by sha256, then passed with --runtime-file. The build container is pinned by
+  digest too. The first full build with both is the next release run.
   **Layman:** The Linux download includes a small helper that is fetched fresh at build time; fix it to one checked version.
   Kind: security.
   Source: release-1.5.0-2026-12-23.
   Lanes: packaging, ci.
+
+- 📋 [mame-curator-1296] **Add the automatic checks the December review found missing.**
+  - An axe-core accessibility scan of the main pages. The coding standard
+    promised one; none exists, and the standard now says so.
+  - A gate on the frontend line caps of coding-standards section 2. App.tsx,
+    schemas.ts, types.ts, strings_internal.ts and two test files are over.
+  - zizmor on the workflows, in ci.yml and local-CI.sh.
+  - ruff's BLE rule (a broad except that drops the cause).
+  **Layman:** Four checks that would catch accessibility slips, oversized files and unsafe release steps by themselves.
+  Kind: test.
+  Source: review-code-2026-12-07.
+  Lanes: ci, tests, frontend.
 
 ## Considered / under research (no target date)
 
