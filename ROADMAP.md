@@ -4034,7 +4034,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: measured-2026-11-02.
   Lanes: tests, copy.
 
-- 📋 [mame-curator-1187] **Remove the test leftovers from the real data folder.**
+- ✅ [mame-curator-1187] **Remove the test leftovers from the real data folder.**
   Measured 2026-11-02: data/recycle holds 274 folders and 277 MB, with
   folders dated from 2026-10-15; data/activity.jsonl holds 47,052 lines, with
   entries dating back to at least 2026-07-03. Which are real has not been
@@ -4054,6 +4054,8 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   all 274 recycle folders (285 MB) and 47,037 of 47,052 log lines go; the real
   2026-10-30 copy, four small copies of 2026-09-26 and the purge lines stay. It
   no longer touches the Trailers folder. Tried on a copy of the data first.
+  2026-12-23: the user ran the script with --delete. 274 recycle folders
+  and 47,037 log lines are gone; the 15 real log lines were kept.
   **Layman:** Your recycle folder and Activity page hold leftovers from test runs. Clearing them is your choice.
   Kind: chore.
   Source: measured-2026-11-02.
