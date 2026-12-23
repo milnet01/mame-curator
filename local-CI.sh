@@ -79,6 +79,12 @@ fi
 
 FAILURES=()
 
+# tasks <n | +1> — progress for `quiet-machine queue`, which exists only on the
+# maintainer's machine; anywhere else this does nothing.
+tasks() {
+    command -v quiet-machine >/dev/null 2>&1 && quiet-machine tasks "$1" || true
+}
+
 # run <label> <command...> — echo the exact command, run it, record pass/fail.
 run() {
     local label="$1"; shift
@@ -91,6 +97,7 @@ run() {
         echo "${RED}✗ ${label} (exit $?)${RESET}"
         FAILURES+=("$label")
     fi
+    tasks +1
 }
 
 # run_in <dir> <label> <command...> — same, but from a subdirectory (frontend).
@@ -106,6 +113,7 @@ run_in() {
         echo "${RED}✗ ${label} (exit $?)${RESET}"
         FAILURES+=("$label")
     fi
+    tasks +1
 }
 
 # local_only_in <dir> <label> <command...> — a check ci.yml does not run, so
@@ -119,6 +127,11 @@ echo "Repo:    $REPO_ROOT"
 echo "OS:      $(uname -srm)"
 echo "Python:  $(uv run python --version 2>/dev/null || echo '(uv not resolved yet)')"
 echo "Node:    $(node --version 2>/dev/null || echo '(node not found)')"
+
+# One task per check below: adding or removing a check changes these numbers.
+if [[ "$DOCS" -eq 1 ]]; then TASKS=2; else TASKS=14; fi
+if [[ "$FRESH" -eq 1 ]]; then TASKS=$((TASKS + 2)); fi
+tasks "$TASKS"
 
 # --- Optional provisioning (CI's "Install dependencies" steps) ---------------
 if [[ "$FRESH" -eq 1 ]]; then
