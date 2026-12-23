@@ -186,6 +186,7 @@ def test_appimage_downloads_are_checked(replaced: str, tmp_path: Path) -> None:
     assert f"{replaced} sha256 changed upstream" in result.stderr
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="the AppImage is built on Linux only")
 def test_appimage_is_packed_with_the_checked_runtime(tmp_path: Path) -> None:
     """mame-curator-1295 — without --runtime-file, appimagetool fetches its own."""
     out = tmp_path / "out"
