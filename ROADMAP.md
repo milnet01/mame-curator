@@ -2649,6 +2649,11 @@ P14 (per-game review state).
   User decision (2026-09-28): build it this round.
   User decision (2026-12-23): the app prepares the files and the user sends
   them on the GitHub website. No token and no automatic pull request.
+  Waiting-on: user (four small choices in the draft spec, 2026-12-23).
+  Each has a recommended answer, and building goes ahead on it: a photo or
+  scan the user made of a box or flyer is allowed; prepared files go in
+  "MAME Curator shared pictures" in the home folder; the Library switch covers
+  missing in-game pictures only; sent files are kept in a Sent folder.
 
 - ✅ [mame-curator-1144] **Guide a new or partially sighted user through the Library instead of showing everything at once.**
   User, 2026-10-30, on the Library page: "I am lost. I don't know where
