@@ -1,6 +1,11 @@
 import "@testing-library/jest-dom/vitest";
+import { configure } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll } from "vitest";
 import { server } from "./handlers";
+
+// mame-curator-1134: `findBy` and `waitFor` give up after 1 s by default, too
+// soon on a busy computer. A longer limit slows only a test that fails.
+configure({ asyncUtilTimeout: 10_000 });
 
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterEach(() => server.resetHandlers());

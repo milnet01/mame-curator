@@ -12,6 +12,7 @@ import { GUIDE_SEEN_KEY } from "@/lib/guideState";
 import { LIBRARY_VIEW_KEY } from "@/lib/libraryView";
 import { strings } from "@/strings";
 import { http, HttpResponse, server } from "@/test/handlers";
+import { preloadPages } from "@/test/preloadPages";
 import {
   libraryPageBaseHandlers,
   makeGamesPage,
@@ -35,6 +36,8 @@ function renderApp(path: string) {
     </QueryClientProvider>,
   );
 }
+
+preloadPages();
 
 const at = () => screen.getByTestId("where").textContent;
 

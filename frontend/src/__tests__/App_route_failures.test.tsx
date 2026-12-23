@@ -2,7 +2,7 @@
  * mame-curator-1144, 1167 — every page says when something fails, with a way
  * forward, and the words stay on the page after a toast has gone.
  */
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -13,6 +13,7 @@ import { GUIDE_SEEN_KEY } from "@/lib/guideState";
 import { libraryPageBaseHandlers } from "@/pages/__tests__/_libraryPageFixtures";
 import { strings } from "@/strings";
 import { http, HttpResponse, server } from "@/test/handlers";
+import { preloadPages } from "@/test/preloadPages";
 
 const boom = () =>
   HttpResponse.json(
@@ -69,17 +70,7 @@ function renderAt(
 const retry = (user: UserEvent) =>
   user.click(screen.getByRole("button", { name: strings.common.retry }));
 
-// The pages load lazily: import them here, so the first test to reach one does
-// not pay for that inside its own wait.
-beforeAll(async () => {
-  await Promise.all([
-    import("@/pages/ActivityPage"),
-    import("@/pages/HelpPage"),
-    import("@/pages/SessionsPage"),
-    import("@/pages/SettingsPage"),
-    import("@/pages/StatsPage"),
-  ]);
-}, 30_000);
+preloadPages();
 
 beforeEach(() => {
   // jsdom has no matchMedia, and the shell's Toaster reads it.
