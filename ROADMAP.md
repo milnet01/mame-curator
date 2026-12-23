@@ -5806,7 +5806,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: claude-config inbox message 2966, 2026-12-07.
   Lanes: frontend.
 
-- 🚧 [mame-curator-1291] **Close the rest of the 2026-12-07 code review's findings.**
+- ✅ [mame-curator-1291] **Close the rest of the 2026-12-07 code review's findings.**
   review-code ran over 401db7a..de046b8 (16 lanes, 143 findings: 10 high,
   49 medium, 84 low, raw). The security group shipped in 37983d4. Still open,
   by subject, in the order recommended:
@@ -5833,6 +5833,9 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   message. The copy report's warnings are now shown. Three cold review lanes on
   the fixes found 15 defects, all fixed. Left: review-tests on the test files
   changed in 401db7a..de046b8.
+  2026-12-23: the test review is done (5f900a2). 138 weak tests found; 135
+  repaired, 3 dismissed in the commit message. No product bug turned up. The
+  browser tests no longer reach the internet.
   **Layman:** The December review found about 140 smaller problems; the security ones are fixed, and the rest are waiting to be worked through in groups.
   Kind: review-fix.
   Source: review-code-2026-12-07.
