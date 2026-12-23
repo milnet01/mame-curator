@@ -2933,7 +2933,7 @@ P14 (per-game review state).
   Source: measured-2026-12-22.
   Lanes: cli, api, tests, docs.
 
-- 📋 [mame-curator-1294] **Smooth the rough edges found walking the setup wizard and guide.**
+- ✅ [mame-curator-1294] **Smooth the rough edges found walking the setup wizard and guide.**
   Seen by verify-delivery on 2026-12-22; none blocks 1.5.0.
   - Leaving setup part-way opens a Library that says "No games match your
     filters". The cause is unfinished setup, not filters (emptyTitle).
@@ -2949,6 +2949,9 @@ P14 (per-game review state).
     still in use until a restart.
   - The Settings guide's language screen says only that no languages are
     listed, without saying languages.ini is missing.
+  2026-12-23: shipped in 9e93df1. "Which type?" now asks one of about 34 main
+  types, then the kind. The setup check says whether each reference file's data
+  is in use.
   **Layman:** Clearer messages and shorter lists in the first-time setup and the step-by-step guide.
   Kind: ux.
   Source: verify-delivery-2026-12-22.
