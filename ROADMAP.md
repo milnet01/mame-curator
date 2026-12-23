@@ -2921,7 +2921,7 @@ P14 (per-game review state).
   Source: user-2026-12-22.
   Lanes: frontend, api, docs, tests.
 
-- 📋 [mame-curator-1293] **Start on a free port when 8080 is taken.**
+- ✅ [mame-curator-1293] **Start on a free port when 8080 is taken.**
   Approved by the user 2026-12-22. qBittorrent holds 8080 on the user's
   machine, and serve only says the port may be in use, then stops. Pick a
   free port when the port came from the default or from config.yaml, open
