@@ -280,7 +280,9 @@ def test_store_shortcut_counts_as_no_python(sandbox: _Sandbox) -> None:
 def test_store_shortcut_message_is_not_shown(sandbox: _Sandbox) -> None:
     """One instruction, ours: its Store advice would contradict the python.org words."""
     sandbox.stub("python.cmd", _STUB_STORE_PYTHON)
-    assert "Microsoft Store" not in sandbox.from_program().output
+    output = sandbox.from_program().output
+    assert _INSTALL_WORDS in output, output  # our message was reached
+    assert "Microsoft Store" not in output, output
 
 
 def test_a_stale_py_ok_in_the_environment_is_ignored(sandbox: _Sandbox) -> None:

@@ -26,19 +26,13 @@ const renderWithClient = () => {
 
 describe("useReviewStateSet — optimistic update", () => {
   it("updates the cache synchronously in onMutate", async () => {
-    server.use(
-      http.post("/api/state", () =>
-        HttpResponse.json({ entries: { pacman: "reviewed" } }, { status: 200 }),
-      ),
-    );
+    // The reply never comes, so only onMutate can change the cache.
+    server.use(http.post("/api/state", () => new Promise(() => {})));
     const { qc, wrapper } = renderWithClient();
     const { result } = renderHook(() => useReviewStateSet(), { wrapper });
 
     result.current.mutate({ short_name: "pacman", state: "reviewed" });
 
-    // onMutate updates the cache on the next microtask (before the network
-    // round-trip resolves); waitFor settles that tick without waiting on the
-    // server response.
     await waitFor(() =>
       expect(qc.getQueryData(["reviewState"])).toEqual({
         entries: { pacman: "reviewed" },
@@ -121,10 +115,9 @@ describe("useReviewStateSet — a failure beside another change", () => {
 
 describe("useReviewStateClear — optimistic update", () => {
   it("removes the entry from the cache in onMutate", async () => {
+    // The reply never comes, so only onMutate can change the cache.
     server.use(
-      http.delete("/api/state/:shortName", () =>
-        HttpResponse.json({ entries: {} }, { status: 200 }),
-      ),
+      http.delete("/api/state/:shortName", () => new Promise(() => {})),
     );
     const { qc, wrapper } = renderWithClient();
     qc.setQueryData(["reviewState"], { entries: { pacman: "reviewed" } });
@@ -172,7 +165,7 @@ describe("review-state changes run one at a time", () => {
     );
     await waitFor(() => expect(seen).toEqual(["set"]));
     act(() => result.current.clear.mutate("pacman"));
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    await waitFor(() => expect(result.current.clear.isPaused).toBe(true));
     expect(seen).toEqual(["set"]);
 
     releaseSet();

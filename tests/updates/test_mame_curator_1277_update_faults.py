@@ -117,4 +117,4 @@ async def test_a_long_retry_after_is_capped(
         )
         async with httpx.AsyncClient() as client:
             await download(url=url, dest=tmp_path / "f.ini", client=client)
-    assert waits and waits[0] <= 60
+    assert waits == [60.0]

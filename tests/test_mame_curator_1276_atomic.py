@@ -9,9 +9,9 @@ overall time limit; RC30-04-7 the MobyGames cache is written atomically.
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import errno
 import os
+import sys
 import time
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
@@ -118,21 +118,34 @@ def test_a_file_that_stays_locked_still_fails(
 
 
 @pytest.mark.skipif(not hasattr(os, "symlink") or os.name == "nt", reason="needs POSIX symlinks")
-def test_a_symlink_loop_raises_oserror(tmp_path: Path) -> None:
+def test_a_symlink_loop_raises_oserror(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """RC30-02-3: Python 3.12 raised RuntimeError, which callers catching OSError missed."""
-    os.symlink(tmp_path / "b", tmp_path / "a")
-    os.symlink(tmp_path / "a", tmp_path / "b")
     src = tmp_path / "src"
     src.write_bytes(b"x")
-
-    writes: list[Callable[[], None]] = [
-        lambda: atomic_write_bytes(tmp_path / "a", b"x"),
-        lambda: replace_keeping_links(src, tmp_path / "a"),
+    writers: list[Callable[[Path], None]] = [
+        lambda target: atomic_write_bytes(target, b"x"),
+        lambda target: replace_keeping_links(src, target),
     ]
-    for write in writes:
+    for number, write in enumerate(writers):
+        # A fresh loop each time: a write that succeeds replaces the link.
+        a, b = tmp_path / f"a{number}", tmp_path / f"b{number}"
+        os.symlink(b, a)
+        os.symlink(a, b)
         # 3.12 refuses the loop; 3.13 resolves it to the link itself.
-        with contextlib.suppress(OSError):
-            write()
+        if sys.version_info < (3, 13):
+            with pytest.raises(OSError):
+                write(a)
+        else:
+            write(a)
+            assert not a.is_symlink() and a.read_bytes() == b"x"
+
+    def refuse_as_3_12_does(self: Path, strict: bool = False) -> Path:
+        raise RuntimeError(f"Symlink loop from {str(self)!r}")
+
+    monkeypatch.setattr(Path, "resolve", refuse_as_3_12_does)
+    for write in writers:
+        with pytest.raises(OSError):
+            write(tmp_path / "loop")
 
 
 # ---- RC30-02-4: a picture download has an overall time limit ---------------------

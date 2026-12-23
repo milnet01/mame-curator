@@ -158,6 +158,8 @@ def test_an_unreadable_head_is_a_git_failure_not_a_merge(tmp_path: Path) -> None
             clone, target="v1.1.0", before_move=lambda: "s", run=Recorder(fail_git=("rev-parse",))
         )
     assert err.value.code == "update_git_failed"
+    # Resolving the target runs rev-parse too, with the same code.
+    assert err.value.detail == "git could not read HEAD"
 
 
 @git_only
@@ -235,10 +237,12 @@ def test_a_failed_rename_leaves_no_partial_and_says_why(
     def refuse(*_a: Any) -> None:
         raise OSError(13, "Permission denied")
 
-    monkeypatch.setattr("mame_curator.updates.app.os.replace", refuse)
+    # Not os.replace: that is the global one, which download() renames with too.
+    monkeypatch.setattr(app, "replace_retrying", refuse)
     with pytest.raises(UpdateError) as err:
         _bundle(tmp_path, hashlib.sha256(BODY).hexdigest())
     assert err.value.code == "update_download_failed"
+    assert err.value.detail == "the download could not be put in place"
     assert list(tmp_path.iterdir()) == []
 
 

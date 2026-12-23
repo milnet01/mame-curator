@@ -124,7 +124,10 @@ def test_a_config_that_will_not_load_writes_nothing(
         raise ConfigError("config validation failed")
 
     monkeypatch.setattr(AppConfig, "model_validate", refuse)
-    client.post("/api/updates/ini/apply")
+    response = client.post("/api/updates/ini/apply")
+
+    assert response.status_code == 422, response.text
+    assert response.json()["code"] == "config_invalid"
 
     assert not (world.data_dir / "ini" / "mature.ini").exists()
     assert world.config_path.read_bytes() == config_before

@@ -109,7 +109,10 @@ def test_copy_idempotent_rerun_skips_already_copied(
     run_copy(plan)
     second = run_copy(plan)
     assert second.status is CopyReportStatus.OK
-    assert all(o.status is CopyOutcomeStatus.SKIPPED_IDEMPOTENT for o in second.skipped)
+    assert sorted((o.short_name, o.status) for o in second.skipped) == [
+        ("kof94", CopyOutcomeStatus.SKIPPED_IDEMPOTENT),
+        ("neogeo", CopyOutcomeStatus.SKIPPED_IDEMPOTENT),
+    ]
     assert second.succeeded == ()
 
 
@@ -127,13 +130,10 @@ def test_copy_report_completeness(
     report = run_copy(plan)
     # mame-curator-1109: only isbios machines join the plan — not the
     # <biosset> option names (euro, us) or the non-BIOS parent sf2.
-    expected = {"kof94", "sf2ce", "neogeo", "cps1bios"}
-    actual = {o.short_name for o in (*report.succeeded, *report.skipped, *report.failed)}
+    expected = ["cps1bios", "kof94", "neogeo", "sf2ce"]
+    # A list, so a name in two buckets, or twice in one, shows up.
+    actual = sorted(o.short_name for o in (*report.succeeded, *report.skipped, *report.failed))
     assert actual == expected
-    # Disjoint.
-    assert (
-        len({o.short_name for o in report.succeeded} & {o.short_name for o in report.skipped}) == 0
-    )
 
 
 def test_copy_progress_callback_emits_per_file(
@@ -156,7 +156,7 @@ def test_copy_progress_callback_emits_per_file(
     run_copy(plan, on_progress=on_progress)
     # 1 winner + 1 BIOS (neogeo) = 2 files; euro/us are biosset option
     # names, not files (mame-curator-1109).
-    assert len(file_events) == 2
+    assert sorted(file_events) == ["kof94", "neogeo"]
 
 
 def test_copy_missing_source_still_invokes_on_progress(
@@ -287,5 +287,5 @@ def test_existing_playlist_cancel_makes_no_writes(
     )
     report = run_copy(plan)
     assert report.status is CopyReportStatus.CANCELLED_PLAYLIST_CONFLICT
-    # No new zips copied.
-    assert not (dest_dir / "kof94.zip").exists()
+    assert [p.name for p in dest_dir.iterdir()] == ["mame.lpl"]
+    assert (dest_dir / "mame.lpl").read_text(encoding="utf-8") == '{"items": []}'

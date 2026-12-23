@@ -266,6 +266,15 @@ describe("GuidePage steps", () => {
 
   it("mame-curator-1216: hiding compilations saves the answer before counting", async () => {
     const seen = useHandlers();
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      http.patch("/api/config", async ({ request }) => {
+        seen.patches.push(await request.json());
+        await held;
+        return HttpResponse.json(appConfig);
+      }),
+    );
     const user = userEvent.setup();
     renderGuide();
     await press(user, g.which.everything);
@@ -274,6 +283,9 @@ describe("GuidePage steps", () => {
     expectBack();
 
     await press(user, new RegExp(`^${g.compilations.yes}`));
+    await waitFor(() => expect(seen.patches).toHaveLength(1));
+    await heading(g.compilations.heading);
+    release();
     await press(user, keepLanguages);
     await heading(/This finds/);
     expect(seen.patches).toEqual([{ filters: { drop_multigame: true } }]);
@@ -309,6 +321,15 @@ describe("GuidePage steps", () => {
 
   it("mame-curator-1217: ticked languages are saved, in the list's order, before counting", async () => {
     const seen = useHandlers();
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      http.patch("/api/config", async ({ request }) => {
+        seen.patches.push(await request.json());
+        await held;
+        return HttpResponse.json(appConfig);
+      }),
+    );
     const user = userEvent.setup();
     renderGuide();
     await press(user, g.which.everything);
@@ -329,6 +350,9 @@ describe("GuidePage steps", () => {
       g.languages.chosen,
     );
     await press(user, g.languages.done);
+    await waitFor(() => expect(seen.patches).toHaveLength(1));
+    await heading(g.languages.heading);
+    release();
     await heading(/This finds/);
     expect(seen.patches).toEqual([
       {

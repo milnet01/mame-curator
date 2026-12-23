@@ -148,13 +148,16 @@ describe("UpdatesTab (mame-curator-1010)", () => {
       },
     });
     renderTab(info(), a);
-    expect(
-      screen.getByText(/would join the library \(1\)/),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/would leave the library \(2\)/),
-    ).toBeInTheDocument();
-    expect(screen.getByText("galaga")).toBeInTheDocument();
+    const listed = (title: string) =>
+      Array.from(
+        screen.getByText(title).closest("details")!.querySelectorAll("li"),
+        (li) => li.textContent,
+      );
+    expect(listed(strings.settings.updates.iniAdded(1))).toEqual(["dkong"]);
+    expect(listed(strings.settings.updates.iniRemoved(2))).toEqual([
+      "pacman",
+      "galaga",
+    ]);
     expect(
       screen.getByRole("link", {
         name: "https://ini.test/series.ini (opens in a new tab)",
@@ -352,9 +355,10 @@ describe("UpdatesTab (mame-curator-1277)", () => {
 describe("UpdatesTab review fixes", () => {
   it("offers no switch for the INI check that nothing runs", () => {
     renderTab(info(), actions());
-    expect(
-      screen.queryByRole("switch", { name: /INI updates on startup/i }),
-    ).not.toBeInTheDocument();
+    // getByRole throws on a second switch, whatever its label.
+    expect(screen.getByRole("switch")).toHaveAccessibleName(
+      strings.settings.updatesLabels.check_on_startup,
+    );
   });
 
   it("strips the background attribute from release notes", async () => {

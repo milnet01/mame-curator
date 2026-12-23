@@ -13,6 +13,17 @@ import { PAGE_RELOAD_KEY } from "@/lib/lazyPage";
 import { libraryPageBaseHandlers } from "@/pages/__tests__/_libraryPageFixtures";
 import { HttpResponse, http, server } from "@/test/handlers";
 
+// jsdom's own location.reload cannot be spied on, so the reload is passed in.
+const reload = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/lazyPage", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/lazyPage")>();
+  return {
+    ...real,
+    reloadOnceIfMissing: <T,>(load: () => Promise<T>) =>
+      real.reloadOnceIfMissing(load, reload),
+  };
+});
+
 vi.mock("@/pages/StatsPage", () => {
   throw new TypeError("Failed to fetch dynamically imported module");
 });
@@ -51,8 +62,7 @@ describe("a page whose file cannot be fetched", () => {
         </MemoryRouter>
       </QueryClientProvider>,
     );
-    await waitFor(() =>
-      expect(sessionStorage.getItem(PAGE_RELOAD_KEY)).toBe("1"),
-    );
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    expect(sessionStorage.getItem(PAGE_RELOAD_KEY)).toBe("1");
   });
 });

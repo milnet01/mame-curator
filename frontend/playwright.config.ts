@@ -20,6 +20,19 @@ for (const folder of ["source-roms", "dest-roms"]) {
   });
 }
 
+// The server saves settings into its config, so it gets a copy: the tracked
+// file is never written (mame-curator-1291). Workers load this file too, after
+// the server has started, and leave the copy alone.
+const servedConfig = path.join(path.dirname(fixtureConfig), "data/config.yaml");
+if (process.env.TEST_WORKER_INDEX === undefined) {
+  fs.copyFileSync(fixtureConfig, servedConfig);
+}
+
+// No test may reach the internet (mame-curator-1291). Every test server
+// inherits this proxy, where nothing answers; this computer is still reached.
+process.env.http_proxy = process.env.https_proxy = "http://127.0.0.1:9";
+process.env.no_proxy = "127.0.0.1,localhost";
+
 // Not 8080, the app's own default: qBittorrent and other programs use it too,
 // and the suite must never talk to a running app with the user's real data.
 const API_PORT = 18080;
@@ -60,7 +73,7 @@ export default defineConfig({
       // config.yaml would silently win, and the suite would assert
       // against the wrong dataset. Always spawn a fresh process
       // pointing at the fixture config.
-      command: `uv run mame-curator serve --config ${fixtureConfig} --port ${API_PORT}`,
+      command: `uv run mame-curator serve --config ${servedConfig} --port ${API_PORT}`,
       cwd: projectRoot,
       port: API_PORT,
       reuseExistingServer: false,

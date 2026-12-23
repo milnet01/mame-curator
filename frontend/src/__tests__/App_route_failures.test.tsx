@@ -2,7 +2,7 @@
  * mame-curator-1144, 1167 — every page says when something fails, with a way
  * forward, and the words stay on the page after a toast has gone.
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -68,6 +68,18 @@ function renderAt(
 
 const retry = (user: UserEvent) =>
   user.click(screen.getByRole("button", { name: strings.common.retry }));
+
+// The pages load lazily: import them here, so the first test to reach one does
+// not pay for that inside its own wait.
+beforeAll(async () => {
+  await Promise.all([
+    import("@/pages/ActivityPage"),
+    import("@/pages/HelpPage"),
+    import("@/pages/SessionsPage"),
+    import("@/pages/SettingsPage"),
+    import("@/pages/StatsPage"),
+  ]);
+}, 30_000);
 
 beforeEach(() => {
   // jsdom has no matchMedia, and the shell's Toaster reads it.
@@ -143,6 +155,7 @@ describe("a page already showing data", () => {
       "/api/sessions",
       strings.sessions.loadError,
       strings.loading.sessions,
+      "fighters",
     ],
     [
       "Help",
@@ -150,6 +163,7 @@ describe("a page already showing data", () => {
       "/api/help/index",
       strings.help.loadError,
       strings.loading.help,
+      "Getting started",
     ],
     [
       "Activity",
@@ -157,6 +171,7 @@ describe("a page already showing data", () => {
       "/api/activity",
       strings.activity.loadError,
       strings.loading.activity,
+      strings.activity.emptyTitle,
     ],
     [
       "Stats",
@@ -164,16 +179,18 @@ describe("a page already showing data", () => {
       "/api/stats",
       strings.stats.loadError,
       strings.loading.stats,
+      strings.stats.pageTitle,
     ],
   ])(
     "%s keeps showing it when a reload in the background fails",
-    async (_name, path, url, words, loading) => {
+    async (_name, path, url, words, loading, shown) => {
       server.use(...healthyPages());
       const client = new QueryClient({
         defaultOptions: { queries: { retry: false } },
       });
       renderAt(path, client);
-      await waitFor(() => expect(screen.queryByText(loading)).toBeNull());
+      const main = within(screen.getByRole("main"));
+      expect(await main.findByText(shown)).toBeVisible();
       expect(screen.queryByText(words)).toBeNull();
 
       let failed = 0;
@@ -188,6 +205,7 @@ describe("a page already showing data", () => {
       await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
       expect(failed).toBeGreaterThan(0);
+      expect(main.getByText(shown)).toBeVisible();
       expect(screen.queryByText(words)).toBeNull();
       expect(screen.queryByText(loading)).toBeNull();
     },
@@ -232,7 +250,8 @@ describe("a retry", () => {
     ["/activity", "/api/activity"],
     ["/stats", "/api/stats"],
   ])(
-    "on %s says it is retrying, and a second press does not ask again",
+    // RouteLoadError.test covers that a press is then ignored.
+    "on %s says it is retrying, and marks the button unavailable",
     async (path, url) => {
       let requests = 0;
       let finish = () => {};
@@ -254,7 +273,7 @@ describe("a retry", () => {
       const retrying = await screen.findByRole("button", {
         name: strings.common.retrying,
       });
-      await user.click(retrying);
+      expect(retrying).toHaveAttribute("aria-disabled", "true");
       finish();
 
       await screen.findByRole("button", { name: strings.common.retry });

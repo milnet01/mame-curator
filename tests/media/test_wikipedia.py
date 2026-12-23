@@ -228,7 +228,7 @@ async def test_wikipedia_extract_survives_non_dict_content_urls(tmp_path: Path) 
 
 async def test_wikipedia_extract_respects_rate_limit(tmp_path: Path) -> None:
     """An exhausted bucket → ``MediaRateLimited`` before any upstream hit."""
-    bucket = TokenBucket(rate=1.0, capacity=1)
+    bucket = TokenBucket(rate=1e-9, capacity=1)
     assert bucket.acquire() is True  # drain the only token
     async with httpx.AsyncClient() as client:
         with respx.mock(assert_all_called=False) as mock:

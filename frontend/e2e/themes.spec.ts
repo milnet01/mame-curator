@@ -5,14 +5,15 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { freePort, serverUp, stopServer } from "./ownServer";
+
 /**
  * mame-curator-1292 — an imported theme in a real browser, against a real
  * server on a port of its own, so the shared fixture config is never written.
  * local-CI.sh runs frontend/e2e before every push; by hand:
  * `cd frontend && npm run build && npm run e2e`.
  */
-const PORT = 8094;
-const BASE = `http://127.0.0.1:${PORT}`;
+let BASE: string;
 const projectRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../..",
@@ -47,30 +48,23 @@ test.beforeEach(async ({ page }) => {
       "",
     ].join("\n"),
   );
+  const port = await freePort();
+  BASE = `http://127.0.0.1:${port}`;
   server = spawn(
     path.join(projectRoot, ".venv/bin/mame-curator"),
-    ["serve", "--config", "config.yaml", "--port", String(PORT)].concat(
+    ["serve", "--config", "config.yaml", "--port", String(port)].concat(
       "--no-open-browser",
     ),
     { cwd: root, env: { ...process.env, HOME: root }, stdio: "ignore" },
   );
-  for (let i = 0; i < 120; i++) {
-    try {
-      if ((await fetch(`${BASE}/api/setup/check`)).ok) break;
-    } catch {
-      // Not listening yet.
-    }
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
+  await serverUp(server, BASE);
   await page.addInitScript(() => {
     localStorage.setItem("mame-curator:guide-seen:v1", "true");
   });
 });
 
 test.afterEach(async () => {
-  const stopped = new Promise((resolve) => server.once("exit", resolve));
-  server.kill();
-  await stopped;
+  await stopServer(server);
   fs.rmSync(root, { recursive: true, force: true });
 });
 
@@ -181,12 +175,12 @@ test("a kept theme is still there after a reload, until it is deleted", async ({
   await expect(body).toHaveCSS("background-color", "rgb(32, 0, 32)");
 
   // Trying it on again from the menu keeps the focus in the bar.
-  await page.getByRole("button", { name: "Plum", exact: true }).click();
+  await page.getByRole("button", { name: "Theme: Plum", exact: true }).click();
   await page.getByRole("menuitemradio", { name: "Plum" }).click();
   await expect(page.getByRole("button", { name: "Go back" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(
-    page.getByRole("button", { name: "Plum", exact: true }),
+    page.getByRole("button", { name: "Theme: Plum", exact: true }),
   ).toBeFocused();
 
   await page.getByRole("button", { name: "Delete theme Plum" }).click();

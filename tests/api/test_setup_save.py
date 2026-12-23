@@ -110,8 +110,10 @@ def test_get_keeps_the_restart_prompt_after_a_kept_save(
 def test_get_clears_the_restart_prompt_once_setup_mode_ends(
     setup_client: Any, broken_dat: Path, mini_dat: Path
 ) -> None:
-    setup_client.patch("/api/config", json={"paths": {"source_dat": str(broken_dat)}})
-    setup_client.patch("/api/config", json={"paths": {"source_dat": str(mini_dat)}})
+    kept = setup_client.patch("/api/config", json={"paths": {"source_dat": str(broken_dat)}})
+    assert kept.json()["restart_required"] is True
+    ended = setup_client.patch("/api/config", json={"paths": {"source_dat": str(mini_dat)}})
+    assert ended.status_code == 200, ended.text
     assert setup_client.get("/api/config").json()["restart_required"] is False
 
 
@@ -127,8 +129,10 @@ def test_get_keeps_the_restart_prompt_after_a_server_change(client: Any) -> None
 
 def test_no_restart_prompt_once_the_server_settings_are_back(client: Any) -> None:
     port = client.get("/api/config").json()["server"]["port"]
-    client.patch("/api/config", json={"server": {"port": 8765}})
-    client.patch("/api/config", json={"server": {"port": port}})
+    changed = client.patch("/api/config", json={"server": {"port": 8765}})
+    assert changed.json()["restart_required"] is True
+    back = client.patch("/api/config", json={"server": {"port": port}})
+    assert back.status_code == 200, back.text
     assert client.get("/api/config").json()["restart_required"] is False
 
 
@@ -198,6 +202,7 @@ def test_restore_with_undecodable_notes_reads_them_as_none(client: Any, config_f
     reply = client.post(f"/api/config/snapshots/{snap.name}/restore")
 
     assert reply.status_code == 200, reply.text
+    assert client.get("/api/games/pacman/notes").json()["notes"] == ""
 
 
 def test_restore_and_import_do_not_retry_outside_setup_mode(
@@ -289,7 +294,8 @@ def test_retry_that_keeps_setup_mode_keeps_the_stored_preview(
 ) -> None:
     staged = object()
     setup_client.app.state.ini_staged = staged
-    setup_client.patch("/api/config", json={"paths": {"source_dat": str(broken_dat)}})
+    kept = setup_client.patch("/api/config", json={"paths": {"source_dat": str(broken_dat)}})
+    assert kept.status_code == 200, kept.text
     assert setup_client.app.state.ini_staged is staged
 
 
@@ -321,7 +327,9 @@ def test_config_already_holding_a_nul_path_still_starts(
 def test_granted_root_holding_a_nul_is_skipped(config_file: Path, fake_home: Path) -> None:
     world = build_world(config_file)
     fs = world.config.fs.model_copy(update={"granted_roots": (Path("/a\u0000b"),)})
-    assert compose_allowlist(world.config.model_copy(update={"fs": fs}))
+    roots = compose_allowlist(world.config.model_copy(update={"fs": fs}))
+    assert roots
+    assert [r for r in roots if r.source == "granted"] == []
 
 
 def test_same_folder_is_refused_with_the_plain_sentence(client: Any) -> None:

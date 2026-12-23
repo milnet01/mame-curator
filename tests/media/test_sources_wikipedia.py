@@ -126,15 +126,16 @@ async def test_wikipedia_image_source_prepare_populates_thumbnail_url(tmp_path: 
 async def test_wikipedia_image_source_prepare_rate_limit_raises(tmp_path: Path) -> None:
     """Empty bucket → ``MediaRateLimited`` before any upstream I/O."""
     import httpx
+    import respx
 
     from mame_curator.media import MediaRateLimited, TokenBucket, WikipediaImageSource
 
-    bucket = TokenBucket(rate=1.0, capacity=1)
+    bucket = TokenBucket(rate=1e-9, capacity=1)
     assert bucket.acquire() is True
     src = WikipediaImageSource(limiter=bucket, cache_dir=tmp_path)
 
     async with httpx.AsyncClient() as client:
-        with pytest.raises(MediaRateLimited):
+        with respx.mock(), pytest.raises(MediaRateLimited):
             await src.prepare(_machine(), client=client)
 
 

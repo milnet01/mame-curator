@@ -23,6 +23,12 @@ server:
   port: 8080
   open_browser_on_start: false
 
+# No test may reach the internet, and a new release must not raise a toast
+# under a test's feet.
+updates:
+  check_on_startup: false
+  ini_check_on_startup: false
+
 ui:
   theme: dark
   layout: masonry

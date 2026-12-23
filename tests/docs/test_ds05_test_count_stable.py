@@ -3,8 +3,8 @@
 State-pin test: counts top-level test declarations (`def test_…` in
 pytest, `it(` in vitest) across the project's test trees and pins
 the totals. DS05's seam splits move tests across files but never
-delete them — if Step 4 silently drops a test via a typo'd import
-or wrong filename pattern, this test fires.
+delete them. Only files the test runners collect are counted, so a test
+lost to a filename the runner skips fires this test.
 
 The count is by **declaration**, not by collection (parametrize
 expansions count once). Cluster A/B/C splits should leave both
@@ -710,23 +710,32 @@ EXPECTED_PYTEST_DECLARATIONS = 1667
 # Bumped 2026-12-23 (offline requests): the app works without internet. 929 → 930.
 # Bumped 2026-12-23 (mame-curator-1291): the rest of the 2026-12-07 review. 930 → 992.
 # Bumped 2026-12-23 (mame-curator-1294): the setup and guide rough edges. 992 → 1008.
-EXPECTED_VITEST_DECLARATIONS = 1008
+# Bumped 2026-12-23 (mame-curator-1291): `it.each` counts too, less one test. 1008 → 1047.
+EXPECTED_VITEST_DECLARATIONS = 1047
 
 # Match both ``def test_…`` and ``async def test_…`` so async tests can't
-# be silently dropped by a typo'd import without firing this guard.
+# be silently dropped without firing this guard.
 _PYTEST_DEF_RE = re.compile(r"^(?:async\s+)?def test_", re.MULTILINE)
-_VITEST_IT_RE = re.compile(r"^\s*it\s*\(", re.MULTILINE)
+_VITEST_IT_RE = re.compile(r"^\s*it(?:\.each|\.only)?\s*[(<`]", re.MULTILINE)
+
+# The file names each runner collects (pytest's default ``python_files``, and
+# ``include`` in frontend/vitest.config.ts).
+_PYTEST_FILE_RE = re.compile(r"^test_.*\.py$|_test\.py$")
+_VITEST_FILE_RE = re.compile(r"\.(?:test|spec)\.[cm]?[jt]sx?$")
 
 
-def _count_in_tree(root: Path, pattern: re.Pattern[str], suffixes: tuple[str, ...]) -> int:
+def _count_in_tree(root: Path, pattern: re.Pattern[str], collected: re.Pattern[str]) -> int:
     total = 0
     for path in root.rglob("*"):
         if not path.is_file():
             continue
-        if path.suffix not in suffixes:
+        if not collected.search(path.name):
             continue
         # Skip __pycache__ + node_modules + build artifacts.
-        if any(part in {"__pycache__", "node_modules", "dist", "coverage"} for part in path.parts):
+        if any(
+            part in {"__pycache__", "node_modules", "dist", "coverage"}
+            for part in path.relative_to(root).parts
+        ):
             continue
         text = path.read_text(encoding="utf-8", errors="ignore")
         total += len(pattern.findall(text))
@@ -741,13 +750,13 @@ def test_pytest_declaration_count_stable() -> None:
     one-line reason in the commit body.
     """
     tests_root = REPO_ROOT / "tests"
-    actual = _count_in_tree(tests_root, _PYTEST_DEF_RE, (".py",))
+    actual = _count_in_tree(tests_root, _PYTEST_DEF_RE, _PYTEST_FILE_RE)
     assert actual == EXPECTED_PYTEST_DECLARATIONS, (
         f"pytest test-declaration count drifted: expected "
         f"{EXPECTED_PYTEST_DECLARATIONS}, found {actual}. If this is "
         "intentional (test added or removed), bump the pin in the "
         "same commit and reference the journal entry. If unintentional, "
-        "a test was likely dropped by a typo'd import or filename rename."
+        "a test was likely deleted, or its file renamed out of collection."
     )
 
 
@@ -758,7 +767,7 @@ def test_vitest_declaration_count_stable() -> None:
     discipline as the pytest counterpart.
     """
     frontend_root = REPO_ROOT / "frontend" / "src"
-    actual = _count_in_tree(frontend_root, _VITEST_IT_RE, (".ts", ".tsx"))
+    actual = _count_in_tree(frontend_root, _VITEST_IT_RE, _VITEST_FILE_RE)
     assert actual == EXPECTED_VITEST_DECLARATIONS, (
         f"vitest test-declaration count drifted: expected "
         f"{EXPECTED_VITEST_DECLARATIONS}, found {actual}. Same "

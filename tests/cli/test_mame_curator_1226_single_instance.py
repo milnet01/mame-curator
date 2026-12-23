@@ -11,7 +11,6 @@ import argparse
 import errno
 import logging
 import socket
-import threading
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -88,18 +87,24 @@ def test_second_launch_waits_until_the_running_copy_answers(
         port = server.server_address[1]
         first = InstanceLock(config.parent / "data")
         assert first.claim(f"http://127.0.0.1:{port}/")
-        ready = threading.Timer(0.3, setattr, (server, "header_value", "the other copy"))
+        real_probe = browser_mod._answers_as_this_server
+
+        def probe(*args: Any) -> bool:
+            answered: bool = real_probe(*args)
+            server.header_value = "the other copy"  # ready after the first probe
+            return answered
 
         def record(_url: str) -> bool:
             header_when_opened.append(server.header_value)
             return True
 
-        ready.start()
         try:
-            with patch("webbrowser.open", side_effect=record):
+            with (
+                patch.object(browser_mod, "_answers_as_this_server", probe),
+                patch("webbrowser.open", side_effect=record),
+            ):
                 rc = _cmd_serve(_args(config))
         finally:
-            ready.join()
             first.release()
 
     assert rc == 0
@@ -123,11 +128,18 @@ def test_second_launch_says_so_when_the_running_copy_closes(
     """mame-curator-1291 08.1: a copy whose start failed is not waited for."""
     monkeypatch.setattr(browser_mod, "_BROWSER_POLL_INTERVAL_S", 0.01)
     first = _claim_a_silent_address(config)
-    closes = threading.Timer(0.3, first.release)
-    closes.start()
-    with patch("webbrowser.open") as opened:
+    real_probe = browser_mod._answers_as_this_server
+
+    def probe(*args: Any) -> bool:
+        answered: bool = real_probe(*args)
+        first.release()  # the other copy closes after the first probe
+        return answered
+
+    with (
+        patch.object(browser_mod, "_answers_as_this_server", probe),
+        patch("webbrowser.open") as opened,
+    ):
         rc = _cmd_serve(_args(config))
-    closes.join()
 
     assert rc == 1
     assert "has closed" in capsys.readouterr().err
@@ -137,9 +149,10 @@ def test_second_launch_says_so_when_the_running_copy_closes(
 def test_ctrl_c_while_waiting_is_not_a_traceback(config: Path) -> None:
     """mame-curator-1291 08.1: the wait can take minutes, so it can be stopped."""
     first = _claim_a_silent_address(config)
-    with patch.object(browser_mod, "is_claimed", side_effect=KeyboardInterrupt):
+    with patch.object(browser_mod, "is_claimed", side_effect=KeyboardInterrupt) as claimed:
         rc = _cmd_serve(_args(config))
     first.release()
+    claimed.assert_called_once()
     assert rc == 130
 
 

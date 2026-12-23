@@ -273,6 +273,37 @@ def client(app: Any) -> Iterator[Any]:
 
 
 @pytest.fixture
+def two_game_client(
+    config_file: Path, mini_dat: Path, tmp_path: Path, fake_home: Path
+) -> Iterator[Any]:
+    """A client whose Library lists two games: pacman and sheriff.
+
+    The mini DAT lists only pacman, so a filter, order or page there cannot
+    show what it leaves out. By title pacman comes first; by year sheriff does.
+    """
+    from fastapi.testclient import TestClient
+
+    from mame_curator.api import create_app
+
+    sheriff = """    <machine name="sheriff">
+        <description>Sheriff</description>
+        <year>1979</year>
+        <manufacturer>Nintendo</manufacturer>
+        <rom name="sheriff.f1" size="8192" crc="44444444"/>
+        <driver status="good"/>
+    </machine>
+</datafile>"""
+    dat = tmp_path / "two-games.dat.xml"
+    text = mini_dat.read_text(encoding="utf-8")
+    dat.write_text(text.replace("</datafile>", sheriff), encoding="utf-8")
+    config = config_file.read_text()
+    assert str(mini_dat) in config
+    config_file.write_text(config.replace(str(mini_dat), str(dat)))
+    with TestClient(create_app(config_file), base_url=LOCAL_URL) as c:
+        yield c
+
+
+@pytest.fixture
 def app_started(app: Any) -> Iterator[Any]:
     """Yield ``app`` AFTER the FastAPI lifespan has run.
 

@@ -120,17 +120,22 @@ def test_b3_progress_history_bounded_lifecycle_history_unbounded() -> None:
     )
 
 
-def test_clusterr_h1_lifecycle_event_survives_progress_overflow() -> None:
-    """Cluster R H1 — explicit eviction-resilience test. Fill progress_history
-    past its maxlen with synthetic ticks; assert ``job_started`` (in
-    lifecycle) is still present in a heapq.merge replay.
+async def test_clusterr_h1_lifecycle_event_survives_progress_overflow(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Cluster R H1 — explicit eviction-resilience test. Emit more progress
+    ticks than the store holds; a subscriber's replay still starts with
+    ``job_started``.
     """
-    import heapq
     from datetime import UTC, datetime, timedelta
 
-    from mame_curator.api.jobs import _PROGRESS_CAP, Job
+    from mame_curator.api import jobs as jobs_module
+    from mame_curator.api.jobs import Job, JobManager
     from mame_curator.api.schemas import JobEvent
 
+    cap = 5
+    monkeypatch.setattr(jobs_module, "_PROGRESS_CAP", cap)
+    manager = JobManager(tmp_path)
     job = Job(
         id="test",
         plan=None,  # type: ignore[arg-type, unused-ignore]
@@ -140,24 +145,25 @@ def test_clusterr_h1_lifecycle_event_survives_progress_overflow() -> None:
         files_total=0,
         bytes_total=0,
     )
+    manager._current = job
     base_ts = datetime.now(UTC)
-    job.lifecycle_history.append(
-        JobEvent(event="job_started", payload={"job_id": "test"}, ts=base_ts)
-    )
-    # Overflow the progress deque by 100 events; oldest progress entries
-    # evict, but lifecycle stays.
-    overflow = _PROGRESS_CAP + 100
+    manager._emit(JobEvent(event="job_started", payload={"job_id": "test"}, ts=base_ts))
+    # The oldest progress entries evict, but lifecycle stays.
+    overflow = cap + 100
     for i in range(overflow):
-        job.progress_history.append(
+        manager._emit(
             JobEvent(
                 event="file_progress",
                 payload={"short_name": "x", "bytes_done": i, "bytes_total": overflow},
                 ts=base_ts + timedelta(microseconds=i + 1),
             )
         )
-    merged = list(heapq.merge(job.lifecycle_history, job.progress_history, key=lambda ev: ev.ts))
-    event_types = [ev.event for ev in merged]
-    assert event_types[0] == "job_started", (
+    end = base_ts + timedelta(microseconds=overflow + 1)
+    manager._emit(JobEvent(event="job_finished", payload={"job_id": "test"}, ts=end))
+
+    event_types = [ev.event async for ev in manager.events()]
+
+    assert event_types == ["job_started", *["file_progress"] * cap, "job_finished"], (
         "Cluster R H1: job_started must survive even after progress-deque overflow"
     )
 
@@ -204,6 +210,7 @@ def test_b6_notes_only_skips_recompute(app: Any, monkeypatch: Any) -> None:
 
     from mame_curator.api import state as state_mod
     from mame_curator.api.fs import compose_allowlist as real_compose
+    from mame_curator.filter import run_filter
 
     compose_calls: list[None] = []
 
@@ -213,9 +220,21 @@ def test_b6_notes_only_skips_recompute(app: Any, monkeypatch: Any) -> None:
 
     monkeypatch.setattr(state_mod, "compose_allowlist", spy)
 
+    filter_calls: list[None] = []
+    real_filter = run_filter
+
+    def filter_spy(*args: Any, **kwargs: Any) -> Any:
+        filter_calls.append(None)
+        return real_filter(*args, **kwargs)
+
+    monkeypatch.setattr(state_mod, "run_filter", filter_spy)
+
     with TestClient(app, base_url=LOCAL_URL) as client:
         baseline = len(compose_calls)
-        client.put("/api/games/pacman/notes", json={"notes": "x"})
+        filter_baseline = len(filter_calls)
+        reply = client.put("/api/games/pacman/notes", json={"notes": "x"})
+        assert reply.status_code == 200, reply.text
+        assert len(filter_calls) == filter_baseline, "B6: notes-only swap re-ran the filter"
         after = len(compose_calls)
         assert after == baseline, (
             f"B6: notes-only swap triggered {after - baseline} compose_allowlist call(s)"

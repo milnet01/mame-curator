@@ -10,7 +10,9 @@ source-tree run keeps the usage error. Contract: spec § 4.14.
 from __future__ import annotations
 
 import argparse
+import logging
 import sys
+from collections.abc import Iterator
 
 import pytest
 
@@ -45,6 +47,16 @@ def test_root_options_are_read_from_the_parser() -> None:
     )
 
 
+@pytest.fixture
+def httpx_level() -> Iterator[None]:
+    """``main()`` raises the ``httpx`` logger's level; put it back."""
+    logger = logging.getLogger("httpx")
+    saved = logger.level
+    yield
+    logger.setLevel(saved)
+
+
+@pytest.mark.usefixtures("httpx_level")
 def test_frozen_bare_launch_runs_serve(monkeypatch: pytest.MonkeyPatch) -> None:
     seen: list[argparse.Namespace] = []
 

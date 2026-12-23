@@ -194,11 +194,13 @@ def test_unknown_override_warns_doesnt_crash(
 
 def test_session_slices_winners(sample: tuple[dict[str, Machine], FilterContext]) -> None:
     machines, ctx = sample
+    machines = {**machines, "kof94": m(name="kof94")}
+    ctx = ctx.model_copy(update={"category": {**ctx.category, "kof94": "Fighter / Versus"}})
     fighters_session = Session(include_genres=("Fighter*",))
     sessions = Sessions(active="fighters", sessions={"fighters": fighters_session})
     result = run_filter(machines, ctx, FilterConfig(), Overrides(), sessions)
     # pacman is a maze game, not a fighter — sliced out by the session.
-    assert result.winners == ()
+    assert result.winners == ("kof94",)
 
 
 def test_override_with_unknown_parent_warns(

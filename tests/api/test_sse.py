@@ -12,6 +12,7 @@ Per ``docs/specs/P04-http-api.md`` § Tests, L01:
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from typing import Any
@@ -39,6 +40,7 @@ async def test_sse_copy_progress_streams_events(app: Any, source_dir: Path) -> N
     # httpx.ASGITransport does not run the FastAPI lifespan automatically;
     # drive it manually so app.state.world / .job exist when handlers fire.
     async with (
+        asyncio.timeout(30),  # a stream that never ends fails here
         app.router.lifespan_context(app),
         httpx.AsyncClient(transport=transport, base_url=LOCAL_URL) as client,
     ):
@@ -68,7 +70,13 @@ async def test_sse_copy_progress_streams_events(app: Any, source_dir: Path) -> N
     assert event_types[0] == "job_started", "first event must be job_started"
     assert event_types[-1] == "job_finished", "last event must be job_finished"
     assert "file_started" in event_types
-    assert "file_progress" in event_types, "≥2 MiB fixture must emit file_progress"
+    for short in ("pacman", "neogeo", "pacmanf"):
+        ticks = [
+            e
+            for e in events
+            if e["event"] == "file_progress" and e["payload"]["short_name"] == short
+        ]
+        assert len(ticks) >= 2, f"{short}: ≥2 MiB fixture must emit progress along the way"
     assert "file_finished" in event_types
     # The invariant: every file_started precedes its matching file_finished,
     # AND each short_name appears in both start and finish event sets.
@@ -80,6 +88,7 @@ async def test_sse_copy_progress_streams_events(app: Any, source_dir: Path) -> N
     file_finished_shorts = [
         e["payload"]["short_name"] for e in events if e["event"] == "file_finished"
     ]
+    assert set(file_started_shorts) == {"pacman", "neogeo", "pacmanf"}
     assert set(file_started_shorts) == set(file_finished_shorts), (
         "file_started and file_finished must cover the same set of files"
     )

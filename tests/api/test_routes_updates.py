@@ -9,6 +9,7 @@ import hashlib
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import httpx
@@ -224,7 +225,7 @@ def test_apply_refuses_when_nothing_is_newer(
 
 
 def test_rollback_ignores_a_record_that_is_not_a_commit(
-    client: Any, monkeypatch: pytest.MonkeyPatch
+    client: Any, gh: FakeGitHub, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """L1-7 — update-state.json is read back into git's argv."""
     _kind(monkeypatch, "git")
@@ -245,9 +246,12 @@ def test_a_failed_check_is_retried_after_five_minutes(
     """L1-8 — a failure is cached briefly, a success for the hour."""
     _kind(monkeypatch, "git")
     now = [1000.0]
-    monkeypatch.setattr("mame_curator.api.routes.updates.time.monotonic", lambda: now[0])
+    # A stand-in for the module, so the event loop keeps the real clock.
+    monkeypatch.setattr(routes, "time", SimpleNamespace(monotonic=lambda: now[0]))
     gh.status = 403
     client.get("/api/updates/check")
+    client.get("/api/updates/check")
+    assert gh.api_requests == 1
     now[0] += 301
     gh.status = 200
     client.get("/api/updates/check")

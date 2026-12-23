@@ -28,10 +28,13 @@ it("does not ask for the pictures again when the window regains focus", async ()
   });
   await waitFor(() => expect(result.current.isError).toBe(true));
   const before = fetchMock.mock.calls.length;
+  const onFocus = vi.spyOn(client.getQueryCache(), "onFocus");
 
   act(() => focusManager.setFocused(false));
   act(() => focusManager.setFocused(true));
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  // Every refetch for a focus has begun once this has returned.
+  await waitFor(() => expect(onFocus).toHaveReturned());
 
+  expect(client.isFetching()).toBe(0);
   expect(fetchMock.mock.calls.length).toBe(before);
 });

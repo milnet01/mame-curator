@@ -10,8 +10,10 @@ test("Settings says it failed, and Try again keeps focus until it works", async 
   page,
 }) => {
   let answer: "fail" | "pass" = "fail";
+  let refused = 0;
   await page.route("**/api/config", async (route) => {
     if (answer === "pass") return route.continue();
+    refused += 1;
     await route.fulfill({
       status: 500,
       json: { code: "boom", detail: "it broke", fields: [] },
@@ -25,7 +27,10 @@ test("Settings says it failed, and Try again keeps focus until it works", async 
 
   const tryAgain = page.getByRole("button", { name: "Try again" });
   await tryAgain.focus();
+  const before = refused;
   await page.keyboard.press("Enter");
+  await expect.poll(() => refused).toBeGreaterThan(before);
+  // The button has this name again only once the retry has failed.
   await expect(tryAgain).toBeFocused();
   await expect(alert).toContainText("Could not load your settings.");
 
@@ -43,8 +48,10 @@ for (const [path, url, words] of [
     page,
   }) => {
     let answer: "fail" | "pass" = "fail";
+    let refused = 0;
     await page.route(url, async (route) => {
       if (answer === "pass") return route.continue();
+      refused += 1;
       await route.fulfill({
         status: 500,
         json: { code: "boom", detail: "it broke", fields: [] },
@@ -57,7 +64,10 @@ for (const [path, url, words] of [
 
     const tryAgain = page.getByRole("button", { name: "Try again" });
     await tryAgain.focus();
+    const before = refused;
     await page.keyboard.press("Enter");
+    await expect.poll(() => refused).toBeGreaterThan(before);
+    // The button has this name again only once the retry has failed.
     await expect(tryAgain).toBeFocused();
     await expect(alert).toContainText(words);
 

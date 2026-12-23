@@ -9,7 +9,7 @@ The frontend (``useCopySession.ts``) only reads ``files_done`` off
 ``file_progress`` payloads and silently drops ``file_finished`` events
 entirely (see the ``case 'file_finished': default: return prev`` fallthrough).
 For the counter to ever reach its total — including for a skipped file,
-which never produces a ``file_progress`` tick — each ``file_finished``
+whose one tick is ``(0, 0)`` — each ``file_finished``
 event emitted by ``ProgressSynthesizer`` (``api/job_progress.py``) must itself
 carry a running ``files_done`` count (1, 2, 3, ... in emission order).
 
@@ -51,17 +51,19 @@ async def test_file_finished_payload_carries_running_files_done_count() -> None:
     # this test has no use for.
     synth = ProgressSynthesizer(loop, cast(JobManager, sink))
 
-    # Three distinct files, each finishing in one tick (done == total).
+    # Distinct files, each finishing in one tick (done == total); the last is
+    # the tick the runner sends for a skipped one.
     synth("pacman", 100, 100)
     synth("dkong", 50, 50)
     synth("galaga", 75, 75)
+    synth("gone", 0, 0)
     # ProgressSynthesizer dispatches via call_soon_threadsafe; yield to the
     # loop so the scheduled _emit callbacks actually run before we inspect
     # `sink.events`.
     await asyncio.sleep(0)
 
     finished = [e for e in sink.events if e.event == "file_finished"]
-    assert len(finished) == 3, f"expected 3 file_finished events, got {len(finished)}"
+    assert len(finished) == 4, f"expected 4 file_finished events, got {len(finished)}"
 
     for i, event in enumerate(finished, start=1):
         assert "files_done" in event.payload, (

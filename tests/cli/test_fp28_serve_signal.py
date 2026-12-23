@@ -79,14 +79,14 @@ def test_serve_returns_130_on_keyboard_interrupt(tmp_path: Path) -> None:
     config_file = _build_minimal_config(tmp_path)
     port = _find_free_port()
 
-    # Spawning the project's own console_scripts entry point — there is no
-    # untrusted input here and the partial path is the canonical install
-    # invocation. Threat-model: this test runs inside the project's own
-    # test suite against the same `mame-curator` the developer just built.
+    # This interpreter and this tree's entry module, not whatever
+    # `mame-curator` is first on PATH. No untrusted input.
     # mame-curator-1289: the with block closes the output pipes.
     with subprocess.Popen(  # noqa: S603
-        [  # noqa: S607
-            "mame-curator",
+        [
+            sys.executable,
+            "-m",
+            "mame_curator.main",
             "serve",
             "--config",
             str(config_file),

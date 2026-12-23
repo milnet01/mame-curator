@@ -13,10 +13,10 @@ import re
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 
-from mame_curator.api.state import build_world, ini_context_fields
-from mame_curator.parser import INIError
+from mame_curator.api.state import build_world
 from tests.api.conftest import LOCAL_URL
 
 INI_KEYS = ("catver", "languages", "bestgames", "mature", "series")
@@ -74,9 +74,20 @@ def test_settings_save_of_bad_ini_does_not_stop_next_start(
         assert client.get("/api/games").status_code == 200
 
 
-def test_the_ini_refresh_preview_still_refuses_a_bad_ini(tmp_path: Path) -> None:
+def test_the_ini_refresh_preview_still_refuses_a_bad_ini(
+    config_file: Path, tmp_path: Path, fake_home: Path, no_sleep: None
+) -> None:
     """Only startup skips: the preview reports a file that will not read."""
-    with pytest.raises(INIError):
-        ini_context_fields(
-            catver=tmp_path / "gone.ini", languages=None, bestgames=None, mature=None, series=None
-        )
+    from fastapi.testclient import TestClient
+
+    from mame_curator.api import create_app
+
+    _config_with(config_file, "catver", tmp_path / "gone.ini")
+    nothing_new = httpx.MockTransport(lambda _request: httpx.Response(404))
+    client: Any
+    with TestClient(create_app(config_file), base_url=LOCAL_URL) as client:
+        client.app.state.updates_client = httpx.AsyncClient(transport=nothing_new)
+        reply = client.post("/api/updates/ini/preview")
+
+    assert reply.status_code == 502, reply.text
+    assert reply.json()["code"] == "ini_parse_failed"

@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 
@@ -13,7 +13,11 @@ const box = () =>
 // mame-curator-1283 (RC30-09-4): Clear filters empties the search box even
 // when what it holds was not sent yet, and the box follows a later search.
 describe("LibrarySearchBox and Clear filters", () => {
-  it("Clear filters empties an unsent search and sends nothing", async () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("Clear filters empties an unsent search and sends nothing", () => {
+    // A frozen clock: the debounce cannot run out before the click.
+    vi.useFakeTimers();
     const onSearch = vi.fn();
     render(
       <MemoryRouter>
@@ -27,15 +31,14 @@ describe("LibrarySearchBox and Clear filters", () => {
         />
       </MemoryRouter>,
     );
-    const user = userEvent.setup();
-    await user.type(box(), "pac");
-    await user.click(
+    fireEvent.change(box(), { target: { value: "pac" } });
+    fireEvent.click(
       screen.getByRole("button", {
         name: strings.guide.simpleLibrary.clearFilters,
       }),
     );
     expect(box()).toHaveValue("");
-    await act(() => new Promise((r) => setTimeout(r, DEBOUNCE_MS + 50)));
+    act(() => vi.advanceTimersByTime(DEBOUNCE_MS + 50));
     expect(onSearch).not.toHaveBeenCalled();
   });
 

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from typing import Any
 
 import httpx
@@ -25,7 +25,7 @@ from tests.api.conftest import LOCAL_URL
 
 
 @pytest.fixture
-def gate(monkeypatch: pytest.MonkeyPatch) -> threading.Event:
+def gate(monkeypatch: pytest.MonkeyPatch) -> Iterator[threading.Event]:
     """Holds the copy worker until set, so no tick can happen before a test acts."""
     released = threading.Event()
 
@@ -34,7 +34,8 @@ def gate(monkeypatch: pytest.MonkeyPatch) -> threading.Event:
         return run_copy(*args, **kwargs)
 
     monkeypatch.setattr(jobs_module, "run_copy", gated_run_copy)
-    return released
+    yield released
+    released.set()  # a test that failed early leaves no held worker behind
 
 
 async def _started_client(app: Any) -> AsyncIterator[httpx.AsyncClient]:

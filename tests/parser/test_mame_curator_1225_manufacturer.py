@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 import time
 
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from mame_curator.parser.manufacturer import split_manufacturer
@@ -28,13 +28,21 @@ def _old_split(raw: str | None) -> tuple[str | None, str | None]:
     return (match.group("publisher").strip(), match.group("developer").strip())
 
 
-@settings(max_examples=3000)
-@given(st.text(alphabet="ab ()\t\nlicens", max_size=40))
+# Whole words, so that random text often ends in "license)".
+_FRAGMENTS = ("a", "b", " ", "\t", "\n", "(", ")", "license", "license)")
+
+
+@settings(max_examples=3000, derandomize=True)
+@given(st.lists(st.sampled_from(_FRAGMENTS), max_size=12).map("".join))
+@example("a (b) c license)")  # a ")" inside the developer
+@example("a (blicense)")  # no whitespace before "license"
+@example("a (b\tlicense)")
+@example("a (b\nlicense)")
 def test_split_matches_the_old_pattern(raw: str) -> None:
     assert split_manufacturer(raw) == _old_split(raw)
 
 
-@settings(max_examples=500)
+@settings(max_examples=500, derandomize=True)
 @given(st.text(max_size=12), st.text(alphabet="ab ", max_size=12))
 def test_split_matches_the_old_pattern_on_licence_shapes(pub: str, dev: str) -> None:
     raw = f"{pub} ({dev} license)"

@@ -81,8 +81,9 @@ describe("a save the server refuses (mame-curator-1145 review)", () => {
     );
     const { rerender } = render(ui("/saved"));
     const field = screen.getByRole("textbox");
-    fireEvent.change(field, { target: { value: "/new" } });
+    fireEvent.change(field, { target: { value: "/new/" } });
     fireEvent.blur(field);
+    // Saved tidied, so what shows is the saved value and not the typed one.
     rerender(ui("/new"));
     expect(field).toHaveValue("/new");
   });

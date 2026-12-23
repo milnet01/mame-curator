@@ -10,8 +10,6 @@ from __future__ import annotations
 
 from typing import Any
 
-import pytest
-
 # ---- Per-route shape tests (R01–R07) ----------------------------------------
 
 
@@ -108,11 +106,18 @@ def test_notes_round_trip(client: Any) -> None:
     assert other.json()["notes"] == ""
 
 
-def test_explanation_returns_chain(client: Any) -> None:
+def _listed(client: Any, **params: Any) -> list[str]:
+    """The short names GET /api/games lists for ``params``, in order."""
+    response = client.get("/api/games", params={"page_size": 500, **params})
+    assert response.status_code == 200, response.text
+    return [item["short_name"] for item in response.json()["items"]]
+
+
+def test_explanation_returns_chain(two_game_client: Any) -> None:
     """L05 — explanation for a contested-group winner returns the tiebreaker chain;
     a solo winner returns hits=().
     """
-    contested = client.get("/api/games/pacman/explanation")
+    contested = two_game_client.get("/api/games/pacman/explanation")
     assert contested.status_code == 200
     body = contested.json()
     assert isinstance(body["hits"], list)
@@ -120,13 +125,9 @@ def test_explanation_returns_chain(client: Any) -> None:
     # The mini DAT has pacman + pacmanf as a contested pair.
     assert len(body["hits"]) >= 1, "expected tiebreaker hits for contested group"
 
-    # A machine that's solo in its group → hits=()
-    # neogeo is a BIOS so it should be filtered out before Phase B; instead
-    # check for "3bagfull" which is solo (mechanical — may be filtered).
-    solo = client.get("/api/games/3bagfull/explanation")
-    assert solo.status_code in (200, 404), solo.text
-    if solo.status_code == 404:
-        pytest.skip("3bagfull filtered out of mini DAT — solo-hits invariant uncoverable here")
+    solo = two_game_client.get("/api/games/sheriff/explanation")
+    assert solo.status_code == 200, solo.text
+    assert solo.json()["candidates"] == ["sheriff"]
     assert solo.json()["hits"] == []
 
 
@@ -145,22 +146,19 @@ def test_explanation_leaves_out_versions_the_filters_dropped(client: Any) -> Non
     assert body["hits"] == []
 
 
-def test_stats_aggregations(client: Any) -> None:
+def test_stats_aggregations(two_game_client: Any) -> None:
     """L06 — counts by genre / decade / publisher / driver-status match
-    a hand-counted ground-truth on the 6-machine fixture DAT.
+    a hand count of the two listed games, pacman and sheriff.
     """
-    response = client.get("/api/stats")
+    response = two_game_client.get("/api/stats")
     assert response.status_code == 200
-    body = response.json()
-    # The fixture DAT has 6 machines; bios/device/mechanical/preliminary drop
-    # leaves a small set of arcade winners. Counts vary by filter config but
-    # the response shape must hold.
-    assert isinstance(body["by_genre"], dict)
-    assert isinstance(body["by_decade"], dict)
-    assert isinstance(body["by_publisher"], dict)
-    assert isinstance(body["by_driver_status"], dict)
-    assert isinstance(body["total_bytes"], int)
-    assert body["total_bytes"] >= 0
+    assert response.json() == {
+        "by_genre": {"Maze / Collect": 1, "": 1},
+        "by_decade": {"1980s": 1, "1970s": 1},
+        "by_publisher": {"Namco": 1, "Nintendo": 1},
+        "by_driver_status": {"unknown": 1, "good": 1},
+        "total_bytes": 4096 + 8192,
+    }
 
 
 def test_cloneof_map_collapses_winners(client: Any) -> None:
@@ -169,8 +167,7 @@ def test_cloneof_map_collapses_winners(client: Any) -> None:
     The api_listxml fixture (tests/api/fixtures/api_listxml.xml) maps
     pacmanf → pacman as a clone-of relationship. With the cloneof_map
     populated, the runner groups pacmanf under pacman; pick_winner
-    picks one of them; total winners is strictly less than total
-    machines.
+    picks one of them, so only pacman is listed.
 
     If this test ever fails, the picker-collapse path has regressed —
     most likely paths.listxml is null again (the FP23 symptom), or
@@ -179,30 +176,22 @@ def test_cloneof_map_collapses_winners(client: Any) -> None:
     Diagnose by checking /api/setup/check (P15 § B2 adds
     cloneof_map_size to the response).
     """
-    resp = client.get("/api/games", params={"page_size": 500})
-    assert resp.status_code == 200
-    body = resp.json()
-    # mini DAT has 6 machines (pacman, pacmanf, neogeo, z80,
-    # 3bagfull, brokensim). With pacmanf collapsed under pacman,
-    # total ≤ 5.
-    assert body["total"] < 6, (
-        f"expected post-collapse total < 6, got {body['total']} "
-        f"— cloneof_map likely empty (regression of FP23)"
-    )
+    assert _listed(client) == ["pacman"], "cloneof_map likely empty (regression of FP23)"
 
 
-def test_total_bytes_matches_filtered_sum(client: Any) -> None:
+def test_total_bytes_matches_filtered_sum(two_game_client: Any) -> None:
     """P15 § 4.3.2: GamesPage.total_bytes equals sum of ROM bytes
     over the filtered slice (not the page slice).
 
-    With the mini DAT, /api/games?page_size=1 returns one card on
-    page 1 of N, but total_bytes covers ALL filtered machines —
-    the bottom-bar reads the same regardless of pagination.
+    With two games listed, /api/games?page_size=1 returns one card on
+    page 1 of 2, but total_bytes covers both: the bottom-bar reads the
+    same regardless of pagination.
     """
-    full = client.get("/api/games", params={"page_size": 500}).json()
-    paged = client.get("/api/games", params={"page_size": 1}).json()
-    assert full["total_bytes"] == paged["total_bytes"]
-    assert full["total_bytes"] > 0  # mini DAT machines have non-empty roms
+    paged = two_game_client.get("/api/games", params={"page_size": 1}).json()
+    assert [item["short_name"] for item in paged["items"]] == ["pacman"]
+    assert paged["total_bytes"] == 4096 + 8192
+    narrowed = two_game_client.get("/api/games", params={"year_max": 1979}).json()
+    assert narrowed["total_bytes"] == 8192
 
 
 def test_fp21_j_launch_returns_typed_retroarch_not_configured(client: Any) -> None:
@@ -240,7 +229,7 @@ def test_fp21_j_launch_returns_typed_game_not_found_for_unknown(client: Any) -> 
 # lives directly above this comment at `test_cloneof_map_collapses_
 # winners`, which exercises the FP23 regression invariant. A
 # regression that empties cloneof_map (the no-listxml symptom) makes
-# that test fail because winners would equal machines.
+# that test fail because pacmanf would be listed too.
 
 
 def test_validate_round_trip(client: Any) -> None:
@@ -295,29 +284,23 @@ def test_validate_rejects_oversized_item(client: Any) -> None:
 # ---- P14 — review_state per-request filter (chunk 5) ------------------------
 
 
-def test_review_state_query_param_pending_excludes_marked(client: Any) -> None:
+def test_review_state_query_param_pending_excludes_marked(two_game_client: Any) -> None:
     """INV-10 — ?review_state=pending excludes any game in the sparse state map."""
-    client.post("/api/state", json={"short_name": "pacman", "state": "reviewed"})
-    response = client.get("/api/games?review_state=pending&page_size=500")
-    assert response.status_code == 200
-    names = {item["short_name"] for item in response.json()["items"]}
-    assert "pacman" not in names
+    two_game_client.post("/api/state", json={"short_name": "pacman", "state": "reviewed"})
+    assert _listed(two_game_client, review_state="pending") == ["sheriff"]
 
 
-def test_review_state_query_param_filters_to_marked(client: Any) -> None:
+def test_review_state_query_param_filters_to_marked(two_game_client: Any) -> None:
     """INV-10 — ?review_state=reviewed returns only games with that state."""
-    client.post("/api/state", json={"short_name": "pacman", "state": "reviewed"})
-    response = client.get("/api/games?review_state=reviewed&page_size=500")
-    assert response.status_code == 200
-    names = {item["short_name"] for item in response.json()["items"]}
-    assert names == {"pacman"}
+    two_game_client.post("/api/state", json={"short_name": "pacman", "state": "reviewed"})
+    assert _listed(two_game_client, review_state="reviewed") == ["pacman"]
 
 
-def test_review_state_query_param_all_is_default(client: Any) -> None:
-    """?review_state=all (the default) returns the same set as no query param."""
-    baseline = client.get("/api/games?page_size=500").json()["total"]
-    all_explicit = client.get("/api/games?review_state=all&page_size=500").json()["total"]
-    assert all_explicit == baseline
+def test_review_state_query_param_all_is_default(two_game_client: Any) -> None:
+    """?review_state=all (the default) lists marked and unmarked games alike."""
+    two_game_client.post("/api/state", json={"short_name": "pacman", "state": "reviewed"})
+    assert _listed(two_game_client) == ["pacman", "sheriff"]
+    assert _listed(two_game_client, review_state="all") == ["pacman", "sheriff"]
 
 
 def test_review_state_query_param_invalid_value_returns_422(client: Any) -> None:
@@ -326,13 +309,10 @@ def test_review_state_query_param_invalid_value_returns_422(client: Any) -> None
     assert response.status_code == 422
 
 
-def test_review_state_per_request_filter_composes_with_other_filters(client: Any) -> None:
-    """Review-state filter composes with the existing keep() slice.
-
-    Marking a game `skipped` then filtering by another facet still drops the
-    marked one when filtered to `reviewed` -- the two layers AND together.
-    """
-    client.post("/api/state", json={"short_name": "pacman", "state": "skipped"})
-    response = client.get("/api/games?review_state=reviewed&page_size=500")
-    assert response.status_code == 200
-    assert {item["short_name"] for item in response.json()["items"]} == set()
+def test_review_state_per_request_filter_composes_with_other_filters(
+    two_game_client: Any,
+) -> None:
+    """The review-state and year filters both apply: a game must pass each."""
+    two_game_client.post("/api/state", json={"short_name": "pacman", "state": "reviewed"})
+    assert _listed(two_game_client, review_state="reviewed", year_min=1980) == ["pacman"]
+    assert _listed(two_game_client, review_state="reviewed", year_max=1979) == []

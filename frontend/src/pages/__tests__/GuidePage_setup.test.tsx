@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes } from "react-router";
 
 import { GUIDE_SEEN_KEY } from "@/lib/guideState";
 import { strings } from "@/strings";
@@ -109,13 +109,17 @@ function renderGuide() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
+  render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={["/start"]}>
-        <GuidePage />
+        <Routes>
+          <Route path="/start" element={<GuidePage />} />
+          <Route path="/" element={<p>the library</p>} />
+        </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return client;
 }
 
 const heading = (name: string) => screen.findByRole("heading", { name });
@@ -225,9 +229,12 @@ describe("the setup wizard", () => {
   it("INV-7: leaving early saves nothing", async () => {
     const seen = useSetupServer();
     const user = userEvent.setup();
-    renderGuide();
+    const client = renderGuide();
     await walkToLastStep(user);
     await user.click(screen.getByRole("link", { name: g.exit }));
+    await screen.findByText("the library");
+    // No save is on its way, so any made has reached the server.
+    await waitFor(() => expect(client.isMutating()).toBe(0));
     expect(seen.patches).toHaveLength(0);
   });
 
@@ -485,17 +492,15 @@ describe("the setup wizard", () => {
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
-    let saves = 0;
     useSetupServer();
     server.use(
       http.patch("/api/config", async () => {
-        saves += 1;
         await held;
         return HttpResponse.json({ ...appConfig, restart_required: true });
       }),
     );
     const user = userEvent.setup();
-    renderGuide();
+    const client = renderGuide();
 
     await heading(s.games.heading);
     expect(screen.getByRole("link", { name: g.exit })).toBeInTheDocument();
@@ -529,7 +534,7 @@ describe("the setup wizard", () => {
     ).not.toBeInTheDocument();
     // Pressing again during the save sends no second one.
     await press(user, s.dest.yes);
-    expect(saves).toBe(1);
+    expect(client.isMutating()).toBe(1);
     release();
     await heading(s.list.heading);
   });
@@ -666,7 +671,8 @@ describe("the setup wizard", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(g.loadFailed);
 
     await press(user, s.dest.yes);
-    await waitFor(() => expect(saves).toBe(2));
+    // The save has answered, and the refresh after it is the one held.
+    await waitFor(() => expect(answers).toBe(2));
     await screen.findByText(s.reading);
     expect(
       screen.queryByRole("button", { name: g.back }),

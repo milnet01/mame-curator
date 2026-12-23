@@ -24,7 +24,7 @@ import yaml
 
 REPO = Path(__file__).resolve().parents[2]
 SETUP_STEPS = re.compile(r"^(Set up Python|Install )")
-RUN_LINE = re.compile(r'^\s*run(?:_in\s+\S+)?\s+"[^"]*"\s+(.+)$')
+RUN_LINE = re.compile(r'^\s*(?:run_in\s+(\S+)|run)\s+"[^"]*"\s+(.+)$')
 
 
 def _norm(cmd: str) -> str:
@@ -40,9 +40,14 @@ def _jobs(workflow: str) -> dict[str, Any]:
     return jobs
 
 
-def _check_commands(jobs: Iterable[dict[str, Any]]) -> list[str]:
+def _workdir(job: dict[str, Any], step: dict[str, Any]) -> str:
+    default = job.get("defaults", {}).get("run", {}).get("working-directory", ".")
+    return str(step.get("working-directory", default))
+
+
+def _check_commands(jobs: Iterable[dict[str, Any]]) -> list[tuple[str, str]]:
     return [
-        _norm(step["run"])
+        (_workdir(job, step), _norm(step["run"]))
         for job in jobs
         for step in job["steps"]
         if "run" in step and not SETUP_STEPS.match(step.get("name", ""))
@@ -58,10 +63,14 @@ def _mirror_text() -> str:
     return mirror.read_text(encoding="utf-8").replace("\\\n", " ")
 
 
-def _mirror_commands(start: str, end: str) -> list[str]:
+def _mirror_commands(start: str, end: str) -> list[tuple[str, str]]:
     text = _mirror_text()
     body = text[text.index(start) : text.index(end)]
-    return [_norm(m.group(1)) for line in body.splitlines() if (m := RUN_LINE.match(line))]
+    return [
+        (m.group(1) or ".", _norm(m.group(2)))
+        for line in body.splitlines()
+        if (m := RUN_LINE.match(line))
+    ]
 
 
 def test_local_ci_runs_the_same_checks_as_ci_yml_in_order() -> None:
@@ -74,7 +83,10 @@ def test_local_ci_runs_the_same_checks_as_ci_yml_in_order() -> None:
 def test_local_ci_fresh_installs_as_ci_yml_does() -> None:
     """review-code 09.8 — the same install commands, flags included."""
     jobs = _jobs("ci.yml")
-    ci = [_install_command(jobs[name]) for name in ("lint-types-test", "frontend-lint-types-test")]
+    ci = [
+        (_workdir(jobs[name], {}), _install_command(jobs[name]))
+        for name in ("lint-types-test", "frontend-lint-types-test")
+    ]
     assert _mirror_commands("# --- Optional provisioning", 'if [[ "$DOCS" -eq 1 ]]; then\n') == ci
 
 
@@ -88,5 +100,11 @@ def test_a_stale_uv_lock_fails_every_gate() -> None:
 def test_release_runs_the_same_checks_as_ci_yml() -> None:
     """review-code 09.2 — a release ships frontend/dist, so its gate checks it too."""
     release = _jobs("release.yml")
-    gate = [release[name] for name in ("verify-ci", "frontend-lint-types-test", "gitleaks")]
+    names = ("verify-ci", "frontend-lint-types-test", "gitleaks")
+    gate = [release[name] for name in names]
     assert _check_commands(gate) == _check_commands(_jobs("ci.yml").values())
+    # And every build waits for them.
+    builds = [job for name, job in release.items() if name.startswith("build")]
+    assert builds
+    for job in builds:
+        assert set(names) <= set(job["needs"])

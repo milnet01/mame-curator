@@ -5,6 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { freePort, serverUp, stopServer } from "./ownServer";
+
 /**
  * mame-curator-1149 — choosing a version, in a real browser, against a real
  * server, by keyboard, in the simple view a new user sees. Its own server and
@@ -12,8 +14,7 @@ import { fileURLToPath } from "node:url";
  * frontend/e2e before every push; by hand: `cd frontend && npm run build && npm
  * run e2e`.
  */
-const PORT = 8092;
-const BASE = `http://127.0.0.1:${PORT}`;
+let BASE: string;
 const projectRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../..",
@@ -46,22 +47,16 @@ async function startServer(saved: Record<string, string>) {
     path.join(root, "overrides.yaml"),
     `overrides: ${JSON.stringify(saved)}\n`,
   );
+  const port = await freePort();
+  BASE = `http://127.0.0.1:${port}`;
   server = spawn(
     path.join(projectRoot, ".venv/bin/mame-curator"),
-    ["serve", "--config", "config.yaml", "--port", String(PORT)].concat(
+    ["serve", "--config", "config.yaml", "--port", String(port)].concat(
       "--no-open-browser",
     ),
     { cwd: root, env: { ...process.env, HOME: root }, stdio: "ignore" },
   );
-  for (let i = 0; i < 120; i++) {
-    try {
-      if ((await fetch(`${BASE}/api/setup/check`)).ok) return;
-    } catch {
-      // Not listening yet.
-    }
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new Error("the version-choice server did not start");
+  await serverUp(server, BASE);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -101,9 +96,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.afterEach(async () => {
-  const stopped = new Promise((resolve) => server.once("exit", resolve));
-  server.kill();
-  await stopped;
+  await stopServer(server);
   fs.rmSync(root, { recursive: true, force: true });
 });
 

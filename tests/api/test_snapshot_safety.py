@@ -219,18 +219,28 @@ def test_import_leaves_no_marker_file(client: Any, monkeypatch: pytest.MonkeyPat
 
     monkeypatch.setattr(WRITE_JSON, spy)
     bundle = client.post("/api/config/export").json()
+    existing = {p.name for p in data_dir.iterdir()} if data_dir.exists() else set()
+    expected = existing | {"snapshots"}
 
     assert client.post("/api/config/import", json=bundle).status_code == 200
     assert seen, "the spy never ran"
-    assert "import.in_progress" not in seen
+    assert set(seen) <= expected
 
 
 def test_an_import_that_fails_part_way_puts_the_files_back(
     client: Any, config_file: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    override = {"parent": "pacman", "winner": "pacmanf"}
+    assert client.post("/api/overrides", json=override).status_code == 200
+    overrides = config_file.parent / "overrides.yaml"
+    sessions = config_file.parent / "sessions.yaml"
     before = config_file.read_bytes()
+    overrides_before = overrides.read_bytes()
+    assert not sessions.exists()
     bundle = client.post("/api/config/export").json()
     bundle["config"]["ui"]["theme"] = "light"
+    bundle["overrides"] = {"overrides": {}}
+    bundle["sessions"]["sessions"] = {"s1": {"include_genres": ["Shooter*"]}}
 
     def full_disk(path: Path, data: Any) -> None:
         raise OSError("no space left")
@@ -241,6 +251,8 @@ def test_an_import_that_fails_part_way_puts_the_files_back(
         client.post("/api/config/import", json=bundle)
 
     assert config_file.read_bytes() == before
+    assert overrides.read_bytes() == overrides_before
+    assert not sessions.exists()
 
 
 # --- a symlinked config ------------------------------------------------------------

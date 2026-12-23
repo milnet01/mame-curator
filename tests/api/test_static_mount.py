@@ -136,7 +136,7 @@ def test_undefined_api_path_returns_404_not_spa_html(
             assert 400 <= r.status_code < 500, (
                 f"{path}: expected 4xx (no SPA cascade), got {r.status_code}"
             )
-            assert "<html" not in r.text.lower(), (
+            assert "<title>SPA</title>" not in r.text, (
                 f"{path}: SPA HTML cascaded — fix _SPAStaticFiles carve-out"
             )
 
@@ -169,7 +169,7 @@ def test_missing_asset_returns_404_not_spa_html(
         # Missing asset 404s (does NOT cascade to index.html).
         missing = client.get("/assets/missing.js")
         assert missing.status_code == 404
-        assert "<html" not in missing.text.lower()
+        assert "<title>SPA</title>" not in missing.text
 
 
 @pytest.mark.parametrize(

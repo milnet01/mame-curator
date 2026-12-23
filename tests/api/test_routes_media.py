@@ -140,6 +140,7 @@ def test_proxy_route_404_detail_leaks_no_internal_class(client: Any) -> None:
     assert response.status_code == 404
     detail = response.json()["detail"]
     assert "MediaFetchError" not in detail, "class name should not leak to user"
+    assert "http" not in detail, "upstream URL should not leak to user"
     assert "boxart" in detail, "detail should name the requested kind"
 
 
@@ -199,7 +200,7 @@ def test_media_wiki_returns_null_when_rate_limited(client: Any) -> None:
     """An exhausted ``wikipedia_limiter`` → route catches ``MediaRateLimited``
     (a ``MediaError``) and returns JSON ``null``, HTTP 200 — a non-essential
     About paragraph never 500s. No upstream call is attempted."""
-    drained = TokenBucket(rate=1.0, capacity=1)
+    drained = TokenBucket(rate=1.0, capacity=1, time_fn=lambda: 0.0)  # Never refills.
     assert drained.acquire() is True  # empty the bucket
     client.app.state.wikipedia_limiter = drained
     with respx.mock(assert_all_called=False) as mock:

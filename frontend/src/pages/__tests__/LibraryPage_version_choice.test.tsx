@@ -84,6 +84,9 @@ const junior = makeGameCard({
   description: "Puck Junior",
 });
 
+/** Listed first, so the grid's own first card is not the answer. */
+const solo = makeGameCard({ short_name: "solo", description: "Solo" });
+
 /** Puts the clone `puckf` on show, after any `before`; a POST then answers
  *  as `reply` says. */
 function serve(
@@ -152,7 +155,18 @@ describe("choosing a version from a clone", () => {
   });
 
   it("moves focus to the chosen version's card", async () => {
-    serve(() => accepted());
+    const posted = serve(accepted);
+    // The chosen version sorts to another place, so the focus kept on the old
+    // card's place would be on the wrong game.
+    server.use(
+      http.get("/api/games", async () => {
+        if (posted.length === 0) {
+          return HttpResponse.json(makeGamesPage([fast, solo]));
+        }
+        await delay(50);
+        return HttpResponse.json(makeGamesPage([solo, junior]));
+      }),
+    );
     await chooseJunior();
     const card = await screen.findByRole("button", { name: "Puck Junior" });
     await waitFor(() => expect(card).toHaveFocus());
@@ -347,10 +361,7 @@ describe("coming back from the version guide (mame-curator-1196)", () => {
     screen.findByRole("link", { name: strings.guide.fix.toLibrary });
 
   it("puts focus on the chosen version's card", async () => {
-    // Another card first, so the grid's own first card is not the answer.
-    serve(accepted, [
-      makeGameCard({ short_name: "solo", description: "Solo" }),
-    ]);
+    serve(accepted, [solo]);
     const user = await openGuide();
     await user.click(
       await screen.findByRole("button", { name: /Puck Junior/ }),
@@ -363,7 +374,7 @@ describe("coming back from the version guide (mame-curator-1196)", () => {
   });
 
   it("puts focus on the game's own card when nothing was chosen", async () => {
-    serve(() => accepted());
+    serve(accepted, [solo]);
     const user = await openGuide();
     await screen.findByRole("heading", { name: strings.guide.fix.heading });
     await user.click(await backToLibrary());
@@ -371,7 +382,7 @@ describe("coming back from the version guide (mame-curator-1196)", () => {
   });
 
   it("puts focus on the game's own card when the version in use was chosen", async () => {
-    serve(() => accepted());
+    serve(accepted, [solo]);
     const user = await openGuide();
     await user.click(await screen.findByRole("button", { name: /Puck Fast/ }));
     await screen.findByRole("heading", {

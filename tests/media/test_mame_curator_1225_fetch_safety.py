@@ -253,6 +253,8 @@ def test_main_keeps_request_urls_out_of_the_log(monkeypatch: pytest.MonkeyPatch)
 
     httpx_logger = logging.getLogger("httpx")
     saved = httpx_logger.level
+    # An earlier in-process main() leaves WARNING behind (mame-curator-1291).
+    httpx_logger.setLevel(logging.NOTSET)
     monkeypatch.setattr(main_mod, "run", lambda args: 0)
     monkeypatch.setattr("sys.argv", ["mame-curator", "--verbose", "parse", "x.xml"])
     try:

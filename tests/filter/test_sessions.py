@@ -300,15 +300,12 @@ def test_session_with_control_char_in_name_quoted_in_error(tmp_path: Path) -> No
     at parse time. The resulting key has LF in the middle.
     """
     fixture = tmp_path / "sessions.yaml"
-    try:
-        fixture.write_text(
-            "active: null\n"
-            "sessions:\n"
-            '  "evil\\nname": 42\n',  # body=42 (non-mapping) → trips sessions.py:125
-            encoding="utf-8",
-        )
-    except OSError:  # pragma: no cover
-        pytest.skip("filesystem rejects \\n in path names")
+    fixture.write_text(
+        "active: null\n"
+        "sessions:\n"
+        '  "evil\\nname": 42\n',  # body=42 (non-mapping) → trips sessions.py:125
+        encoding="utf-8",
+    )
     with pytest.raises(SessionsError) as exc_info:
         load_sessions(fixture)
     msg = str(exc_info.value)

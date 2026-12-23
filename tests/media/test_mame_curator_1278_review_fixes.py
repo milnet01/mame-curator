@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncIterator
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
@@ -41,9 +42,9 @@ def _moby(cache_dir: Path, monkeypatch: pytest.MonkeyPatch) -> MobyGamesSource:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("search", "covers"),
+    ("search", "covers", "asks_covers"),
     [
-        ({"games": [{"game_id": 2, "platforms": 5}]}, {"cover_groups": []}),
+        ({"games": [{"game_id": 2, "platforms": 5}]}, {"cover_groups": []}, False),
         (
             {
                 "games": [
@@ -51,11 +52,16 @@ def _moby(cache_dir: Path, monkeypatch: pytest.MonkeyPatch) -> MobyGamesSource:
                 ]
             },
             {"cover_groups": [{"covers": True}]},
+            True,
         ),
     ],
 )
 async def test_mobygames_odd_nested_shape_is_a_silent_no_match(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, search: object, covers: object
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    search: object,
+    covers: object,
+    asks_covers: bool,
 ) -> None:
     """A truthy non-list ``platforms`` or ``covers`` finds nothing, never a TypeError."""
     src = _moby(tmp_path, monkeypatch)
@@ -64,10 +70,10 @@ async def test_mobygames_odd_nested_shape_is_a_silent_no_match(
             mock.get(host="api.mobygames.com", path="/v1/games").mock(
                 return_value=httpx.Response(200, json=search)
             )
-            mock.get(host="api.mobygames.com", path="/v1/games/2/platforms/143/covers").mock(
-                return_value=httpx.Response(200, json=covers)
-            )
+            route = mock.get(host="api.mobygames.com", path="/v1/games/2/platforms/143/covers")
+            route.mock(return_value=httpx.Response(200, json=covers))
             await src.prepare(_machine(), client=client)
+    assert route.called is asks_covers
     assert src.url_for(_machine(), "boxart") is None
 
 
@@ -144,9 +150,10 @@ async def test_unreadable_local_picture_is_a_miss(
         raise PermissionError("denied")
 
     monkeypatch.setattr(Path, "is_file", denied)
+    local: Any = Local()
     async with httpx.AsyncClient() as client:
         got = await resolve_mod.answer_from(
-            Local(),  # type: ignore[arg-type]  # a duck-typed local source
+            local,
             _machine(),
             "boxart",
             cache_dir=tmp_path,
@@ -166,7 +173,7 @@ async def test_unreadable_cache_slot_raises_media_error(
 
     monkeypatch.setattr(Path, "exists", denied)
     async with httpx.AsyncClient() as client:
-        with pytest.raises(MediaFetchError):
+        with respx.mock(), pytest.raises(MediaFetchError, match="could not be checked"):
             await fetch_with_cache("https://example.com/a.png", tmp_path, client=client)
 
 

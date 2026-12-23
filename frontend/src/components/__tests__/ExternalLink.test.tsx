@@ -24,6 +24,8 @@ describe("ExternalLink (mame-curator-1138)", () => {
   });
 
   it("is the only way a screen opens a new tab", () => {
+    // The search must be seeing the screens, or it passes on nothing.
+    expect(Object.keys(sources)).toContain("../settings/AboutTab.tsx");
     const offenders = Object.entries(sources)
       .filter(([path]) => !path.includes("__tests__"))
       .filter(([path]) => !path.endsWith("/ExternalLink.tsx"))

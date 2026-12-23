@@ -27,7 +27,7 @@ def test_duplicate_machine_names_raise(tmp_path: Path) -> None:
         '<machine name="x"><description>X2</description></machine>'
         "</datafile>"
     )
-    with pytest.raises(DATError, match="duplicate"):
+    with pytest.raises(DATError, match="duplicate machine name"):
         parse_dat(dup)
 
 
@@ -77,7 +77,7 @@ def test_corrupt_zip_raises_DATError_not_BadZipFile(tmp_path: Path) -> None:
     """
     bad = tmp_path / "corrupt.zip"
     bad.write_bytes(b"this is not a zip file, just some bytes")
-    with pytest.raises(DATError, match="zip"):
+    with pytest.raises(DATError, match="DAT zip is corrupt"):
         parse_dat(bad)
 
 
@@ -97,7 +97,7 @@ def test_zip_member_with_bad_crc_raises_DATError(
     # local header + 7-byte filename) so the CRC check fails on read.
     raw[40] ^= 0xFF
     zpath.write_bytes(bytes(raw))
-    with pytest.raises(DATError, match="zip"):
+    with pytest.raises(DATError, match=r"DAT zip member (is corrupt|could not be)"):
         parse_dat(zpath)
 
 
@@ -161,7 +161,7 @@ def test_empty_rom_name_raises_DATError(tmp_path: Path) -> None:
         '<rom name="" size="1024" crc="aaaaaaaa"/>'
         "</machine></datafile>"
     )
-    with pytest.raises(DATError, match="rom"):
+    with pytest.raises(DATError, match="<rom> validation failed"):
         parse_dat(bad)
 
 
@@ -174,7 +174,7 @@ def test_empty_biosset_name_raises_DATError(tmp_path: Path) -> None:
         '<biosset name="" description="A"/>'
         "</machine></datafile>"
     )
-    with pytest.raises(DATError, match="biosset"):
+    with pytest.raises(DATError, match="<biosset> validation failed"):
         parse_dat(bad)
 
 
@@ -187,7 +187,7 @@ def test_negative_rom_size_raises_DATError(tmp_path: Path) -> None:
         '<rom name="a.bin" size="-5" crc="aaaaaaaa"/>'
         "</machine></datafile>"
     )
-    with pytest.raises(DATError, match="rom"):
+    with pytest.raises(DATError, match="<rom> validation failed"):
         parse_dat(bad)
 
 
@@ -204,7 +204,7 @@ def test_non_integer_rom_size_raises_DATError(tmp_path: Path) -> None:
         '<rom name="a.bin" size="not-a-number" crc="aaaaaaaa"/>'
         "</machine></datafile>"
     )
-    with pytest.raises(DATError, match="size"):
+    with pytest.raises(DATError, match="non-integer size"):
         parse_dat(bad)
 
 

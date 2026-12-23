@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   act,
   fireEvent,
@@ -718,13 +718,24 @@ describe("FsBrowser (FP12 § G)", () => {
         http.get("/api/fs/allowed-roots", () =>
           HttpResponse.json({ roots: [] }),
         ),
-        http.get("/api/fs/list", () => HttpResponse.json(homeListing)),
+        http.get("/api/fs/list", ({ request }) =>
+          HttpResponse.json(
+            new URL(request.url).searchParams.get("path") === SUB
+              ? subListing
+              : homeListing,
+          ),
+        ),
       );
       renderWithClient(
         <FsBrowser open onOpenChange={() => {}} onPick={() => {}} />,
       );
-      await screen.findByRole("button", { name: /^projects/ });
+      const folder = await screen.findByRole("button", { name: /^projects/ });
       expect(up()).toHaveAttribute("title", strings.settings.fsBrowserUpAtTop);
+
+      // A folder with a parent is not the top.
+      fireEvent.click(folder);
+      await screen.findByRole("button", { name: /^mame/ });
+      expect(up()).not.toHaveAttribute("title");
     });
   });
 
@@ -879,6 +890,11 @@ describe("FsBrowser (FP12 § G)", () => {
       const clientHeight = vi
         .spyOn(HTMLElement.prototype, "clientHeight", "get")
         .mockReturnValue(300);
+      // Restored even when an assertion below fails.
+      onTestFinished(() => {
+        height.mockRestore();
+        clientHeight.mockRestore();
+      });
       renderWithClient(
         <FsBrowser
           open
@@ -892,8 +908,6 @@ describe("FsBrowser (FP12 § G)", () => {
       // A screen reader still hears how long the list is.
       expect(first.closest("li")).toHaveAttribute("aria-setsize", "5000");
       expect(first.closest("li")).toHaveAttribute("aria-posinset", "1");
-      height.mockRestore();
-      clientHeight.mockRestore();
     });
   });
 

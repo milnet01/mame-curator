@@ -31,6 +31,8 @@ beforeEach(() => {
   sessionStorage.setItem(PAGE_RELOAD_KEY, "1");
   server.use(
     ...libraryPageBaseHandlers(),
+    // The server answers, so only the reload already made keeps the panel up.
+    http.head("/", () => new HttpResponse(null)),
     http.get("/api/updates/check", () => HttpResponse.json({})),
     http.get("/api/stats", () =>
       HttpResponse.json({

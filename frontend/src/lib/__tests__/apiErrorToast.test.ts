@@ -164,20 +164,13 @@ describe("toastApiError", () => {
   });
 
   it("FP25-G: distinct (code, detail) pairs are NOT collapsed", () => {
-    toastApiError(
-      new ApiError(
-        { code: "session_name_invalid", detail: "raw-1", fields: [] },
-        422,
-      ),
-    );
-    toastApiError(
-      new ApiError(
-        { code: "override_not_found", detail: "raw-2", fields: [] },
-        404,
-      ),
-    );
-    // Two different (code, detail) keys → two toasts.
-    expect(vi.mocked(toast.error)).toHaveBeenCalledTimes(2);
+    const fail = (code: string, detail: string) =>
+      toastApiError(new ApiError({ code, detail, fields: [] }, 422));
+    fail("session_name_invalid", "raw-1");
+    // Each differs from the first in one half of the key only.
+    fail("session_name_invalid", "raw-2");
+    fail("override_not_found", "raw-1");
+    expect(vi.mocked(toast.error)).toHaveBeenCalledTimes(3);
   });
 
   it("FP25-G: non-ApiError generic burst collapses to one toast", () => {

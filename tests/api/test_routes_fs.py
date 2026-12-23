@@ -91,13 +91,10 @@ def test_fs_list_sandboxed(client: Any, tmp_path: Path) -> None:
     assert direct.status_code == 403
     assert direct.json()["code"] == "fs_sandboxed"
 
-    # Relative traversal — resolves against the test process's CWD, which on
-    # CI runners can land inside the (faked) home allowlist root, in which
-    # case the sandbox check passes and existence-fails with 404. Either
-    # outcome means the request was denied; the security property under
-    # test is "the response was NOT 200".
-    relative = client.get("/api/fs/list?path=../../etc/passwd")
-    assert relative.status_code in (403, 404)
+    # Relative traversal, with as many ../ as the current folder needs.
+    relative = client.get("/api/fs/list", params={"path": os.path.relpath("/etc/passwd")})
+    assert relative.status_code == 403
+    assert relative.json()["code"] == "fs_sandboxed"
 
     # Symlink traversal — grant the parent directory as a root, drop a
     # symlink to /etc inside it, and verify the route still refuses to
@@ -110,8 +107,7 @@ def test_fs_list_sandboxed(client: Any, tmp_path: Path) -> None:
     except OSError:
         pytest.skip("symlink creation not supported on this platform")
     grant = client.post("/api/fs/allowed-roots", json={"path": str(tmp_path)})
-    if grant.status_code != 200:
-        pytest.skip(f"could not grant tmp_path as allowlist root: {grant.text}")
+    assert grant.status_code == 200, grant.text
     symlink_traversal = client.get(f"/api/fs/list?path={symlink}")
     assert symlink_traversal.status_code in (403, 404), (
         f"FP31: symlink traversal must be refused via 403 (sandbox) or 404 "
@@ -119,14 +115,20 @@ def test_fs_list_sandboxed(client: Any, tmp_path: Path) -> None:
     )
 
 
-def test_fs_roots_per_platform(client: Any) -> None:
+def test_fs_roots_per_platform(
+    client: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """L13 — Linux and macOS list mounted drives, never '/' (mame-curator-1170); Windows letters."""
+    drive = tmp_path / "drive"
+    drive.mkdir()
+    mounts = tmp_path / "mounts"
+    mounts.write_text(f"/dev/sda1 / ext4 rw 0 0\n/dev/sdb1 {drive} ext4 rw 0 0\n", encoding="utf-8")
+    monkeypatch.setattr("mame_curator.api.fs._PROC_MOUNTS", mounts)
     response = client.get("/api/fs/roots")
     assert response.status_code == 200
     roots = response.json()["roots"]
     if os.name == "posix":
-        assert "/" not in roots
-        assert all(Path(r).is_dir() for r in roots)
+        assert roots == [str(drive)]
     elif os.name == "nt":
         assert any(r.endswith(":\\") or r.endswith(":") for r in roots)
 
@@ -368,16 +370,16 @@ def test_a_network_path_outside_the_sandbox_is_refused_before_it_is_opened(
 ) -> None:
     """review-code 2026-12-07: on Windows, resolving \\\\host\\share connects to
     that host (and may send the user's login), so the sandbox check on the
-    plain text comes first. Linux CI stands in by failing any resolve()."""
+    plain text comes first. Linux CI stands in by failing any look at the disk."""
     from mame_curator.api.errors import FsSandboxError
     from mame_curator.api.fs import validate_fs_path
     from mame_curator.api.schemas import FsAllowedRoot
 
     root = FsAllowedRoot(id="r", path=str(tmp_path), source="granted")
 
-    def _no_resolve(self: Path, strict: bool = False) -> Path:
-        raise AssertionError(f"resolved {self!s} before the sandbox check")
+    def _no_resolve(raw: str | Path) -> Path:
+        raise AssertionError(f"resolved {raw!s} before the sandbox check")
 
-    monkeypatch.setattr(Path, "resolve", _no_resolve)
+    monkeypatch.setattr("mame_curator.api.fs.where_it_leads", _no_resolve)
     with pytest.raises(FsSandboxError):
         validate_fs_path(raw, (root,))

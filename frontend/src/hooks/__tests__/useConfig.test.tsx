@@ -200,7 +200,6 @@ describe("useConfigPatch after a save in setup mode", () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     answerOld();
     await inFlight;
-    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(client.getQueryData(["config"])).toMatchObject({
       restart_required: true,
     });
@@ -349,7 +348,7 @@ describe("useConfigPatch sends one save at a time", () => {
     act(() =>
       result.current.second.mutate({ ui: { theme: "light" } } as never),
     );
-    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    await waitFor(() => expect(result.current.second.isPaused).toBe(true));
     expect(seen).toEqual(["dark"]);
     release();
     await waitFor(() => expect(result.current.second.isSuccess).toBe(true));

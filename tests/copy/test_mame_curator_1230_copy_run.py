@@ -446,7 +446,11 @@ def test_purge_reads_a_manifest_time_with_no_time_zone(tmp_path: Path) -> None:
     sub.mkdir(parents=True)
     (sub / "kof94.zip").write_bytes(b"x")
     old = (datetime.now(UTC) - timedelta(days=90)).replace(tzinfo=None).isoformat()
-    (sub / "kof94.zip.manifest.json").write_text(json.dumps({"recycled_at": old}))
+    manifest = sub / "kof94.zip.manifest.json"
+    manifest.write_text(json.dumps({"recycled_at": old}))
+
+    # The age above cannot show which zone was used, so read the value itself.
+    assert recyclebin._read_recycled_at(manifest) == datetime.fromisoformat(old).replace(tzinfo=UTC)
 
     dirs, _freed = recyclebin.purge_recycle(recycle_root=tmp_path / "recycle")
 
@@ -491,8 +495,9 @@ def test_file_finished_fires_once_per_file() -> None:
 
     from types import SimpleNamespace
 
-    sink = SimpleNamespace(_emit=lambda _event: None)
-    synth = ProgressSynthesizer(_Loop(), sink=sink)  # type: ignore[arg-type]
+    sink: Any = SimpleNamespace(_emit=lambda _event: None)
+    loop: Any = _Loop()
+    synth = ProgressSynthesizer(loop, sink=sink)
     synth("kof94", 10, 10)  # the last chunk lands
     synth("kof94", 0, 0)  # then the rename fails, and the failure ticks it done
 

@@ -28,7 +28,8 @@ async def test_refresh_inis_writes_all_files_and_returns_report(
 
     assert report.all_succeeded
     assert set(report.updated) == set(sources.keys())
-    assert (tmp_path / "catver.ini").read_bytes() == bodies["https://example.com/catver.ini"]
+    for name, url in sources.items():
+        assert (tmp_path / name).read_bytes() == bodies[url]
 
 
 async def test_refresh_inis_collects_failures(tmp_path: Path) -> None:

@@ -98,20 +98,19 @@ async def test_arcadedb_source_prepare_empty_release_caches_no_match(tmp_path: P
 @pytest.mark.asyncio
 async def test_arcadedb_source_prepare_rate_limit_raises(tmp_path: Path) -> None:
     """Empty bucket → ``MediaRateLimited`` before any upstream I/O.
-    No respx mock — any actual HTTP would 502 against the unmocked client,
-    so passing the test proves we short-circuited."""
+    The respx mock has no routes, so any request fails the test."""
     import httpx
+    import respx
 
     from mame_curator.media import ArcadeDBSource, MediaRateLimited, TokenBucket
 
-    # rate is required positive; drain the only token by acquire() once
-    # before prepare runs.
-    bucket = TokenBucket(rate=1.0, capacity=1)
+    # rate is required positive; this one refills nothing within a test.
+    bucket = TokenBucket(rate=1e-9, capacity=1)
     assert bucket.acquire() is True  # drain
     src = ArcadeDBSource(limiter=bucket, cache_dir=tmp_path)
 
     async with httpx.AsyncClient() as client:
-        with pytest.raises(MediaRateLimited):
+        with respx.mock(), pytest.raises(MediaRateLimited):
             await src.prepare(_machine(), client=client)
 
 

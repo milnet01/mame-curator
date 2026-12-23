@@ -91,7 +91,7 @@ async def test_an_undecodable_text_slot_is_a_media_error_and_is_dropped(tmp_path
     slot = cache_path_for(_TEXT, tmp_path)
     slot.write_bytes(b"\xff\xfe not utf-8")
     async with httpx.AsyncClient() as client:
-        with pytest.raises(MediaFetchError):
+        with respx.mock(), pytest.raises(MediaFetchError, match="could not be read"):
             await fetch_text_with_cache(_TEXT, tmp_path, client=client)
 
     assert not slot.exists()

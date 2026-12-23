@@ -60,7 +60,7 @@ describe.each(["simple", "full"] as const)(
     it("loads the next page at the end, and stops when every game is in", async () => {
       const pages = serveGames();
       localStorage.setItem(LIBRARY_VIEW_KEY, view);
-      renderLibraryPageTree(
+      const { qc } = renderLibraryPageTree(
         <LibraryPage
           cart={makeFakeCart()}
           cartExpanded={false}
@@ -86,7 +86,8 @@ describe.each(["simple", "full"] as const)(
       );
       expect(grid).toContainElement(document.activeElement as HTMLElement);
       await user.keyboard("{End}");
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      // Nothing is on its way, so any page asked for is in the list.
+      await waitFor(() => expect(qc.isFetching()).toBe(0));
       expect(pages).toEqual([1, 2]);
     });
   },

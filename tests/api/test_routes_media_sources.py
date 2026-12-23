@@ -206,7 +206,7 @@ def test_put_source_secret_does_not_log_value(
 ) -> None:
     """The secret value never appears in any log line (only the source name)."""
     key_value = "super-secret-key-value-9f3a"
-    with caplog.at_level("INFO"):
+    with caplog.at_level("DEBUG"):
         client.put("/api/media/sources/mobyGames/secret", json={"secret": key_value})
     assert key_value not in caplog.text
     assert "mobyGames" in caplog.text  # the name IS logged

@@ -4,7 +4,7 @@
  * dark theme, not the system's.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 
@@ -15,6 +15,7 @@ import { strings } from "@/strings";
 import { HttpResponse, http, server } from "@/test/handlers";
 
 const toasterThemes: string[] = [];
+let toastCrashes = true;
 
 vi.mock("@/components/ui/sonner", () => ({
   Toaster: ({ theme }: { theme: string }) => {
@@ -25,15 +26,18 @@ vi.mock("@/components/ui/sonner", () => ({
 
 vi.mock("@/components/UpdateStartupToast", () => ({
   UpdateStartupToast: () => {
-    throw new Error("startup toast broke");
+    if (toastCrashes) throw new Error("startup toast broke");
+    return null;
   },
 }));
 
 beforeEach(() => {
   toasterThemes.length = 0;
+  toastCrashes = true;
   localStorage.setItem(GUIDE_SEEN_KEY, "true");
+  server.use(...libraryPageBaseHandlers());
+  // A later call, so this answers ahead of the base handlers' /api/config.
   server.use(
-    ...libraryPageBaseHandlers(),
     http.get("/api/config", () =>
       HttpResponse.json(
         { code: "boom", detail: "it broke", fields: [] },
@@ -45,17 +49,17 @@ beforeEach(() => {
 
 function renderShell() {
   vi.spyOn(console, "error").mockImplementation(() => {});
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={["/"]}>
         <ShellWithPalette />
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return client;
 }
 
 describe("the shell's toasts", () => {
@@ -70,8 +74,15 @@ describe("the shell's toasts", () => {
     ).toBeGreaterThan(0);
   });
 
-  it("use the dark theme while the settings have not loaded", () => {
-    renderShell();
+  it("use the dark theme while the settings have not loaded", async () => {
+    // A crash would take the toasts down with it before the settings fail.
+    toastCrashes = false;
+    const client = renderShell();
     expect(toasterThemes[0]).toBe("dark");
+    await waitFor(() =>
+      expect(client.getQueryState(["config"])?.status).toBe("error"),
+    );
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    expect(toasterThemes.at(-1)).toBe("dark");
   });
 });

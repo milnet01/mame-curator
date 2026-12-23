@@ -174,19 +174,30 @@ describe("AlternativesDrawer", () => {
       ...winner,
       picture: { source: "arcadeDB", kind: "snap" as const },
     };
-    const { container } = renderWithRouter(
+    const [fast, junior] = clones;
+    const chosenClone = {
+      ...junior!,
+      picture: { source: "libretro", kind: "title" as const },
+    };
+    renderWithRouter(
       <AlternativesDrawer
         open
         onOpenChange={() => {}}
         winner={chosen}
-        alternatives={[chosen, ...clones]}
+        alternatives={[chosen, fast!, chosenClone]}
         onOverride={() => {}}
       />,
     );
-    const sources = Array.from(
-      container.ownerDocument.querySelectorAll("img"),
-    ).map((img) => img.getAttribute("src"));
-    expect(sources).toContain("/media/pacman/boxart?v=arcadeDB.snap");
+    const rowImage = (name: string) =>
+      screen.getByAltText(strings.alternatives.flyerAlt(name));
+    expect(rowImage(winner.description)).toHaveAttribute(
+      "src",
+      "/media/pacman/boxart?v=arcadeDB.snap",
+    );
+    expect(rowImage(chosenClone.description)).toHaveAttribute(
+      "src",
+      "/media/pacmanjr/boxart?v=libretro.title",
+    );
   });
 
   it('shows "only version" hint and no rows when alternatives.length === 1 (FP11 § B5)', () => {
@@ -202,9 +213,11 @@ describe("AlternativesDrawer", () => {
     expect(
       screen.getByText(/only version in the library/i),
     ).toBeInTheDocument();
-    // No rows = no Use buttons rendered.
+    // The one row would be the winner's, so its button is the one to miss.
     expect(
-      screen.queryByRole("button", { name: /^Use /i }),
+      screen.queryByRole("button", {
+        name: strings.alternatives.selectedAriaLabel(winner.description),
+      }),
     ).not.toBeInTheDocument();
   });
 

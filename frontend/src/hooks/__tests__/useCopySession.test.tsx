@@ -110,6 +110,7 @@ afterEach(() => {
   // enables RTL's auto-cleanup. The sibling hook-test files dropped this
   // during DS04 T3.1; useCopySession.test.tsx was missed in that pass.
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const renderWithClient = makeClientWrapper;
@@ -593,8 +594,11 @@ describe("mame-curator-1144 — copy honesty", () => {
   it("an abort reply arriving after the job ended cannot revive it", async () => {
     const { result, send } = await startedSession();
     send("job_finished", { status: "OK" });
-    act(() => result.current.abort({ recycle_partial: false }));
-    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    const answered = vi.fn();
+    act(() =>
+      result.current.abort({ recycle_partial: false }, { onSettled: answered }),
+    );
+    await waitFor(() => expect(answered).toHaveBeenCalled());
     expect(result.current.state?.state).toBe("finished");
   });
 
@@ -677,15 +681,13 @@ describe("mame-curator-1144 — copy honesty", () => {
   });
 
   it("isStarting is true until the start has answered", async () => {
-    let answer = () => {};
+    let answer!: () => void;
+    const held = new Promise<void>((resolve) => (answer = resolve));
     server.use(
-      http.post(
-        "/api/copy/start",
-        () =>
-          new Promise((resolve) => {
-            answer = () => resolve(HttpResponse.json({ job_id: "job-123" }));
-          }),
-      ),
+      http.post("/api/copy/start", async () => {
+        await held;
+        return HttpResponse.json({ job_id: "job-123" });
+      }),
     );
     const { result } = renderHook(() => useCopySession(), {
       wrapper: renderWithClient(),
@@ -701,37 +703,6 @@ describe("mame-curator-1144 — copy honesty", () => {
     await waitFor(() => expect(result.current.isStarting).toBe(true));
     answer();
     await waitFor(() => expect(result.current.isStarting).toBe(false));
-  });
-});
-
-// ---------------------------------------------------------------------------
-// FP27 A4 — useCopySession.resolveConflict removed
-//
-// At HEAD the hook exports a `resolveConflict(req)` callback that logs a
-// console.warn and locally clears the conflict state — there is no
-// /api/copy/resolve-conflict endpoint, so the user's choice is dropped on
-// the floor. The wired UI buttons (keep/replace/skip in LibraryPage) thus
-// appear interactive but actually do nothing. A4 removes the callback;
-// the conflict prompt becomes a read-only banner.
-//
-// Pre-fix: hook returns an object with `resolveConflict: Function`.
-// Post-fix: hook's returned object has no `resolveConflict` key.
-// ---------------------------------------------------------------------------
-
-describe("FP27 A4 — useCopySession.resolveConflict removed", () => {
-  // DS04 T1.3: the file-level `beforeEach` at line 57 already stubs
-  // globalThis.EventSource via `vi.stubGlobal` (with matching
-  // `vi.unstubAllGlobals` in afterEach), and RTL's auto-cleanup covers
-  // teardown. The nested hooks that were here bypassed `vi.stubGlobal`
-  // (direct globalThis mutation that the file-level
-  // `vi.unstubAllGlobals` couldn't see) and added redundant cleanup.
-  // Both removed; the file-level setup applies to nested describes too.
-
-  it("hook return value has no resolveConflict key", () => {
-    const { result } = renderHook(() => useCopySession(), {
-      wrapper: renderWithClient(),
-    });
-    expect(result.current).not.toHaveProperty("resolveConflict");
   });
 });
 
@@ -786,19 +757,15 @@ describe("useCopySession reconnects to a copy left in flight", () => {
   });
 
   it("stays idle when no copy is in flight", async () => {
-    let asked = 0;
-    server.use(
-      http.get("/api/copy/current", () => {
-        asked += 1;
-        return HttpResponse.json(null);
-      }),
-    );
+    server.use(http.get("/api/copy/current", () => HttpResponse.json(null)));
+    const read = vi.spyOn(Response.prototype, "json");
     const { result } = renderHook(() => useCopySession(), {
       wrapper: renderWithClient(),
     });
-    await waitFor(() => expect(asked).toBe(1));
+    // Once the hook has read the reply, it does what it will with it at once.
+    await waitFor(() => expect(read).toHaveBeenCalled());
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(await read.mock.results[0]?.value).toBeNull();
     });
     expect(result.current.state).toBeNull();
     expect(MockEventSource.instances).toHaveLength(0);

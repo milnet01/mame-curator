@@ -65,10 +65,10 @@ def test_a_zstd_chunk_that_inflates_past_the_chunk_size_is_refused(tmp_path: Pat
 def test_a_declared_total_past_the_cap_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    body = json.dumps({"items": []}).encode()
-    data = _rzip_v1(64, [body[i : i + 64] for i in range(0, len(body), 64)], len(body))
-    monkeypatch.setattr(playlist, "_RZIP_MAX_BYTES", len(body) - 1, raising=False)
-    with pytest.raises(PlaylistError):
+    # The chunk cannot be decompressed, so reading it first would fail otherwise.
+    data = b"#RZIPv\x01#" + struct.pack("<IQ", 64, 100) + struct.pack("<I", 4) + b"junk"
+    monkeypatch.setattr(playlist, "_RZIP_MAX_BYTES", 99)
+    with pytest.raises(PlaylistError, match="over the 99 cap"):
         playlist.read_lpl(_lpl(tmp_path, data))
 
 

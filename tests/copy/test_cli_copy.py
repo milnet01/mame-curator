@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -93,7 +94,7 @@ def _copy_args(
     ]
 
 
-def _fake_report(tmp_path: Path, status: object) -> object:
+def _fake_report(tmp_path: Path, status: Any) -> object:
     """Build a minimal CopyReport with the given status for B10 tests."""
     from mame_curator.copy.types import CopyReport, PlanSummary
 
@@ -101,7 +102,7 @@ def _fake_report(tmp_path: Path, status: object) -> object:
         session_id="test-fixture",
         started_at=datetime.now(UTC),
         finished_at=datetime.now(UTC),
-        status=status,  # type: ignore[arg-type]
+        status=status,
         plan_summary=PlanSummary(
             winners_count=0,
             bios_count=0,
@@ -144,24 +145,28 @@ def _stub_inputs(tmp_path: Path) -> tuple[Path, Path, Path]:
     return dat, listxml, fr
 
 
-def test_cmd_copy_oserror_on_directory_input(tmp_path: Path) -> None:
+def test_cmd_copy_oserror_on_directory_input(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """B9 — pointing `--filter-report` at a directory must produce a
     labelled exit-1 line, not a raw `IsADirectoryError` traceback. Mirrors
     DS01 C6's coverage on `_cmd_filter`."""
+    dat, listxml, _ = _stub_inputs(tmp_path)
     a_directory = tmp_path / "i_am_a_dir"
     a_directory.mkdir()
     parser = build_parser()
     args = parser.parse_args(
         _copy_args(
-            dat=tmp_path / "x.xml",
-            listxml=tmp_path / "x.xml",
+            dat=dat,
+            listxml=listxml,
             filter_report=a_directory,
             source=tmp_path,
             dest=tmp_path,
         )
     )
-    # Currently: raw IsADirectoryError leaks. Post-fix: exit 1.
     assert run(args) == 1
+    # The console wraps long lines, so compare with the spacing collapsed.
+    assert "failed to read filter report" in " ".join(capsys.readouterr().err.split())
 
 
 def test_cmd_copy_exit_130_on_cancelled(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

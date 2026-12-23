@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { keepCompilations, keepLanguages } from "./guideSteps";
+import { freePort, serverUp, stopServer } from "./ownServer";
 
 /**
  * mame-curator-1145 INV-10, INV-12, INV-14 — a brand-new user, in a real
@@ -16,29 +17,18 @@ import { keepCompilations, keepLanguages } from "./guideSteps";
  * writes its own starter config exactly as on a first run. It has its own
  * port, so its own origin, so the browser holds none of the guide's keys.
  */
-const PORT = 8091;
-const BASE = `http://127.0.0.1:${PORT}`;
+let BASE: string;
 const projectRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../..",
 );
 const dat = path.join(projectRoot, "tests/parser/fixtures/mini.dat.xml");
 
+const REFUSED =
+  "That file could not be read as a game list. Please choose another.";
+
 let root: string;
 let server: ChildProcess;
-
-async function serverIsUp() {
-  for (let i = 0; i < 120; i++) {
-    try {
-      const reply = await fetch(`${BASE}/api/setup/check`);
-      if (reply.ok) return;
-    } catch {
-      // Not listening yet.
-    }
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new Error("the wizard's server did not start");
-}
 
 test.beforeAll(async () => {
   // Not named after the app: the picker shows this folder as a drive, and a
@@ -52,9 +42,11 @@ test.beforeAll(async () => {
   fs.copyFileSync(dat, path.join(root, "lists", "mini.dat.xml"));
   fs.writeFileSync(path.join(root, "lists", "notes.xml"), "<not a game list");
 
+  const port = await freePort();
+  BASE = `http://127.0.0.1:${port}`;
   server = spawn(
     path.join(projectRoot, ".venv/bin/mame-curator"),
-    ["serve", "--port", String(PORT), "--no-open-browser"],
+    ["serve", "--port", String(port), "--no-open-browser"],
     {
       cwd: root,
       env: {
@@ -66,11 +58,11 @@ test.beforeAll(async () => {
       stdio: "ignore",
     },
   );
-  await serverIsUp();
+  await serverUp(server, BASE);
 });
 
-test.afterAll(() => {
-  server?.kill();
+test.afterAll(async () => {
+  await stopServer(server);
   fs.rmSync(root, { recursive: true, force: true });
 });
 
@@ -105,6 +97,10 @@ test("a new user reaches a Library with games, in three questions", async ({
   page,
 }) => {
   test.setTimeout(120_000);
+  // The starter config checks for updates, which would ask GitHub.
+  await page.route("**/api/updates/check*", (route) =>
+    route.fulfill({ json: {} }),
+  );
   // mame-curator-1170: the picker lists mounted drives, which a temporary
   // folder is not, so this run's folder stands in for the games drive.
   await page.route("**/api/fs/roots", (route) =>
@@ -150,15 +146,16 @@ test("a new user reaches a Library with games, in three questions", async ({
     dialog.getByRole("button", { name: "Use this folder" }),
   ).toBeInViewport();
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeInViewport();
+  // The folders are listed, so what is missing below is left out on purpose.
+  await expect(
+    dialog.getByRole("button", { name: "copied folder" }),
+  ).toBeVisible();
   await expect(
     dialog.getByRole("button", { name: /mame-curator/ }),
   ).toHaveCount(0);
   await expect(
     dialog.getByRole("button", { name: ".config folder" }),
   ).toHaveCount(0);
-  await expect(
-    dialog.getByRole("button", { name: "copied folder" }),
-  ).toBeVisible();
   await dialog.getByRole("button", { name: root, exact: true }).click();
   await page.getByRole("button", { name: `Allow ${root}` }).click();
   await expect(dialog.getByText("Choose a folder")).toBeVisible();
@@ -208,9 +205,7 @@ test("a new user reaches a Library with games, in three questions", async ({
     .getByRole("button", { name: "notes.xml" })
     .click();
   await expectFocusedHeading(page, "Where is your game list?");
-  await expect(page.getByRole("alert")).toHaveText(
-    "That file could not be read as a game list. Please choose another.",
-  );
+  await expect(page.getByRole("alert")).toHaveText(REFUSED);
 
   // Nothing was taken, so the picker opens in the games folder again.
   await page.getByRole("button", { name: "Choose a file" }).click();
@@ -240,6 +235,8 @@ test("a new user reaches a Library with games, in three questions", async ({
   const alertsSeen = await page.evaluate(
     () => (window as unknown as { alertsSeen: string[] }).alertsSeen,
   );
+  // The refusal above shows the recorder works.
+  expect(alertsSeen).toContain(REFUSED);
   expect(alertsSeen).not.toContain("That could not be loaded.");
 
   // The guide finds games, and the Library shows them.

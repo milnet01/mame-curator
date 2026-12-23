@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Request } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -174,6 +174,14 @@ test.describe("the guide is honest and audible", () => {
       .click();
     await keepCompilations(page);
     await keepLanguages(page);
+    // Finished if the reply arrives, failed if Back gave the request up.
+    const ended = new Promise<void>((resolve) => {
+      const done = (request: Request) => {
+        if (listFetch(new URL(request.url()))) resolve();
+      };
+      page.on("requestfinished", done);
+      page.on("requestfailed", done);
+    });
     await page.getByRole("button", { name: "Copy these" }).click();
     await page.getByRole("button", { name: "Back" }).click();
     const previous = page.getByRole("heading", {
@@ -182,7 +190,14 @@ test.describe("the guide is honest and audible", () => {
     await expect(previous).toBeFocused();
 
     release();
-    await page.waitForTimeout(300);
+    await ended;
+    // Time for the page to act on the reply and draw.
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
 
     await expect(previous).toBeFocused();
   });
@@ -237,7 +252,8 @@ test.describe("the guide is honest and audible", () => {
     await expect(
       page.getByRole("heading", { name: "Checking your folders…" }),
     ).toBeFocused();
-    const report = page.getByRole("status");
+    // The step's own region, not the shell's loading announcer.
+    const report = page.getByTestId("guide-step").getByRole("status");
     await expect(report).toBeEmpty();
     const heard = await recordFocus(page);
 
@@ -286,17 +302,23 @@ async function rowHeight(page: Page) {
 
 /** Every visible card's text must end inside the card's own row. */
 async function expectTitlesInsideRows(page: Page) {
-  const cut = await page
+  const { read, cut } = await page
     .locator('[data-testid="library-grid"] [role="gridcell"]')
-    .evaluateAll((cells) =>
-      cells.flatMap((cell) => {
+    .evaluateAll((cells) => {
+      let read = 0;
+      const cut = cells.flatMap((cell) => {
         const row = cell.closest('[role="row"]')!.getBoundingClientRect();
-        return [...cell.querySelectorAll("h3, h4, p, span")]
-          .filter((el) => (el.textContent ?? "").trim() !== "")
+        const texts = [...cell.querySelectorAll("h3, h4, p, span")].filter(
+          (el) => (el.textContent ?? "").trim() !== "",
+        );
+        read += texts.length;
+        return texts
           .filter((el) => el.getBoundingClientRect().bottom > row.bottom + 0.5)
           .map((el) => el.textContent);
-      }),
-    );
+      });
+      return { read, cut };
+    });
+  expect(read, "card texts looked at").toBeGreaterThan(0);
   expect(cut, "text cut off by its row").toEqual([]);
 }
 
@@ -407,20 +429,21 @@ test.describe("mame-curator-1213: the Library at 320px", () => {
 test.describe("mame-curator-1216: Hide compilations?", () => {
   test.use({ storageState: localStorageState({ [SEEN]: "true" }) });
 
-  const fixtureConfig = path.resolve(e2eData, "../../config.yaml");
+  const fixtureConfig = path.resolve(e2eData, "../config.yaml");
   let original = "";
 
   test.beforeEach(() => {
     original = fs.readFileSync(fixtureConfig, "utf-8");
   });
 
-  // The answer is saved to the fixture config, so put the server and the
+  // The answer is saved to the served config, so put the server and the
   // file back as they were.
   test.afterEach(async ({ request }) => {
     const config = await (await request.get("/api/config")).json();
-    await request.patch("/api/config", {
+    const restored = await request.patch("/api/config", {
       data: { filters: { ...config.filters, drop_multigame: false } },
     });
+    expect(restored.ok()).toBe(true);
     fs.writeFileSync(fixtureConfig, original);
   });
 
@@ -455,7 +478,7 @@ test.describe("mame-curator-1216: Hide compilations?", () => {
 test.describe("mame-curator-1217: Which languages can you read?", () => {
   test.use({ storageState: localStorageState({ [SEEN]: "true" }) });
 
-  const fixtureConfig = path.resolve(e2eData, "../../config.yaml");
+  const fixtureConfig = path.resolve(e2eData, "../config.yaml");
   let original = "";
 
   // The fixture has no languages.ini, so the list is empty; a kept language
@@ -470,9 +493,10 @@ test.describe("mame-curator-1217: Which languages can you read?", () => {
 
   test.afterEach(async ({ request }) => {
     const config = await (await request.get("/api/config")).json();
-    await request.patch("/api/config", {
+    const restored = await request.patch("/api/config", {
       data: { filters: { ...config.filters, keep_languages: [] } },
     });
+    expect(restored.ok()).toBe(true);
     fs.writeFileSync(fixtureConfig, original);
   });
 

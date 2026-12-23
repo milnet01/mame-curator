@@ -98,17 +98,18 @@ def test_fp25_b_short_write_loop_completes(tmp_path: Path, monkeypatch: pytest.M
 def test_fp25_b_fsync_issued_best_effort(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """``os.fsync`` is called on the append fd before close (best-effort)."""
     log_path = tmp_path / "activity.jsonl"
-    fsync_calls: list[int] = []
+    synced: list[int] = []
     real_fsync = os_mod.fsync
 
     def tracking_fsync(fd: int) -> None:
-        fsync_calls.append(fd)
+        synced.append(os_mod.fstat(fd).st_ino)
         real_fsync(fd)
 
     monkeypatch.setattr(os_mod, "fsync", tracking_fsync)
     append_activity(_event(), log_path=log_path)
 
-    assert len(fsync_calls) >= 1, "fsync must be issued after append (best-effort)"
+    # The parent folder is synced too, so name the file (mame-curator-1291).
+    assert log_path.stat().st_ino in synced, "the log file itself must be fsynced"
 
 
 def test_fp25_b_fsync_oserror_suppressed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

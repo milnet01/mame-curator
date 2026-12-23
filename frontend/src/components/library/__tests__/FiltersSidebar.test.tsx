@@ -47,12 +47,9 @@ describe("FiltersSidebar", () => {
     expect(screen.getAllByRole("switch").length).toBeGreaterThanOrEqual(4);
   });
 
-  it("debounces the search input by ~200ms before calling onChange", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+  it("debounces the search input by ~200ms before calling onChange", () => {
+    vi.useFakeTimers();
     try {
-      // setup() must bind to the fake clock so userEvent's internal delays
-      // advance vitest's timers rather than hanging on the real clock.
-      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
       const onChange = vi.fn();
       render(
         <FiltersSidebar
@@ -61,11 +58,12 @@ describe("FiltersSidebar", () => {
           onSaveSession={() => {}}
         />,
       );
-      const input = screen.getByLabelText(/search/i);
-      await user.type(input, "pacm");
-      // No call before the debounce window elapses.
+      fireEvent.change(screen.getByLabelText(/search/i), {
+        target: { value: "pacm" },
+      });
+      act(() => vi.advanceTimersByTime(150));
       expect(onChange).not.toHaveBeenCalled();
-      act(() => vi.advanceTimersByTime(250));
+      act(() => vi.advanceTimersByTime(100));
       expect(onChange).toHaveBeenCalled();
       const lastCall = onChange.mock.calls.at(-1)?.[0] as { search: string };
       expect(lastCall.search).toBe("pacm");

@@ -6,11 +6,11 @@ The existing ``test_activity_log_append_uses_single_os_write``
 POSIX O_APPEND atomicity claim in ``copy/spec.md``, but not sufficient.
 
 FP25-E adds the sufficient-condition test: start two child processes,
-each appending N × 6 KiB lines, and assert every resulting JSONL line
-parses cleanly. 6 KiB is comfortably above Linux's legacy PIPE_BUF
-(4 KiB) so this exercises the contract that O_APPEND atomicity holds
-for arbitrarily large writes on regular files (not just pipe/FIFO
-boundaries).
+each appending N × 256 KiB lines, and assert every resulting JSONL line
+parses cleanly. A line that long is far above the 8 KiB buffer of a
+buffered writer and Linux's PIPE_BUF (4 KiB), so this exercises the
+contract that O_APPEND atomicity holds for arbitrarily large writes on
+regular files (not just pipe/FIFO boundaries).
 
 Gated on ``sys.platform == "linux"`` (FP26-D): Windows has no POSIX
 O_APPEND atomicity guarantee — the NTFS equivalent is a separate
@@ -24,6 +24,7 @@ import json
 import multiprocessing as mp
 import sys
 from datetime import UTC, datetime
+from multiprocessing.synchronize import Barrier
 from pathlib import Path
 
 import pytest
@@ -41,7 +42,7 @@ from mame_curator.copy.types import (
 _FORK_SAFE = sys.platform == "linux"
 
 
-def _make_big_event(session_id: str, summary_size: int = 6 * 1024) -> ActivityEvent:
+def _make_big_event(session_id: str, summary_size: int = 256 * 1024) -> ActivityEvent:
     """Construct an event whose JSON serialisation is ≳ ``summary_size`` bytes."""
     return ActivityEvent(
         timestamp=datetime(2026, 5, 11, 12, 0, 0, tzinfo=UTC),
@@ -61,8 +62,9 @@ def _make_big_event(session_id: str, summary_size: int = 6 * 1024) -> ActivityEv
     )
 
 
-def _child_appender(log_path: str, session_id: str, count: int) -> None:
+def _child_appender(log_path: str, session_id: str, count: int, start: Barrier) -> None:
     """Child entry-point: append ``count`` events to ``log_path``."""
+    start.wait(timeout=30)  # both children write at the same time
     for _ in range(count):
         append_activity(_make_big_event(session_id), log_path=Path(log_path))
 
@@ -72,16 +74,15 @@ def _child_appender(log_path: str, session_id: str, count: int) -> None:
     reason="POSIX O_APPEND atomicity — linux only",
 )
 def test_fp25_e_concurrent_appenders_never_interleave(tmp_path: Path) -> None:
-    """Two child processes each appending 6 KiB events produce parseable lines.
+    """Two child processes each appending 256 KiB events produce parseable lines.
 
-    Without the FP20-B single-``os.write`` fix, the BufferedWriter would
-    split a 6 KiB line into two 8 KiB-buffer-aligned syscalls and child A's
-    second half would interleave with child B's first half, producing a
-    JSON-corrupt line. With FP20-B's single-write contract and POSIX
-    O_APPEND atomicity, every line on disk is a complete event.
+    A writer that sends one line in several syscalls lets child A's text land
+    inside child B's line, producing a JSON-corrupt line. With FP20-B's
+    single-write contract and POSIX O_APPEND atomicity, every line on disk
+    is a complete event.
     """
     log_path = tmp_path / "activity.jsonl"
-    per_child = 20
+    per_child = 60
     expected_total = 2 * per_child
 
     # mame-curator-1269: "forkserver", not "fork": pytest may have threads
@@ -94,16 +95,24 @@ def test_fp25_e_concurrent_appenders_never_interleave(tmp_path: Path) -> None:
     # unused-ignore so the Linux gate doesn't flag the suppression as
     # unused; on Linux mypy sees the narrow context (Process is
     # available) so the attr-defined ignore is logically dead there.
+    start = ctx.Barrier(2)
     p1 = ctx.Process(  # type: ignore[attr-defined,unused-ignore]
-        target=_child_appender, args=(str(log_path), "child-a", per_child)
+        target=_child_appender, args=(str(log_path), "child-a", per_child, start)
     )
     p2 = ctx.Process(  # type: ignore[attr-defined,unused-ignore]
-        target=_child_appender, args=(str(log_path), "child-b", per_child)
+        target=_child_appender, args=(str(log_path), "child-b", per_child, start)
     )
-    p1.start()
-    p2.start()
-    p1.join(timeout=30)
-    p2.join(timeout=30)
+    try:
+        p1.start()
+        p2.start()
+        p1.join(timeout=30)
+        p2.join(timeout=30)
+    finally:
+        # A stuck child would otherwise hang pytest at exit.
+        for child in (p1, p2):
+            if child.is_alive():
+                child.kill()
+                child.join()
 
     assert p1.exitcode == 0, f"child-a failed: exitcode={p1.exitcode}"
     assert p2.exitcode == 0, f"child-b failed: exitcode={p2.exitcode}"

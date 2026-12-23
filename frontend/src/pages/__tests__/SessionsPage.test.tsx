@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { SessionsPage } from "../SessionsPage";
+import { strings } from "@/strings";
 import type { Session } from "@/api/types";
 
 const sessions: Record<string, Session> = {
@@ -38,7 +39,8 @@ describe("SessionsPage", () => {
     expect(screen.queryByText(/Shooter \/ \*/)).toBeNull();
     // FP31: pin the active-badge count at exactly 1 — `toBeGreaterThan(0)`
     // would have passed a regression that mistakenly badged every session.
-    expect(screen.getAllByText(/active/i)).toHaveLength(1);
+    const badge = screen.getByText(strings.sessions.activeBadge);
+    expect(screen.getByText("fighters").closest("li")).toContainElement(badge);
   });
 
   it("calls onActivate when the user activates a session", async () => {

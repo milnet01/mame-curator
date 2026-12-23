@@ -3,7 +3,7 @@
  * are. User decision 2026-11-16: build it.
  */
 import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 
 import { LibraryCartArea } from "../LibraryCartArea";
 import { makeFakeCart } from "@/pages/__tests__/_libraryPageFixtures";
@@ -24,7 +24,7 @@ function renderArea(items: { shortName: string; chosenVariant?: string }[]) {
       });
     }),
   );
-  const { wrapper: Wrapper } = renderWithClient();
+  const { wrapper: Wrapper, qc } = renderWithClient();
   render(
     <Wrapper>
       <LibraryCartArea
@@ -41,12 +41,12 @@ function renderArea(items: { shortName: string; chosenVariant?: string }[]) {
       />
     </Wrapper>,
   );
-  return asked;
+  return { asked, qc };
 }
 
 describe("the cart bar's size", () => {
   it("shows the chosen versions' total size", async () => {
-    const asked = renderArea([
+    const { asked } = renderArea([
       { shortName: "pacman" },
       { shortName: "galaga", chosenVariant: "galagao" },
     ]);
@@ -58,9 +58,11 @@ describe("the cart bar's size", () => {
     expect(asked).toEqual([["pacman", "galagao"]]);
   });
 
-  it("asks nothing for an empty cart", () => {
-    const asked = renderArea([]);
+  it("asks nothing for an empty cart", async () => {
+    const { asked, qc } = renderArea([]);
     expect(screen.getByText(strings.library.cart.summaryEmpty)).toBeVisible();
+    // A request the hook had started would be answered, and counted, by now.
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
     expect(asked).toEqual([]);
   });
 });

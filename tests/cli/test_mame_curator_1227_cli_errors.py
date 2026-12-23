@@ -26,13 +26,16 @@ def _parse(*argv: str) -> Any:
 # ---- RL-28: --purge-recycle is its own mode --------------------------------
 
 
-def test_purge_recycle_cannot_be_combined_with_dry_run(tmp_path: Path) -> None:
+def test_purge_recycle_cannot_be_combined_with_dry_run(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """RL-28: `--dry-run` reads as a preview, so it must not reach a real purge."""
     inputs = ["--dat", "x", "--listxml", "x", "--filter-report", "x"]
     inputs += ["--source", str(tmp_path), "--dest", str(tmp_path)]
     with pytest.raises(SystemExit) as exited:
         _parse("copy", "--purge-recycle", "--dry-run", *inputs)
     assert exited.value.code == 2
+    assert "not allowed with" in capsys.readouterr().err
 
 
 def test_purge_recycle_needs_no_copy_inputs(monkeypatch: pytest.MonkeyPatch) -> None:

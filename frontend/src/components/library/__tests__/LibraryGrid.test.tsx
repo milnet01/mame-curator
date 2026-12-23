@@ -108,17 +108,8 @@ describe("LibraryGrid", () => {
         onToggleCart={() => {}}
       />,
     );
-    // DS04 T1.14: dropped the prior `<` count check on
-    // `container.querySelectorAll('[role="button"]')`. It was
-    // tautological — passed at zero rendered cards because the
-    // selector matched any nested role=button (theme dropdown, +Add,
-    // Sonner controls, etc.), and the virtualizer in jsdom isn't
-    // guaranteed to emit cards under synthetic measurement. The
-    // load-bearing assertion is below: the inner spacer carries the
-    // full virtual height (`count * rowSize`), which proves the
-    // virtualizer initialised with `count = ceil(N / cols)`. A
-    // regression that disables virtualization or short-changes the
-    // count would emit a wrong height.
+    // The spacer carries the full virtual height, and only a few of the 600
+    // rows are drawn inside it.
     const spacer = container.querySelector<HTMLElement>(
       '[data-testid="library-grid"] > div',
     );
@@ -137,6 +128,9 @@ describe("LibraryGrid", () => {
     // virtualization) or measuring against the wrong source.
     const heightPx = parseInt(spacer!.style.height, 10);
     expect(heightPx).toBeGreaterThan(10_000);
+    const drawn = screen.getAllByRole("row").length;
+    expect(drawn).toBeGreaterThan(0);
+    expect(drawn).toBeLessThan(50);
   });
 
   it("renders an empty state when given zero cards", () => {

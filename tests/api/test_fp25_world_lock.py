@@ -16,22 +16,23 @@ Tests:
 2. Each route acquires ``app.state.world_lock`` during execution. The
    lock is monkey-patched to a tracking subclass that records every
    acquire/release pair.
-3. Two ``asyncio.gather``-ed mutations across *different* routes
-   (POST /api/overrides + POST /api/sessions) both land — neither edit
-   is silently overwritten by the other's set_world.
+3. Each route keeps an edit made while it waits for the lock: it reads the
+   world only once it holds the lock.
 """
 
 from __future__ import annotations
 
 import asyncio
 import inspect
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 
+from mame_curator.api.state import replace_world
+from mame_curator.filter import ReviewState
 from tests.api.conftest import LOCAL_URL
 
 # The seven routes named in P04 spec lines 104-115 that FP25-A converts.
@@ -45,6 +46,10 @@ CURATE_ROUTE_FUNCS = (
 )
 GAMES_ROUTE_FUNCS = ("put_notes",)
 
+
+_SEED_OVERRIDE = ("/api/overrides", {"parent": "pacman", "winner": "pacmanf"})
+_SEED_SESSION = ("/api/sessions", {"name": "s1", "session": {"include_genres": ["X"]}})
+_SEED_ACTIVE: tuple[str, dict[str, Any]] = ("/api/sessions/s1/activate", {})
 
 # (module, func) for every mutation route FP25-A converts to async + lock.
 ASYNC_MUTATION_ROUTES = [
@@ -97,8 +102,10 @@ class _TrackingLock:
         self.acquires = 0
         self.releases = 0
         self.held = False
+        self.waiting = asyncio.Event()
 
     async def __aenter__(self) -> _TrackingLock:
+        self.waiting.set()
         await self._inner.acquire()
         self.acquires += 1
         self.held = True
@@ -132,11 +139,13 @@ def tracking_client(
     client.app.state.world_lock = tracker
 
     # Patch ``set_world`` at every import site (`_deps` is the source of
-    # truth; ``curate`` and ``games`` import it by name, so the
+    # truth; the route modules import it by name, so the
     # ``from mame_curator.api.routes._deps import set_world`` binding
     # captured a reference at import time — patching ``_deps.set_world``
     # alone doesn't reach the route modules' local names).
     from mame_curator.api.routes import _deps, curate
+    from mame_curator.api.routes import config as config_module
+    from mame_curator.api.routes import fs as fs_module
     from mame_curator.api.routes import games as games_module
 
     real_set_world = _deps.set_world
@@ -150,6 +159,8 @@ def tracking_client(
     monkeypatch.setattr(_deps, "set_world", asserted_set_world)
     monkeypatch.setattr(curate, "set_world", asserted_set_world)
     monkeypatch.setattr(games_module, "set_world", asserted_set_world)
+    monkeypatch.setattr(config_module, "set_world", asserted_set_world)
+    monkeypatch.setattr(fs_module, "set_world", asserted_set_world)
     try:
         yield client, tracker
     finally:
@@ -239,90 +250,143 @@ def test_fp25_a_put_notes_acquires_world_lock(tracking_client: Any) -> None:
     assert tracker.releases == tracker.acquires
 
 
-def test_fp25_a_concurrent_cross_route_mutations_both_land(
-    app: Any, config_file: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("route", ["save", "restore", "import", "grant", "revoke"])
+def test_config_and_folder_routes_acquire_world_lock(
+    tracking_client: Any, tmp_path: Path, route: str
 ) -> None:
-    """Two ``asyncio.gather``-ed mutations across different routes both
-    land — AND every ``set_world`` call happens inside the lock.
+    """The five routes FP20-C put under the lock (api/spec.md § route table)."""
+    client, tracker = tracking_client
+    request: tuple[str, str, Any]
+    save = ("PATCH", "/api/config", {"ui": {"theme": "light"}})
+    grant = ("POST", "/api/fs/allowed-roots", {"path": str(tmp_path)})
+    if route == "save":
+        request = save
+    elif route == "restore":
+        client.request(save[0], save[1], json=save[2])
+        [snapshot] = client.get("/api/config/snapshots").json()["items"]
+        request = ("POST", f"/api/config/snapshots/{snapshot['id']}/restore", {})
+    elif route == "import":
+        request = ("POST", "/api/config/import", client.post("/api/config/export").json())
+    elif route == "grant":
+        request = grant
+    else:
+        roots = client.request(grant[0], grant[1], json=grant[2]).json()["roots"]
+        [granted] = [r["id"] for r in roots if r["source"] == "granted"]
+        request = ("DELETE", f"/api/fs/allowed-roots/{granted}", {})
+    tracker.acquires = tracker.releases = 0
 
-    Without the lock, two concurrent mutations would each read the same
-    ``app.state.world``, compute a new world that includes only their own
-    edit, and the later set_world overwrites the earlier — losing one
-    user edit silently. P04 spec lines 104-115 mandate the lock contract.
+    method, url, body = request
+    resp = client.request(method, url, json=body)
 
-    FP26-A strengthening: the prior test asserted "both responses 200"
-    and "both edits visible afterwards", but the current sync-body
-    handlers never yield mid-critical-section, so the test passed even
-    with the lock removed. Adds the ``asserted_set_world`` pattern from
-    the per-route fixture: every ``set_world`` call MUST observe the
-    tracking lock as held, otherwise the test fails at the call site.
-    Catches "lock acquired but set_world ran outside the `async with`"
-    refactor regressions even when no real race fires.
+    assert resp.status_code == 200, resp.text
+    assert tracker.acquires == 1
+    assert tracker.releases == 1
+
+
+@pytest.mark.parametrize(
+    ("seed", "method", "url", "body", "landed"),
+    [
+        pytest.param(
+            [],
+            "POST",
+            "/api/overrides",
+            {"parent": "pacman", "winner": "pacmanf"},
+            lambda w: w.overrides.entries.get("pacman") == "pacmanf",
+            id="post_override",
+        ),
+        pytest.param(
+            [_SEED_OVERRIDE],
+            "DELETE",
+            "/api/overrides/pacman",
+            None,
+            lambda w: "pacman" not in w.overrides.entries,
+            id="delete_override",
+        ),
+        pytest.param(
+            [],
+            "POST",
+            "/api/sessions",
+            {"name": "s1", "session": {"include_genres": ["X"]}},
+            lambda w: "s1" in w.sessions.sessions,
+            id="upsert_session",
+        ),
+        pytest.param(
+            [_SEED_SESSION],
+            "DELETE",
+            "/api/sessions/s1",
+            None,
+            lambda w: "s1" not in w.sessions.sessions,
+            id="delete_session",
+        ),
+        pytest.param(
+            [_SEED_SESSION],
+            "POST",
+            "/api/sessions/s1/activate",
+            {},
+            lambda w: w.sessions.active == "s1",
+            id="activate_session",
+        ),
+        pytest.param(
+            [_SEED_SESSION, _SEED_ACTIVE],
+            "POST",
+            "/api/sessions/_deactivate",
+            {},
+            lambda w: w.sessions.active is None,
+            id="deactivate_session",
+        ),
+        pytest.param(
+            [],
+            "PUT",
+            "/api/games/pacman/notes",
+            {"notes": "n"},
+            lambda w: w.notes.get("pacman") == "n",
+            id="put_notes",
+        ),
+    ],
+)
+def test_fp25_a_concurrent_cross_route_mutations_both_land(
+    app: Any,
+    seed: list[tuple[str, dict[str, Any]]],
+    method: str,
+    url: str,
+    body: dict[str, Any] | None,
+    landed: Callable[[Any], bool],
+) -> None:
+    """An edit that lands while a route waits for the lock survives it.
+
+    The test holds the lock, sends the request, makes its own edit once the
+    route is waiting, then lets go. A route that read the world before it took
+    the lock would write the old one back and lose that edit. P04 spec lines
+    104-115 mandate the lock contract.
     """
 
     async def _drive() -> None:
         async with app.router.lifespan_context(app):
-            # Wrap the lock + intercept set_world inside the lifespan so
-            # the world_lock from build_world is the one we observe.
-            real_lock = app.state.world_lock
-            tracker = _TrackingLock(real_lock)
-            app.state.world_lock = tracker
-
-            from mame_curator.api.routes import _deps, curate
-            from mame_curator.api.routes import games as games_module
-
-            real_set_world = _deps.set_world
-            held_observations: list[bool] = []
-
-            def asserted_set_world(request: Any, world: Any) -> None:
-                held_observations.append(tracker.held)
-                real_set_world(request, world)
-
-            monkeypatch.setattr(_deps, "set_world", asserted_set_world)
-            monkeypatch.setattr(curate, "set_world", asserted_set_world)
-            monkeypatch.setattr(games_module, "set_world", asserted_set_world)
-
             transport = httpx.ASGITransport(app=app)
             async with httpx.AsyncClient(transport=transport, base_url=LOCAL_URL) as ac:
-                ra, rb = await asyncio.gather(
-                    ac.post(
-                        "/api/overrides",
-                        json={"parent": "pacman", "winner": "pacmanf"},
-                    ),
-                    ac.post(
-                        "/api/sessions",
-                        json={
-                            "name": "s_concurrent",
-                            "session": {"include_genres": ["Shooter*"]},
-                        },
-                    ),
-                )
-                assert ra.status_code == 200, ra.text
-                assert rb.status_code == 200, rb.text
+                for seed_url, seed_body in seed:
+                    seeded = await ac.post(seed_url, json=seed_body)
+                    assert seeded.status_code == 200, seeded.text
 
-                # FP26-A critical-section invariant: every set_world saw
-                # lock held.
-                assert len(held_observations) == 2, (
-                    f"expected 2 set_world calls, got {len(held_observations)}"
-                )
-                assert all(held_observations), (
-                    "FP26-A: at least one set_world ran outside world_lock"
-                )
+                real_lock = app.state.world_lock
+                tracker = _TrackingLock(real_lock)
+                app.state.world_lock = tracker
 
-                # FP26-A (L1-M2): verify edits via independent GETs, not
-                # via the same response that did the override — the prior
-                # form was tautological.
-                sessions_resp = await ac.get("/api/sessions")
-                assert sessions_resp.status_code == 200
-                assert "s_concurrent" in sessions_resp.json()["sessions"], (
-                    "upsert_session edit lost — concurrent set_world race"
-                )
-                # post_override has no GET endpoint; assert via the
-                # world state directly through the test client's app
-                # reference.
-                world = app.state.world
-                assert "pacman" in world.overrides.entries, (
-                    "post_override edit lost — concurrent set_world race"
+                async with real_lock:
+                    request = asyncio.create_task(ac.request(method, url, json=body))
+                    await asyncio.wait_for(tracker.waiting.wait(), timeout=10)
+                    app.state.world = replace_world(
+                        base=app.state.world,
+                        review_state=ReviewState.model_validate(
+                            {"entries": {"pacman": "reviewed"}}
+                        ),
+                    )
+                response = await request
+
+                assert response.status_code == 200, response.text
+                assert landed(app.state.world), "the route's own edit is missing"
+                assert "pacman" in app.state.world.review_state.entries, (
+                    "the other edit was lost: the world was read outside the lock"
                 )
 
     asyncio.run(_drive())

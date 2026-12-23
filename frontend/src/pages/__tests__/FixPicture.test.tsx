@@ -161,6 +161,7 @@ describe("the picture guide", () => {
       "src",
       "/media/puckf/title?source=retroarchThumbnails",
     );
+    expect(title.querySelector("img")).toHaveClass("w-full");
     expect(title.querySelector("img")).toHaveAttribute("alt", "");
     // A source the table does not name shows its own name.
     expect(
@@ -277,7 +278,9 @@ describe("the picture guide", () => {
     renderFix();
     await user.click(await pictureButton(/Title screen/));
     await screen.findByRole("heading", { name: fix.failedHeading });
-    expect(screen.getByRole("alert")).toHaveTextContent(/.+/);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      strings.errors.byCode.internal,
+    );
     expect(screen.getByText(fix.nothingChanged)).toBeInTheDocument();
     fail = false;
     await user.click(screen.getByRole("button", { name: fix.tryAgain }));
@@ -294,7 +297,9 @@ describe("the picture guide", () => {
     renderFix();
     await user.click(await screen.findByRole("button", { name: pic.useUsual }));
     await screen.findByRole("heading", { name: fix.failedHeading });
-    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      strings.errors.byCode.internal,
+    );
     await user.click(screen.getByRole("button", { name: strings.guide.back }));
     expect(
       await screen.findByRole("heading", { name: pic.heading }),

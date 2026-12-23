@@ -74,7 +74,8 @@ describe("DownloadPackModal", () => {
     });
     render(<DownloadPackModal open onOpenChange={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: /copy command/i }));
-    await waitFor(() => expect(writeText).toHaveBeenCalled());
+    // The failure message shows the rejection has been handled and drawn.
+    await screen.findByText(strings.settings.mediaPackModal.copyFailed);
     // A rejected writeText must leave the button un-flipped — no false success.
     expect(screen.queryByRole("button", { name: /copied/i })).toBeNull();
     expect(

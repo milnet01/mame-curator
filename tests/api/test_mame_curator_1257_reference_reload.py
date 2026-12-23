@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 
 from mame_curator.api import create_app
@@ -69,8 +70,10 @@ def test_a_failed_re_read_keeps_the_save(
     """The file is written and swapped in first, as the setup-mode retry does."""
     client: Any
     with TestClient(create_app(config_file), base_url=LOCAL_URL) as client:
+        read: list[Path] = []
 
-        def broken(_path: Path) -> state_mod.WorldState:
+        def broken(path: Path) -> state_mod.WorldState:
+            read.append(path)
             raise OSError("disk went away")
 
         monkeypatch.setattr(state_mod, "build_world", broken)
@@ -78,4 +81,7 @@ def test_a_failed_re_read_keeps_the_save(
         saved = client.patch("/api/config", json={"paths": {"listxml": str(gone)}})
 
         assert saved.status_code == 200, saved.text
+        assert read == [config_file]
         assert client.app.state.world.config.paths.listxml == gone
+        on_disk = yaml.safe_load(config_file.read_text(encoding="utf-8"))
+        assert on_disk["paths"]["listxml"] == str(gone)

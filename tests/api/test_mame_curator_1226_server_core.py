@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
@@ -324,8 +325,7 @@ def test_failed_activity_append_does_not_undo_the_mark_later(
     entries = lenient_client.get("/api/state").json()["entries"]
     assert entries == {"pacman": "reviewed", "pacmanf": "skipped"}
     on_disk = (config_file.parent / "data" / "state.yaml").read_text(encoding="utf-8")
-    assert "pacman" in on_disk
-    assert "pacmanf" in on_disk
+    assert yaml.safe_load(on_disk) == {"state": entries}
 
 
 # ---- CR-05-11: shutdown order ----------------------------------------------

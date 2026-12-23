@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -84,6 +85,8 @@ def test_post_same_value_is_no_op(client: Any, config_file: Path) -> None:
     """INV-13 — same-value re-post is a no-op (no second activity line)."""
     client.post("/api/state", json={"short_name": "pacman", "state": "reviewed"})
     yaml_path = _state_yaml(config_file)
+    # Long past, so a rewrite shows even where timestamps are coarse.
+    os.utime(yaml_path, (1_000_000_000, 1_000_000_000))
     yaml_mtime_before = yaml_path.stat().st_mtime_ns
     log_before = len(_activity_lines(config_file))
 

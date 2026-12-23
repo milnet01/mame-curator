@@ -6,9 +6,15 @@ Shared by ``tests/updates/test_git_update.py`` and
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 from typing import Any
+
+# The developer's own git settings (forced signing, hooks) must not reach a
+# test's repos, here or in the code under test.
+os.environ["GIT_CONFIG_GLOBAL"] = os.devnull
+os.environ["GIT_CONFIG_SYSTEM"] = os.devnull
 
 
 def git(cwd: Path, *args: str) -> str:

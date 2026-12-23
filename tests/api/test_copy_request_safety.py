@@ -56,14 +56,14 @@ def test_a_name_the_library_does_not_hold_is_refused(
 
 
 @pytest.mark.parametrize("route", _ROUTES)
-def test_an_absolute_name_is_refused(client: Any, outside: Path, route: str) -> None:
-    name = str(outside / "secret")
+def test_an_absolute_name_is_refused(client: Any, route: str) -> None:
+    # Short, so the 64-character name cap (mame-curator-1225) does not answer first.
+    name = "/outside/secret"
 
     reply = client.post(route, json={"selected_names": [name], "conflict_strategy": "OVERWRITE"})
 
     assert reply.status_code == 422, reply.text
-    # A long path trips the 64-character name cap first (mame-curator-1225).
-    assert reply.json()["code"] in {"copy_names_unknown", "validation_error"}
+    assert reply.json()["code"] == "copy_names_unknown"
 
 
 def test_one_stale_name_refuses_the_whole_copy_and_says_which(

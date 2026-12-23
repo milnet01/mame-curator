@@ -226,10 +226,11 @@ describe("CopyModal — mame-curator-1144 copy honesty", () => {
 
   // mame-curator-1233 (RL-50): a warning keeps its row as more arrive.
   it("keeps a warning's row as more warnings arrive", () => {
-    const view = renderModal({ warnings: ["first"] });
-    const row = screen.getByText("first");
-    view.update({ warnings: ["first", "second"] });
-    expect(screen.getByText("first")).toBe(row);
+    const view = renderModal({ warnings: ["first", "second", "third"] });
+    const row = screen.getByText("second");
+    // Only the last three show, so a fourth moves "second" up a place.
+    view.update({ warnings: ["first", "second", "third", "fourth"] });
+    expect(screen.getByText("second")).toBe(row);
   });
 
   it("can be dismissed once the connection is lost, since no control is left", async () => {

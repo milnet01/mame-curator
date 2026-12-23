@@ -60,6 +60,7 @@ async def _finished_payload(app: Any) -> dict[str, Any]:
 
     transport = httpx.ASGITransport(app=app)
     async with (
+        asyncio.timeout(15),  # a stream that never ends fails here
         app.router.lifespan_context(app),
         httpx.AsyncClient(transport=transport, base_url=LOCAL_URL) as client,
     ):

@@ -102,13 +102,14 @@ function renderGuide() {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
+  render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={["/start"]}>
         <GuidePage />
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return client;
 }
 
 const heading = (name: string | RegExp) =>
@@ -143,15 +144,15 @@ describe("INV-5: backing out of the name fetch sticks", () => {
   it("a stale fetch neither moves the guide nor changes the list", async () => {
     const starts = useHandlers();
     const { held, release } = deferred();
-    let stale = true;
+    let stale: AbortSignal | undefined;
     server.use(
       http.get("/api/games", async ({ request }) => {
         const url = new URL(request.url);
         if (url.searchParams.get("page_size") === "1") {
           return HttpResponse.json(gamesPage(["pacman"]));
         }
-        if (stale) {
-          stale = false;
+        if (!stale) {
+          stale = request.signal;
           await held;
           return HttpResponse.json(gamesPage(["pacman"]));
         }
@@ -165,7 +166,10 @@ describe("INV-5: backing out of the name fetch sticks", () => {
     await press(user, keepCompilations);
     await press(user, keepLanguages);
     await press(user, g.finds.copyThese);
+    await waitFor(() => expect(stale).toBeDefined());
     await press(user, g.back);
+    // A cancelled fetch cannot answer, however late its reply is.
+    await waitFor(() => expect(stale?.aborted).toBe(true));
     await press(user, g.back);
     await press(user, g.back);
     await press(user, g.which.group);
@@ -175,11 +179,6 @@ describe("INV-5: backing out of the name fetch sticks", () => {
     await heading(/This finds 1 game/);
 
     release();
-    // Long enough for the held reply to have reached the page, if it could.
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(screen.queryByRole("heading", { name: g.where.heading })).toBeNull();
-    await heading(/This finds 1 game/);
-
     await press(user, g.finds.copyThese);
     await press(user, g.where.yes);
     await press(user, g.check.start);
@@ -347,7 +346,7 @@ describe("Start while it waits for its answer", () => {
       }),
     );
     const user = userEvent.setup();
-    renderGuide();
+    const client = renderGuide();
     await walkToCheck(user);
     await press(user, g.check.start);
 
@@ -356,7 +355,7 @@ describe("Start while it waits for its answer", () => {
     expect(button(g.back)).toBeNull();
     expect(screen.queryByRole("link", { name: g.exit })).toBeNull();
     await user.click(button(g.check.start)!);
-    expect(starts).toHaveLength(1);
+    expect(client.isMutating()).toBe(1);
 
     release();
 
@@ -365,6 +364,7 @@ describe("Start while it waits for its answer", () => {
     expect(button(g.back)).toBeVisible();
     expect(screen.getByRole("link", { name: g.exit })).toBeVisible();
     expect(screen.queryByText(g.check.starting)).toBeNull();
+    expect(starts).toHaveLength(1);
   });
 });
 
@@ -614,18 +614,17 @@ describe("Copy these while it fetches (mame-curator-1165)", () => {
     await press(user, keepCompilations);
     await press(user, keepLanguages);
     const copy = await screen.findByRole("button", { name: g.finds.copyThese });
-    let fetches = 0;
-    server.use(
-      http.get("/api/games", () => {
-        fetches += 1;
-        return new Promise(() => {});
-      }),
-    );
+    server.use(http.get("/api/games", () => new Promise(() => {})));
+    const sent = vi.spyOn(globalThis, "fetch");
     await user.click(copy);
     await waitFor(() => expect(copy).toHaveAttribute("aria-disabled", "true"));
     expect(copy).not.toBeDisabled();
     await user.click(copy);
-    expect(fetches).toBe(1);
+    const asked = sent.mock.calls.filter(([url]) =>
+      String(url).startsWith("/api/games?"),
+    );
+    sent.mockRestore();
+    expect(asked).toHaveLength(1);
   });
 });
 

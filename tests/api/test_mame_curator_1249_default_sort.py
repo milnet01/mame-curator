@@ -42,25 +42,18 @@ TIERS = {"aa": "40 to 50 (Average)", "bb": "90 to 100 (Best Games)"}
         ("rating", ["bb", "aa", "zz", "mm"]),
     ],
 )
-def test_each_default_sort(key: str, expected: list[str]) -> None:
+def test_each_default_sort(key: Any, expected: list[str]) -> None:
     from mame_curator.api.library_order import library_order
 
-    assert library_order(sorted(MACHINES), MACHINES, TIERS, key) == expected  # type: ignore[arg-type]
+    assert library_order(sorted(MACHINES), MACHINES, TIERS, key) == expected
 
 
-def test_the_library_is_ordered_by_the_setting(
-    client: Any, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    import mame_curator.api.routes.games as games
+def test_the_library_is_ordered_by_the_setting(two_game_client: Any) -> None:
+    def listed() -> list[str]:
+        items = two_game_client.get("/api/games").json()["items"]
+        return [item["short_name"] for item in items]
 
-    asked: list[str] = []
-
-    def spy(names: Any, machines: Any, tiers: Any, key: str) -> list[str]:
-        asked.append(key)
-        return list(names)
-
-    monkeypatch.setattr(games, "library_order", spy, raising=False)
-    patched = client.patch("/api/config", json={"ui": {"default_sort": "year"}})
+    assert listed() == ["pacman", "sheriff"]
+    patched = two_game_client.patch("/api/config", json={"ui": {"default_sort": "year"}})
     assert patched.status_code == 200, patched.text
-    assert client.get("/api/games").status_code == 200
-    assert asked == ["year"]
+    assert listed() == ["sheriff", "pacman"]

@@ -306,7 +306,7 @@ def test_out_of_range_resolved_port_exits_1_not_traceback(
 
 
 def test_config_sourced_out_of_range_port_exits_1(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """`server.port` is unconstrained too — the same catch has to cover it."""
     monkeypatch.delenv("PORT", raising=False)
@@ -317,6 +317,9 @@ def test_config_sourced_out_of_range_port_exits_1(
         rc = _cmd_serve(_serve_args(_config(tmp_path, "server: {port: 99999}\n")))
 
     assert rc == 1
+    err = capsys.readouterr().err
+    assert "failed to bind" in err
+    assert "99999" in err
 
 
 # ---- Error messages: every interpolated value survives rich markup ----

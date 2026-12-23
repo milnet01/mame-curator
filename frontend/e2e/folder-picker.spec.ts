@@ -84,13 +84,25 @@ async function fits(page: Page, dialog: Locator, parts: Locator[]) {
   );
   expect(sideways, "dialog scrolls sideways").toBeLessThanOrEqual(0);
   for (const part of parts) {
-    await part.scrollIntoViewIfNeeded();
+    // Not scrollIntoViewIfNeeded, which leaves a half-shown part where it is.
+    await part.evaluate((el) => el.scrollIntoView({ block: "nearest" }));
     const rect = (await part.boundingBox())!;
     expect(rect.x, "part left").toBeGreaterThanOrEqual(box.x);
     expect(rect.x + rect.width, "part right").toBeLessThanOrEqual(
       box.x + box.width + 0.5,
     );
-    await expect(part).toBeInViewport({ ratio: 0.1 });
+    // All of it, or as much as can be scrolled into view of something taller.
+    // Only boxes that scroll count: one that merely clips must not excuse it.
+    const most = await part.evaluate((el) => {
+      let room = window.innerHeight;
+      for (let box = el.parentElement; box; box = box.parentElement) {
+        const scrolls = /auto|scroll/.test(getComputedStyle(box).overflowY);
+        if (scrolls && box.scrollHeight > box.clientHeight)
+          room = Math.min(room, box.clientHeight);
+      }
+      return Math.min(1, room / el.getBoundingClientRect().height);
+    });
+    await expect(part).toBeInViewport({ ratio: 0.98 * most });
   }
 }
 
@@ -247,6 +259,14 @@ test("Browse on a file row asks to look in the folder, not at the file", async (
 test("Browse on a file row opens a playlist's folder before the file exists", async ({
   page,
 }) => {
+  // A playlist left by another run would hide a failure for a missing one.
+  fs.rmSync(
+    path.join(
+      path.dirname(fileURLToPath(import.meta.url)),
+      "fixtures/data/e2e/mame.lpl",
+    ),
+    { force: true },
+  );
   await page.goto("/settings");
   await page
     .getByRole("button", { name: "Browse for RetroArch playlist" })

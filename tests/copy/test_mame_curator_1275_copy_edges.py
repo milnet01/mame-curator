@@ -186,7 +186,8 @@ def test_a_failed_copy_logs_the_name_quoted(
         )
 
     assert caplog.messages
-    assert all("\x1b" not in m for m in caplog.messages)
+    # caplog.text holds the traceback too; caplog.messages does not.
+    assert "\x1b" not in caplog.text
 
 
 # ---- RC30-01-14: an unmeasured free space is unknown, not zero -------------------

@@ -18,8 +18,9 @@ from __future__ import annotations
 from typing import Any
 
 
-def test_pending_predicate_equals_backend_filter(client: Any) -> None:
-    # Build a mixed review-state fixture against the mini DAT.
+def test_pending_predicate_equals_backend_filter(two_game_client: Any) -> None:
+    client = two_game_client
+    # pacman and its clone are marked; sheriff is left pending.
     # FP31: guard the setup POSTs — if a regression returns 404/422 from
     # /api/state, both `frontend_pending` and `backend_pending` collapse
     # to "all games pending" and the parity assertion trivially passes.
@@ -43,6 +44,4 @@ def test_pending_predicate_equals_backend_filter(client: Any) -> None:
     }
 
     assert frontend_pending == backend_pending
-    # Sanity: the two marked games must not appear in the pending set.
-    assert "pacman" not in backend_pending
-    assert "pacmanf" not in backend_pending
+    assert backend_pending == {"sheriff"}

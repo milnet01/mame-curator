@@ -153,7 +153,7 @@ export function renderLibraryPageTree(
     localStorage.setItem(LIBRARY_VIEW_KEY, "full");
   }
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return rtlRender(
+  const view = rtlRender(
     <QueryClientProvider client={qc}>
       <MemoryRouter
         initialEntries={[{ pathname: initialPath, state: initialState }]}
@@ -163,4 +163,5 @@ export function renderLibraryPageTree(
     </QueryClientProvider>,
     rtlOptions,
   );
+  return { ...view, qc };
 }

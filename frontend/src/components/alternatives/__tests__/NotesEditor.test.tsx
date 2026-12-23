@@ -31,10 +31,13 @@ describe("NotesEditor", () => {
     await waitFor(() => expect(onSave).toHaveBeenCalledWith("updated note"));
   });
 
-  it("does not save when the content has not changed", () => {
+  it("does not save when the content has not changed", async () => {
+    const user = userEvent.setup();
     const onSave = vi.fn().mockResolvedValue(undefined);
     render(<NotesEditor initial="static" onSave={onSave} />);
-    act(() => screen.getByRole("textbox").blur());
+    await user.click(screen.getByRole("textbox"));
+    await user.tab();
+    expect(screen.getByRole("textbox")).not.toHaveFocus();
     expect(onSave).not.toHaveBeenCalled();
   });
 

@@ -4,13 +4,14 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor } from "@testing-library/react";
+import type { QueryClient } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 
 import { LIBRARY_VIEW_KEY } from "@/lib/libraryView";
 import { strings } from "@/strings";
 import { http, HttpResponse, server } from "@/test/handlers";
-import { useEffect } from "react";
+import { useEffect, type ReactElement } from "react";
 import { CART_STORAGE_KEY, useCart, type UseCartResult } from "@/hooks/useCart";
 import { LibraryPage } from "../LibraryPage";
 import {
@@ -70,6 +71,11 @@ function serve(policy: Policy | "config-pending") {
   );
 }
 
+let queries: QueryClient;
+function renderTree(ui: ReactElement) {
+  queries = renderLibraryPageTree(ui).qc;
+}
+
 function renderPage() {
   // mame-curator-1282 (RC30-08-1): a copy's end takes out the entries it
   // sent, so games added during the copy stay.
@@ -79,7 +85,7 @@ function renderPage() {
     items: [{ shortName: "pacman" }],
     removeAll: takeOut,
   };
-  renderLibraryPageTree(
+  renderTree(
     <LibraryPage
       cart={cart}
       cartExpanded={false}
@@ -98,10 +104,11 @@ async function startCopy(user: ReturnType<typeof userEvent.setup>) {
   return MockEventSource.instances[0];
 }
 
-/** Gives the config time to load before a copy ends. */
+/** Waits for the config, and for all else the page asks for as it opens. */
 async function configLoaded() {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 30));
+  await waitFor(() => {
+    expect(queries.getQueryData(["config"])).toBeDefined();
+    expect(queries.isFetching()).toBe(0);
   });
 }
 
@@ -157,7 +164,6 @@ describe("LibraryPage when a copy ends", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       strings.copy.gamesMissing(1),
     );
-    await configLoaded();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(takeOut).not.toHaveBeenCalled();
     expect(toast.success).not.toHaveBeenCalled();
@@ -173,7 +179,6 @@ describe("LibraryPage when a copy ends", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       strings.copy.biosMissing(1),
     );
-    await configLoaded();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(toast.success).not.toHaveBeenCalled();
   });
@@ -189,7 +194,6 @@ describe("LibraryPage when a copy ends", () => {
     );
     act(() => es.emit("job_finished", { status: "OK" }));
     await waitFor(() => expect(takeOut).toHaveBeenCalledOnce());
-    await configLoaded();
     expect(screen.getByRole("dialog")).toHaveTextContent(
       strings.copy.biosWarning("sf2", "missing_from_listxml"),
     );
@@ -278,7 +282,6 @@ describe("LibraryPage when a copy ends", () => {
     const { takeOut } = renderPage();
     const es = await startCopy(user);
     act(() => es.emit("job_finished", { status: "OK" }));
-    await configLoaded();
     expect(takeOut).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(toast.success).not.toHaveBeenCalled();
@@ -305,7 +308,7 @@ describe("LibraryPage when a copy ends", () => {
       );
     }
     const user = userEvent.setup();
-    renderLibraryPageTree(<WithRealCart />);
+    renderTree(<WithRealCart />);
     await configLoaded();
     const es = await startCopy(user);
     act(() => {
@@ -341,22 +344,22 @@ describe("LibraryPage during a copy", () => {
   });
 
   it("Copy stays off from validate success until start has answered", async () => {
-    let answerStart = () => {};
+    const asked = vi.fn();
+    let answerStart!: () => void;
+    const held = new Promise<void>((resolve) => (answerStart = resolve));
     serve("on_success");
     server.use(
-      http.post(
-        "/api/copy/start",
-        () =>
-          new Promise((resolve) => {
-            answerStart = () => resolve(HttpResponse.json({ job_id: "job-1" }));
-          }),
-      ),
+      http.post("/api/copy/start", async () => {
+        asked();
+        await held;
+        return HttpResponse.json({ job_id: "job-1" });
+      }),
     );
     const user = userEvent.setup();
     renderPage();
     await configLoaded();
     await user.click(await copyButton());
-    await configLoaded();
+    await waitFor(() => expect(asked).toHaveBeenCalled());
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(await copyButton()).toBeDisabled();
     answerStart();
@@ -366,17 +369,16 @@ describe("LibraryPage during a copy", () => {
   // mame-curator-1234 (CR-09-6): a copy started while a dry run is out would
   // leave the dry run's window offering a second copy when it answers.
   it("Copy and Dry run stay off while a dry run is out", async () => {
-    let answerDryRun = () => {};
+    const asked = vi.fn();
+    let answerDryRun!: () => void;
+    const held = new Promise<void>((resolve) => (answerDryRun = resolve));
     serve("on_success");
     server.use(
-      http.post(
-        "/api/copy/dry-run",
-        () =>
-          new Promise((resolve) => {
-            answerDryRun = () =>
-              resolve(HttpResponse.json({}, { status: 500 }));
-          }),
-      ),
+      http.post("/api/copy/dry-run", async () => {
+        asked();
+        await held;
+        return HttpResponse.json({}, { status: 500 });
+      }),
     );
     const user = userEvent.setup();
     renderPage();
@@ -385,7 +387,8 @@ describe("LibraryPage during a copy", () => {
       name: strings.library.actions.dryRun,
     });
     await user.click(dryRun);
-    await waitFor(() => expect(dryRun).toBeDisabled());
+    await waitFor(() => expect(asked).toHaveBeenCalled());
+    expect(dryRun).toBeDisabled();
     expect(await copyButton()).toBeDisabled();
     answerDryRun();
     await waitFor(() => expect(dryRun).toBeEnabled());
@@ -448,7 +451,7 @@ describe("LibraryPage during a copy", () => {
 describe("LibraryPage when a copy is refused", () => {
   function renderCart(items: { shortName: string; chosenVariant?: string }[]) {
     const remove = vi.fn();
-    renderLibraryPageTree(
+    renderTree(
       <LibraryPage
         cart={{ ...makeFakeCart(), items, remove }}
         cartExpanded={false}
@@ -684,6 +687,9 @@ describe("LibraryPage when a copy is refused", () => {
       }),
     );
     await waitFor(() => expect(strategies.dryRun).toBeDefined());
+    // Copy stays off until the page has the dry run's answer.
+    const copy = await copyButton();
+    await waitFor(() => expect(copy).toBeEnabled());
     await startCopy(user);
 
     expect(strategies).toEqual({ dryRun: "APPEND", start: "APPEND" });

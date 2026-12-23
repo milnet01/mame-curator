@@ -100,8 +100,8 @@ describe("useGameGridFocus — findNextPending (P14 walkthrough)", () => {
     const { result } = renderHook(() =>
       useGameGridFocus(mockCards(6), reviewState, 5, mockVirtualizer()),
     );
-    // setActive to 1; findNextPending(2) still starts at 2.
-    act(() => result.current.setActive(1));
+    // A search from the active card would find 4.
+    act(() => result.current.setActive(4));
     expect(result.current.findNextPending(2)).toBe(2);
   });
 });
