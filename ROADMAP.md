@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: mame-curator=1294 -->
+<!-- ants-roadmap-id-high-water: mame-curator=1295 -->
 
 <!-- mame-roadmap-format: 1 -->
 
@@ -5823,6 +5823,17 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Kind: review-fix.
   Source: review-code-2026-12-07.
   Lanes: api, frontend, copy, media, updates, cli.
+
+- 📋 [mame-curator-1295] **Pin the start-up program that goes inside the Linux download.**
+  appimagetool 1.9.1 downloads type2-runtime's rolling `continuous` build
+  while it packs, and puts it in the AppImage unchecked (its
+  src/appimagetool_fetch_runtime.cpp). Fetch a dated type2-runtime release
+  instead, check its sha256, and pass it with --runtime-file. Found while
+  fixing the stopped v1.5.0 release build.
+  **Layman:** The Linux download includes a small helper that is fetched fresh at build time; fix it to one checked version.
+  Kind: security.
+  Source: release-1.5.0-2026-12-23.
+  Lanes: packaging, ci.
 
 ## Considered / under research (no target date)
 
