@@ -63,7 +63,6 @@ export function LibraryPage({
     copyLocked,
     copySession,
     layout,
-    theme,
     cards,
     total,
     hasMore,
@@ -72,7 +71,6 @@ export function LibraryPage({
     openedWinner,
     games,
     handleLayout,
-    handleTheme,
     handleTileSelect,
     clearFilters,
     handleBulkAdd,
@@ -155,8 +153,6 @@ export function LibraryPage({
           onWalkthroughChange={setWalkthrough}
           layout={layout}
           onLayoutChange={handleLayout}
-          theme={theme}
-          onThemeChange={handleTheme}
           onFewerOptions={() => changeView("simple")}
           viewButtonRef={viewButtonRef}
         />

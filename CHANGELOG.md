@@ -17,6 +17,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-23 Added — Make, import and share your own themes (mame-curator-1292)
+
+- **You can now make your own colour theme, or import one somebody shared.** Under Settings → Interface, save a starter file, change its colours in a text editor and import it. You try the theme on first, and your earlier colours come back after 60 seconds unless you keep it. The app warns you about words that would be hard to read. Help → "Themes and your own colours" explains each step and each colour.
+
+- **Settings → Interface now has the theme menu too.**
+
+- **Backups and snapshots include your themes.** A backup that holds a theme does not open in 1.5.1 or earlier.
+
+### 2026-12-23 Fixed — A damaged character in a setting is refused
+
+- **A setting holding half a character, for example from a damaged Backup file, is now refused.** Before, it was saved, and the app could then no longer show its settings.
+
 ### 2026-12-22 Fixed — Colours follow the app's theme (mame-curator-1292)
 
 - **Colours now follow the app's theme instead of the computer's light or dark setting.** The words on a red button are now black in Dark, Pac-Man and Street Fighter II, so they are readable whatever the computer is set to. In Neo Geo and Double Dragon, the words on ordinary buttons no longer fade away under the pointer. The warning about missing BIOS files before a copy is now in the normal text colour.

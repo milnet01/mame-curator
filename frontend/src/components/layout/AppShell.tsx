@@ -162,7 +162,7 @@ export function AppShell({
         id="main"
         tabIndex={-1}
         aria-label={strings.a11y.mainLandmark}
-        className="roomy:overflow-auto"
+        className="scroll-pb-[var(--theme-bar,0px)] pb-[var(--theme-bar,0px)] roomy:overflow-auto"
       >
         {children}
       </main>

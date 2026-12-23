@@ -1,9 +1,9 @@
 import { Link } from "react-router";
 import { LayoutSwitcher } from "@/components/library/LayoutSwitcher";
-import { ThemeSwitcher } from "@/components/library/ThemeSwitcher";
+import { ThemeChoice } from "@/components/library/ThemeChoice";
 import { Switch } from "@/components/ui/switch";
 import { strings } from "@/strings";
-import type { GameCard, LayoutName, ThemeName } from "@/api/types";
+import type { GameCard, LayoutName } from "@/api/types";
 
 interface LibraryFullHeaderProps {
   activeSession: string | null;
@@ -13,8 +13,6 @@ interface LibraryFullHeaderProps {
   onWalkthroughChange: (next: boolean) => void;
   layout: LayoutName;
   onLayoutChange: (next: LayoutName) => void;
-  theme: ThemeName;
-  onThemeChange: (next: ThemeName) => void;
   onFewerOptions: () => void;
   /** Takes focus when the page switches to this view. */
   viewButtonRef?: React.Ref<HTMLButtonElement>;
@@ -29,8 +27,6 @@ export function LibraryFullHeader({
   onWalkthroughChange,
   layout,
   onLayoutChange,
-  theme,
-  onThemeChange,
   onFewerOptions,
   viewButtonRef,
 }: LibraryFullHeaderProps) {
@@ -84,7 +80,7 @@ export function LibraryFullHeader({
         {strings.library.walkthroughToggle}
       </label>
       <LayoutSwitcher value={layout} onChange={onLayoutChange} />
-      <ThemeSwitcher value={theme} onChange={onThemeChange} />
+      <ThemeChoice />
     </header>
   );
 }

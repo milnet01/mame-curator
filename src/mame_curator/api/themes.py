@@ -101,11 +101,11 @@ class ThemeStore(BaseModel):
         wanted = name.casefold()
         return next((i for i, t in self.themes.items() if t.name.casefold() == wanted), None)
 
-    def with_theme(self, theme_id: str, theme: ThemeFile) -> ThemeStore:
-        """This store with ``theme`` in place of any with its id or name."""
-        same_name = self.id_of(theme.name)
-        kept = {i: t for i, t in self.themes.items() if i not in (theme_id, same_name)}
-        return ThemeStore(themes={**kept, theme_id: theme})
+    def with_themes(self, incoming: Mapping[str, ThemeFile]) -> ThemeStore:
+        """This store with ``incoming`` in place of any with their ids or names."""
+        names = {t.name.casefold() for t in incoming.values()}
+        kept = {i: t for i, t in self.themes.items() if t.name.casefold() not in names}
+        return ThemeStore(themes={**kept, **incoming})
 
 
 # ---- The file ---------------------------------------------------------------
@@ -288,17 +288,22 @@ def store_entries(raw: object) -> dict[str, Any]:
 
 
 def theme_from_entry(theme_id: str, data: object) -> ThemeFile:
-    """One ``themes.json`` entry, checked as an import is, its id included."""
+    """One ``themes.json`` entry, held to an import's rules; a refusal names it."""
     if not _THEME_ID_RE.fullmatch(theme_id):
         raise ThemeInvalidError(f"{_shown(theme_id)} is not a theme id.")
-    return theme_from_data(data)
+    try:
+        return theme_from_data(data)
+    except ThemeInvalidError as exc:
+        name = data.get("name") if isinstance(data, dict) else None
+        raise ThemeInvalidError(f"theme {theme_id} ({_shown(name)}): {exc.detail}") from exc
 
 
 def load_themes(path: Path) -> ThemeStore:
     """The stored themes; none when the file is missing, unreadable or invalid.
 
-    A bad file, or a bad entry in a good one, logs a WARNING and is left on
-    disk as it is.
+    A bad file, or a bad entry in a good one, logs a WARNING. Loading leaves
+    the file as it is; the next save writes only what loaded, and snapshots
+    the old file first.
     """
     try:
         entries = store_entries(json.loads(path.read_bytes().decode("utf-8")))
@@ -312,7 +317,7 @@ def load_themes(path: Path) -> ThemeStore:
         try:
             themes[theme_id] = theme_from_entry(theme_id, data)
         except ThemeInvalidError as exc:
-            logger.warning("theme %r skipped: %s", theme_id, exc.detail)
+            logger.warning("skipped: %s", exc.detail)
     return ThemeStore(themes=themes)
 
 

@@ -190,9 +190,9 @@ Rules for the bar:
 
 - It carries `data-theme="light"` and sets its own background and text from it. The page's inline colours do not reach inside, so it stays black on white, focus outline included.
 - It is a labelled, non-modal dialog above everything else, so the user can visit other pages while it is open. It scrolls inside itself when text is large.
-- Focus moves to **Go back** when it opens, and returns to the control that started it when it closes. Escape inside the bar goes back. The countdown is announced at the start and at 20 seconds, not every second.
+- Focus moves to **Go back** when it opens, and returns to the control that started it when it closes, or to the page itself when that control has gone. Escape inside the bar goes back. The countdown is announced at the start and at 20 seconds, not every second.
 - Time running out, Go back, or reloading the page all restore the saved theme. Starting another preview restarts the bar with that theme.
-- **Keep** stops the clock. For an import it saves the theme, then saves the choice. If the theme save fails, the saved theme comes back. If only the choice save fails, the page shows the choice the server still holds; when the import replaced the theme in use, that is its new version. Either way the error shows on the page.
+- **Keep** stops the clock. Go back still works while it saves, and puts the earlier choice back. A theme deleted in the meantime cannot be kept, and the bar says so. For an import it saves the theme, then saves the choice. If the theme save fails, the saved theme comes back. If only the choice save fails, the page shows the choice the server still holds; when the import replaced the theme in use, that is its new version. Either way the error shows on the page.
 
 ### 4.7 Backup and snapshots
 

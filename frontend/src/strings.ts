@@ -7,11 +7,16 @@
  * site keeps working unchanged. Leaves `strings.ts` itself as a stable
  * import target for future i18n work: a future `strings.<lang>.ts` swap
  * touches only the catalogue modules, which are `strings_internal.ts`,
- * `strings_guide.ts` and `strings_guide_settings.ts`.
+ * `strings_guide.ts`, `strings_guide_settings.ts` and `strings_themes.ts`.
  */
 import { guideStrings } from "./strings_guide";
 import { strings as catalogue } from "./strings_internal";
+import { themeStrings } from "./strings_themes";
 
-export const strings = { ...catalogue, guide: guideStrings };
+export const strings = {
+  ...catalogue,
+  guide: guideStrings,
+  themeFiles: themeStrings,
+};
 
 export { type FeaturedTile, type FeaturedTileQuery } from "./strings_internal";

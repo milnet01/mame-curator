@@ -69,6 +69,24 @@ def test_import_replaces_the_same_id_or_name_and_leaves_the_rest(client: Any) ->
     assert _themes(client) == {by_id: "Renamed", new_id: "BY NAME", other: "Other"}
 
 
+def test_a_choice_that_is_not_text_is_refused(client: Any, config_file: Path) -> None:
+    """JSON can carry half a character, which no reply could then send back."""
+    before = config_file.read_bytes()
+    bundle = _export(client)
+    bundle["config"]["ui"]["custom_theme"] = chr(0xD800)
+    patch = {"ui": {"custom_theme": chr(0xD800)}}
+    for method, path, body in (
+        ("PATCH", "/api/config", patch),
+        ("POST", "/api/config/import", bundle),
+    ):
+        # json.dumps writes it as an escape; the client's own encoder cannot.
+        sent = {"content": json.dumps(body), "headers": {"content-type": "application/json"}}
+        reply = client.request(method, path, **sent)
+        assert reply.status_code == 422, reply.text
+        assert reply.json()["code"] == "config_invalid"
+    assert config_file.read_bytes() == before
+
+
 def test_a_backup_from_before_themes_leaves_them(client: Any, config_file: Path) -> None:
     old = _export(client)
     del old["config"]["ui"]["custom_theme"]
@@ -80,16 +98,19 @@ def test_a_backup_from_before_themes_leaves_them(client: Any, config_file: Path)
 
 
 @pytest.mark.parametrize(
-    "themes",
+    ("themes", "says"),
     [
-        {},
-        {"themes": []},
-        {"themes": {"../../x": STARTER}},
-        {"themes": {"0123456789abcdef": {**STARTER, "corner_radius": 99}}},
+        ({}, "no themes object"),
+        ({"themes": []}, "no themes object"),
+        ({"themes": {"../../x": STARTER}}, "'../../x' is not a theme id"),
+        (
+            {"themes": {"0123456789abcdef": {**STARTER, "corner_radius": 99}}},
+            "theme 0123456789abcdef ('My theme'): corner_radius: 99 does not fit",
+        ),
     ],
 )
 def test_an_invalid_theme_refuses_the_whole_backup(
-    client: Any, config_file: Path, themes: dict[str, Any]
+    client: Any, config_file: Path, themes: dict[str, Any], says: str
 ) -> None:
     _import(client)
     bundle = _export(client)
@@ -101,7 +122,7 @@ def test_an_invalid_theme_refuses_the_whole_backup(
 
     assert reply.status_code == 422
     assert reply.json()["code"] == "config_invalid"
-    assert "invalid themes" in reply.json()["detail"]
+    assert f"invalid themes: {says}" in reply.json()["detail"]
     assert _files(config_file.parent) == before
 
 

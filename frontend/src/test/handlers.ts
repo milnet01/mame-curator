@@ -59,6 +59,9 @@ export const baseHandlers: Parameters<typeof setupServer> = [
     }),
   ),
   http.get("/api/help/index", () => HttpResponse.json({ topics: [] })),
+  // mame-curator-1292: the theme menu lists the user's imported themes in the
+  // Library and in Settings; default to none.
+  http.get("/api/themes", () => HttpResponse.json({ themes: [] })),
   // mame-curator-1158: every useCopySession asks on mount whether a copy is
   // still in flight; default to "none". Reconnect tests override it.
   http.get("/api/copy/current", () => HttpResponse.json(null)),

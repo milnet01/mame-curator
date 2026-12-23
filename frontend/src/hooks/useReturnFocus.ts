@@ -1,5 +1,7 @@
 import { useCallback, useState } from "react";
 
+import { returnFocus } from "@/lib/returnFocus";
+
 /**
  * mame-curator-1204: remember what had focus when a dialog opened, so it can
  * be given focus back when the dialog closes.
@@ -23,13 +25,7 @@ export function useReturnFocus(open: boolean) {
   }
 
   const focusOpener = useCallback(
-    (fallback?: HTMLElement | null) => {
-      const target =
-        opener instanceof HTMLElement && opener.isConnected
-          ? opener
-          : (fallback ?? null);
-      target?.focus();
-    },
+    (fallback?: HTMLElement | null) => returnFocus(opener, fallback),
     [opener],
   );
 

@@ -466,7 +466,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # Bumped 2026-12-07 (review-code security fixes): a network path is checked first. 1491 → 1492.
 # Bumped 2026-12-22 (mame-curator-1291): activity-log failures after the work is done. 1492 → 1496.
 # Bumped 2026-12-23 (mame-curator-1292 slice 2): theme files, routes, backup. 1496 → 1527.
-EXPECTED_PYTEST_DECLARATIONS = 1527
+# Bumped 2026-12-23 (mame-curator-1292 slices 3 and 4): unsendable text, theme help. 1527 → 1531.
+EXPECTED_PYTEST_DECLARATIONS = 1531
 # Bumped 2026-05-17 (P14 chunk 7): +3 vitest declarations for the new
 # frontend/src/hooks/__tests__/useReviewState.test.tsx (optimistic
 # update + rollback + clear). 289 → 292.
@@ -701,7 +702,8 @@ EXPECTED_PYTEST_DECLARATIONS = 1527
 # Bumped 2026-12-07 (mame-curator-1257): a reference-file save refreshes the page. 890 → 891.
 # Bumped 2026-12-22 (mame-curator-1144): the guide names missing files. 891 → 897.
 # Bumped 2026-12-22 (mame-curator-1292 slice 1): colours follow the theme. 897 → 901.
-EXPECTED_VITEST_DECLARATIONS = 901
+# Bumped 2026-12-23 (mame-curator-1292 slice 3): importing and trying on themes. 901 → 929.
+EXPECTED_VITEST_DECLARATIONS = 929
 
 # Match both ``def test_…`` and ``async def test_…`` so async tests can't
 # be silently dropped by a typo'd import without firing this guard.

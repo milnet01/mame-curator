@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic_core import PydanticSerializationError
 
 from mame_curator.api.schemas_games import NOTE_MAX_CHARS
 from mame_curator.filter.config import FilterConfig, drop_repeats
@@ -200,6 +201,16 @@ class AppConfig(BaseModel):
     ui: UiConfig = UiConfig()
     updates: UpdatesConfig = UpdatesConfig()
     fs: FsConfig = FsConfig()
+
+    @model_validator(mode="after")
+    def _can_be_sent_back(self) -> AppConfig:
+        # JSON can carry half a character (a lone surrogate). Saved, it would
+        # fail every later reply that holds the config (mame-curator-1292).
+        try:
+            self.model_dump_json()
+        except PydanticSerializationError as exc:
+            raise ValueError("a setting holds a character that cannot be saved") from exc
+        return self
 
 
 class AppConfigPatch(BaseModel):

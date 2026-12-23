@@ -251,6 +251,8 @@ Drawers (`AlternativesDrawer`) and modals (`DryRunModal`, `CopyModal`, `Confirma
 
 Six palettes per design §8.5: `dark` (default), `light`, `double_dragon`, `pacman`, `sf2`, `neogeo`. Each is a `@theme` block in `index.css` keyed on a `data-theme="…"` attribute on `<html>`. `ThemeSwitcher` toggles the attribute; CSS variables propagate to every shadcn primitive automatically. Implementation rule: a theme adds **only** color variables — no per-theme assets, no per-theme JS, no per-theme component variants. Inter font (system fallback) across all themes.
 
+Imported themes come on top of these: `ThemeProvider` sets their colours on `<html>` over the `dark` or `light` palette they name as their base. Settings → Interface has the theme choice too. See `mame-curator-1292-importable-themes.md` §4.5 and §4.6.
+
 ## Tests to write first (TDD)
 
 Per `frontend/src/components/**/__tests__/*.test.tsx` and `frontend/e2e/*.spec.ts`. **MSW** mocks the API for all Vitest tests; **Playwright** runs against the real backend (started by the test harness with a fixtures-only `config.yaml`).

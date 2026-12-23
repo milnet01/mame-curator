@@ -11,8 +11,8 @@ import {
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createAppQueryClient } from "@/lib/queryClient";
 import { toast } from "sonner";
-import { Toaster } from "@/components/ui/sonner";
 import { AppShell } from "@/components/layout/AppShell";
+import { AppToaster } from "@/components/layout/AppToaster";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
 import { ErrorBoundary } from "@/components/layout/ErrorBoundary";
 import { LoadingStatus } from "@/components/layout/LoadingStatus";
@@ -54,7 +54,7 @@ import {
   useUpdatesRefresh,
 } from "@/hooks/useUpdates";
 import { strings } from "@/strings";
-import type { ConfigExportBundle, ThemeName } from "@/api/types";
+import type { ConfigExportBundle } from "@/api/types";
 import { ApiError } from "@/api/client";
 
 const LibraryPage = lazy(
@@ -118,17 +118,6 @@ const PALETTE_ITEMS: CmdKItem[] = PAGES.map((page) => ({
   label: page.goTo,
   value: `nav:${page.path}`,
 }));
-
-/**
- * Map a project theme to a Sonner theme variant. Sonner only knows
- * `light` / `dark` / `system`; the four arcade palettes (double_dragon,
- * pacman, sf2, neogeo) are all dark-flavoured so they map to `dark`.
- */
-function sonnerThemeFor(theme: ThemeName | undefined): "light" | "dark" {
-  if (theme === "light") return "light";
-  // Unloaded settings: dark, as ThemeProvider's fallback and design § 8 are.
-  return "dark";
-}
 
 // FP11 § B8: thin route containers own the data-fetching hooks so the
 // route shell stays pure JSX. Each container reads its hook(s), threads
@@ -537,10 +526,8 @@ export function ShellWithPalette() {
     }
   };
 
-  const theme = config.data?.ui.theme;
-
   return (
-    <ThemeProvider theme={theme ?? "dark"}>
+    <ThemeProvider>
       <AppShell
         cartCount={cart.items.length}
         onCmdK={() => setPaletteOpen(true)}
@@ -608,7 +595,7 @@ export function ShellWithPalette() {
       </ErrorBoundary>
 
       <ErrorBoundary>
-        <Toaster theme={sonnerThemeFor(theme)} />
+        <AppToaster />
         <UpdateStartupToast
           enabled={config.data?.updates.check_on_startup ?? false}
         />

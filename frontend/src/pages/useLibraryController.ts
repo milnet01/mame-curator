@@ -22,7 +22,7 @@ import { useSetupCheck } from "@/hooks/useSetupCheck";
 import { toastApiError } from "@/lib/apiErrorToast";
 import { sessionYearRange } from "@/lib/yearRange";
 import { strings } from "@/strings";
-import type { GameCard, LayoutName, Session, ThemeName } from "@/api/types";
+import type { GameCard, LayoutName, Session } from "@/api/types";
 import {
   DEFAULT_FILTERS,
   filtersForGuideSelection,
@@ -84,7 +84,6 @@ export function useLibraryController(cart: UseCartResult) {
   const copy = useLibraryCopy(cart, config);
 
   const layout = (config.data?.ui.layout ?? "masonry") as LayoutName;
-  const theme = (config.data?.ui.theme ?? "dark") as ThemeName;
   const activeSession = sessions.data?.active ?? null;
 
   const openedWinner = useMemo<GameCard | null>(
@@ -97,9 +96,6 @@ export function useLibraryController(cart: UseCartResult) {
 
   const handleLayout = (next: LayoutName) => {
     patch.mutate({ ui: { layout: next } });
-  };
-  const handleTheme = (next: ThemeName) => {
-    patch.mutate({ ui: { theme: next } });
   };
 
   // FP24-LL: toggling a tile off must NOT wipe non-tile-driven filter
@@ -181,7 +177,6 @@ export function useLibraryController(cart: UseCartResult) {
     launch,
     setupCheck,
     layout,
-    theme,
     cards,
     total,
     hasMore,
@@ -190,7 +185,6 @@ export function useLibraryController(cart: UseCartResult) {
     openedWinner,
     games,
     handleLayout,
-    handleTheme,
     handleTileSelect,
     clearFilters,
     handleBulkAdd,

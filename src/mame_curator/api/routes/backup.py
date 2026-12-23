@@ -107,13 +107,11 @@ def _with_backup_themes(saved: ThemeStore, raw: object) -> ThemeStore:
 
     Each keeps its own id, so the backup's ``ui.custom_theme`` still finds it.
     """
-    store = saved
     try:
-        for theme_id, data in store_entries(raw).items():
-            store = store.with_theme(theme_id, theme_from_entry(theme_id, data))
+        incoming = {i: theme_from_entry(i, data) for i, data in store_entries(raw).items()}
     except (ValueError, ThemeInvalidError) as exc:
         raise ConfigError(f"config import: invalid themes: {exc}") from exc
-    return store
+    return saved.with_themes(incoming)
 
 
 def _check_bundle(bundle: ConfigExportBundle, world: WorldState) -> _Bundle:

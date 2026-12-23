@@ -411,6 +411,7 @@ media:
 
 ui:
   theme: dark                 # dark | light | double_dragon | pacman | sf2 | neogeo
+  custom_theme: null          # an imported theme's id; theme is then its base
   layout: masonry             # masonry | list | covers
   default_sort: name          # name | year | manufacturer | rating
   show_alternatives_indicator: true
@@ -535,6 +536,7 @@ Sections: Paths, Filters, Picker, UI (theme + layout + sort), Updates, Media (ca
   - `sf2` — Street Fighter II's deep blue + crimson accent.
   - `neogeo` — Neo-Geo's red + black + chrome aesthetic.
   - Themes are pure CSS variable swaps; no asset weight per theme.
+  - A user can import a theme of their own from a file of named colours, tried on before it is kept (`docs/specs/mame-curator-1292-importable-themes.md`).
 - Tailwind v4 `@theme` directive for theme variables.
 - shadcn/ui primitives: `Card`, `Sheet`, `Dialog`, `Toast`, `Progress`, `Tabs`, `Accordion`, `Switch`, `Slider`, `Command` (Cmd-K palette), `Tooltip`, `AlertDialog` (for confirmations).
 - Typography: Inter (system fallback). Generous spacing. Subtle card elevation.

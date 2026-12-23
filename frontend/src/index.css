@@ -201,6 +201,8 @@
     @apply border-border;
   }
   html {
+    /* Set while a theme is being tried on: the height of its bar. */
+    scroll-padding-bottom: var(--theme-bar, 0px);
     /* FP11 § H1: dropped 'Inter' from the stack — the spec § 305
        forbids remote stylesheets and the project doesn't ship Inter
        as a bundled @font-face, so referencing it was misleading

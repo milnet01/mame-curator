@@ -1,18 +1,36 @@
-import type { ThemeName } from "@/api/types";
+import { ThemeColorSchema, type ThemeFile, type ThemeName } from "@/api/types";
+
+/** What the page is drawn in: a built-in by name, or an imported theme. */
+export type ShownTheme = ThemeName | ThemeFile;
+
+const IMPORTED_PROPERTIES = [
+  ...ThemeColorSchema.options.map((color) => `--${color}`),
+  "--radius",
+];
+
+/** The built-in theme an imported one builds on; a built-in's own name. */
+export function baseOf(theme: ShownTheme): ThemeName {
+  return typeof theme === "string" ? theme : theme.base;
+}
 
 /**
  * Mutates `<html data-theme>` so the matching `[data-theme]` block in
- * `index.css` cascades to every shadcn primitive.
+ * `index.css` cascades to every shadcn primitive. An imported theme's colours
+ * go on top of that, as properties of `<html>` itself.
  *
- * Lives in its own module rather than alongside `ThemeSwitcher` so
- * importing the helper doesn't trip eslint's
- * `react-refresh/only-export-components` rule (component files must
- * only export components for Fast Refresh to work). Single writer:
- * the only caller is `ThemeProvider`, which mirrors `useConfig`'s
- * `ui.theme` value into the DOM. `ThemeSwitcher`'s click handler
- * dispatches `onChange` and lets the provider apply the change so
- * the DOM mutation happens once, not twice.
+ * The properties are removed one by one: `applyTextSize` keeps the text size
+ * in the same `style` attribute. Single writer: the only caller is
+ * `ThemeProvider`.
  */
-export function applyTheme(theme: ThemeName) {
-  document.documentElement.setAttribute("data-theme", theme);
+export function applyTheme(theme: ShownTheme) {
+  const root = document.documentElement;
+  root.setAttribute("data-theme", baseOf(theme));
+  if (typeof theme === "string") {
+    for (const name of IMPORTED_PROPERTIES) root.style.removeProperty(name);
+    return;
+  }
+  for (const color of ThemeColorSchema.options) {
+    root.style.setProperty(`--${color}`, theme.colors[color]);
+  }
+  root.style.setProperty("--radius", `${theme.corner_radius / 16}rem`);
 }

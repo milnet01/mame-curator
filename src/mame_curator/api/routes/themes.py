@@ -93,7 +93,7 @@ async def save_theme(body: ThemeImport, request: Request) -> SavedTheme:
                     "Delete one first."
                 )
             theme_id = secrets.token_hex(8)
-        _swap_themes(request, world, world.themes.with_theme(theme_id, theme))
+        _swap_themes(request, world, world.themes.with_themes({theme_id: theme}))
         return _saved(theme_id, theme)
 
 

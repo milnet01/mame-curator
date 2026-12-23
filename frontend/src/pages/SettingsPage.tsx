@@ -14,6 +14,7 @@ import { PickerTab } from "@/components/settings/PickerTab";
 import { PrefSelect } from "@/components/settings/PrefSelect";
 import { PrefSwitch } from "@/components/settings/PrefSwitch";
 import { SnapshotsTab } from "@/components/settings/SnapshotsTab";
+import { ThemeSection } from "@/components/settings/ThemeSection";
 import {
   UpdatesTab,
   type UpdateActions,
@@ -339,6 +340,7 @@ export function SettingsPage({
         </TabsContent>
 
         <TabsContent value="ui" className="flex flex-col gap-2">
+          <ThemeSection />
           <PrefSwitch
             id="ui-show-alternatives"
             label={strings.settings.uiLabels.show_alternatives_indicator}
