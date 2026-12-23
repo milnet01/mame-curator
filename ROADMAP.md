@@ -2896,7 +2896,7 @@ P14 (per-game review state).
   Source: user-2026-12-03.
   Lanes: frontend, api.
 
-- 🚧 [mame-curator-1292] **Let people make their own themes and import them.**
+- ✅ [mame-curator-1292] **Let people make their own themes and import them.**
   User decisions 2026-12-22: a theme is a data file of named colours plus
   corner roundness, never CSS, fonts or pictures. The first version is
   file-based: save a starter file, edit it, import it, with a Help page as
