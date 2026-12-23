@@ -15,7 +15,10 @@ import { toastApiError } from "./apiErrorToast";
 export function createAppQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
-      queries: { retry: 1 },
+      // "always": the server is on this computer, so requests must not wait
+      // for the browser to think it is online.
+      queries: { retry: 1, networkMode: "always" },
+      mutations: { networkMode: "always" },
     },
     // A query marked `meta: { silent: true }` owns its own failure display
     // (mame-curator-1010: the startup update check shows nothing on failure).

@@ -703,7 +703,8 @@ EXPECTED_PYTEST_DECLARATIONS = 1531
 # Bumped 2026-12-22 (mame-curator-1144): the guide names missing files. 891 → 897.
 # Bumped 2026-12-22 (mame-curator-1292 slice 1): colours follow the theme. 897 → 901.
 # Bumped 2026-12-23 (mame-curator-1292 slice 3): importing and trying on themes. 901 → 929.
-EXPECTED_VITEST_DECLARATIONS = 929
+# Bumped 2026-12-23 (offline requests): the app works without internet. 929 → 930.
+EXPECTED_VITEST_DECLARATIONS = 930
 
 # Match both ``def test_…`` and ``async def test_…`` so async tests can't
 # be silently dropped by a typo'd import without firing this guard.

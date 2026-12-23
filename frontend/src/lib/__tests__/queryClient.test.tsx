@@ -1,8 +1,13 @@
 import type { ReactNode } from "react";
 
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
-import { QueryClientProvider, useQuery } from "@tanstack/react-query";
+import {
+  onlineManager,
+  QueryClientProvider,
+  useMutation,
+  useQuery,
+} from "@tanstack/react-query";
 
 vi.mock("sonner", () => ({
   toast: { error: vi.fn() },
@@ -97,5 +102,27 @@ describe("createAppQueryClient", () => {
     // Symmetry with the first test: pin the once-per-failure contract so a
     // regression that re-emits the toast on each retry/refetch tick is caught.
     expect(vi.mocked(toast.error)).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("without an internet connection", () => {
+  afterEach(() => onlineManager.setOnline(true));
+
+  it("still reads from and saves to the server, which is on this computer", async () => {
+    onlineManager.setOnline(false);
+    const qc = createAppQueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={qc}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(
+      () => ({
+        read: useQuery({ queryKey: ["offline"], queryFn: () => "read" }),
+        save: useMutation({ mutationFn: () => Promise.resolve("saved") }),
+      }),
+      { wrapper },
+    );
+    result.current.save.mutate();
+    await waitFor(() => expect(result.current.read.data).toBe("read"));
+    await waitFor(() => expect(result.current.save.data).toBe("saved"));
   });
 });
