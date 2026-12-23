@@ -29,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **A setting holding half a character, for example from a damaged Backup file, is now refused.** Before, it was saved, and the app could then no longer show its settings.
 
+### 2026-12-23 Fixed — Help pages are easier to read
+
+- **Help pages and release notes now show headings, bullets and numbered steps.** Before, everything looked like plain text. In a narrow window or with large text, the topic list now sits above the page, so no words are cut off.
+
 ### 2026-12-22 Fixed — Colours follow the app's theme (mame-curator-1292)
 
 - **Colours now follow the app's theme instead of the computer's light or dark setting.** The words on a red button are now black in Dark, Pac-Man and Street Fighter II, so they are readable whatever the computer is set to. In Neo Geo and Double Dragon, the words on ordinary buttons no longer fade away under the pointer. The warning about missing BIOS files before a copy is now in the normal text colour.

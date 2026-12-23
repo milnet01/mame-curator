@@ -64,7 +64,7 @@ export function ReleaseNotesDialog({
           </DialogTitle>
         </DialogHeader>
         <div
-          className="prose prose-sm max-w-none dark:prose-invert"
+          className="rendered-markdown text-sm"
           dangerouslySetInnerHTML={{ __html: html }}
         />
       </DialogContent>

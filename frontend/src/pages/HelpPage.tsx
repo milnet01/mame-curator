@@ -146,8 +146,12 @@ export function HelpPage({
   }
 
   return (
-    <section className="grid grid-cols-[16rem_1fr] gap-4 p-4">
-      <aside aria-label={strings.a11y.helpTopicsLandmark}>
+    // Side by side where both fit, by text size as well as window width.
+    <section className="flex flex-wrap gap-4 p-4">
+      <aside
+        aria-label={strings.a11y.helpTopicsLandmark}
+        className="flex-[1_1_16rem]"
+      >
         <h1 className="mb-3 text-2xl font-semibold">
           {strings.help.pageTitle}
         </h1>
@@ -177,7 +181,7 @@ export function HelpPage({
 
       <article
         aria-label={strings.a11y.helpContentLandmark}
-        className="prose prose-sm max-w-none dark:prose-invert"
+        className="rendered-markdown min-w-0 flex-[999_1_20rem]"
       >
         {topicError ? (
           <RouteLoadError
