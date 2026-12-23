@@ -2865,6 +2865,11 @@ P14 (per-game review state).
   (165 of those are parents; most are hacks, homebrew or bootlegs). The DAT
   is Logiqx XML with cloneof, romof, isbios and driver status, and no genre.
   The official DATs are in dats/ of github.com/libretro/FBNeo.
+  Waiting-on: user (four choices in the draft spec, 2026-12-23). Building
+  goes ahead on the recommended answers: hacks, bootlegs and homemade games
+  are shown; FBNeo starts with a copy of the MAME filter choices; a copy also
+  brings a clone's parent game, which split sets need; the first-run wizard
+  still asks for MAME, and FBNeo is added in Settings.
   **Layman:** FBNeo is another arcade emulator that runs some games MAME does not, or runs them better; the app should be able to sort and copy an FBNeo collection too.
   Kind: feature.
   Source: user-request-2026-11-16.
