@@ -20,6 +20,7 @@ import pytest
 from mame_curator.api.schemas import UiConfig
 from mame_curator.api.schemas_copy import JobEvent, JobState
 from mame_curator.api.schemas_games import Badge
+from mame_curator.api.themes import COLOR_NAMES, ThemeFile
 from mame_curator.copy.types import AppendDecisionKind, ConflictStrategy, CopyReportStatus
 from mame_curator.filter.review_state import ReviewStateValue
 from mame_curator.media.sources import Kind
@@ -43,6 +44,8 @@ PAIRS: dict[str, Any] = {
     "JobEventNameSchema": _field(JobEvent, "event"),
     "JobStateSchema": JobState,
     "ThemeNameSchema": _field(UiConfig, "theme"),
+    "ThemeBaseSchema": _field(ThemeFile, "base"),
+    "ThemeColorSchema": COLOR_NAMES,
     "LayoutNameSchema": _field(UiConfig, "layout"),
     "SortKeySchema": _field(UiConfig, "default_sort"),
     "CartClearOnCopySchema": _field(UiConfig, "cart_clear_on_copy"),

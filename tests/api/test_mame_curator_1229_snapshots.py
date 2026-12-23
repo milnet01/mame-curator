@@ -84,6 +84,7 @@ def test_update_snapshot_covers_every_user_file(app_started: Any) -> None:
         "notes.json",
         "state.yaml",
         "pictures.json",
+        "themes.json",
     }
 
 

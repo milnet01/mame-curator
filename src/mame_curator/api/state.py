@@ -18,6 +18,7 @@ from mame_curator.api.fs import compose_allowlist
 from mame_curator.api.notes import load_notes_or_set_aside
 from mame_curator.api.pictures import PictureChoices, load_pictures, pictures_path
 from mame_curator.api.schemas import AppConfig, FsAllowedRoot, merge_picker_into_filters
+from mame_curator.api.themes import ThemeStore, load_themes, themes_path
 from mame_curator.filter import (
     FilterContext,
     FilterError,
@@ -70,6 +71,8 @@ class WorldState(BaseModel):
     notes: dict[str, str]
     # mame-curator-1146: the picture each game shows, from data/pictures.json.
     pictures: PictureChoices = PictureChoices()
+    # mame-curator-1292: the themes the user imported, from data/themes.json.
+    themes: ThemeStore = ThemeStore()
     allowed_roots: tuple[FsAllowedRoot, ...]
     data_dir: Path
     # DS02 G2: `name -> sum(rom.size)`, built once, so a request sums sizes
@@ -317,6 +320,7 @@ def build_world(config_path: Path) -> WorldState:
     data_dir = data_dir_for(config_path)
     notes = load_notes_or_set_aside(data_dir / "notes.json")
     pictures = load_pictures(pictures_path(data_dir))
+    themes = load_themes(themes_path(data_dir))
     review_state = load_review_state(data_dir / "state.yaml")
 
     filter_result = run_filter(machines, ctx, config.filters, overrides, sessions)
@@ -337,6 +341,7 @@ def build_world(config_path: Path) -> WorldState:
         filter_result=filter_result,
         notes=notes,
         pictures=pictures,
+        themes=themes,
         allowed_roots=allowed_roots,
         data_dir=data_dir,
         bytes_by_machine=_compute_bytes_by_machine(machines),
@@ -412,6 +417,7 @@ def replace_world(
     sessions: Sessions | None = None,
     notes: Mapping[str, str] | None = None,
     pictures: PictureChoices | None = None,
+    themes: ThemeStore | None = None,
     review_state: ReviewState | None = None,
     ctx: FilterContext | None = None,
     rerun_filter: bool = False,
@@ -482,6 +488,7 @@ def replace_world(
         filter_result=filter_result,
         notes=new_notes,
         pictures=pictures if pictures is not None else base.pictures,
+        themes=themes if themes is not None else base.themes,
         allowed_roots=allowed_roots,
         data_dir=base.data_dir,
         # DS02 G2: machines are immutable post-parse, so the precomputed

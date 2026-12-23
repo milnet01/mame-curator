@@ -46,8 +46,9 @@ def user_files(config_path: Path, data_dir: Path) -> dict[str, Path]:
     The one list that restore, an update's rollback and a backup import use
     (mame-curator-1229); a caller that leaves one out says why.
     """
-    # Imported here: pictures.py imports this module.
+    # Imported here: both modules import this one.
     from mame_curator.api.pictures import pictures_path
+    from mame_curator.api.themes import themes_path
 
     parent = config_path.parent
     return {
@@ -57,6 +58,7 @@ def user_files(config_path: Path, data_dir: Path) -> dict[str, Path]:
         "notes.json": data_dir / "notes.json",
         "state.yaml": data_dir / "state.yaml",
         "pictures.json": pictures_path(data_dir),
+        "themes.json": themes_path(data_dir),
     }
 
 

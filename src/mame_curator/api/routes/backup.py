@@ -4,6 +4,9 @@ mame-curator-1146 §4.7: a backup holds the picture choices under
 ``pictures`` only when there are some, so a backup without choices still
 opens in an older release. Importing one without them clears the choices;
 the snapshot taken first keeps them.
+
+mame-curator-1292 §4.7: imported themes travel under ``themes`` the same way,
+but an import adds or replaces the ones it holds and leaves the rest.
 """
 
 from __future__ import annotations
@@ -16,7 +19,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ValidationError
 
-from mame_curator.api.errors import ConfigError, SessionNameInvalidError
+from mame_curator.api.errors import ConfigError, SessionNameInvalidError, ThemeInvalidError
 from mame_curator.api.persist import (
     restore_snapshot,
     snapshot_files,
@@ -37,6 +40,7 @@ from mame_curator.api.schemas import (
     ConfigExportBundle,
 )
 from mame_curator.api.state import WorldState, normalise_raw_config, replace_world
+from mame_curator.api.themes import ThemeStore, store_entries, theme_from_entry
 from mame_curator.filter import Overrides, Sessions
 
 router = APIRouter()
@@ -44,10 +48,12 @@ router = APIRouter()
 
 @router.post("/api/config/export", response_model=ConfigExportBundle)
 def export_config(world: WorldState = Depends(get_world)) -> JSONResponse:
-    """The whole setup; ``pictures`` only when a choice exists (1146 §4.7)."""
+    """The whole setup; ``pictures`` and ``themes`` only when there are some."""
     extra: dict[str, Any] = {}
     if world.pictures.pictures:
         extra["pictures"] = world.pictures.model_dump(mode="json")
+    if world.themes.themes:
+        extra["themes"] = world.themes.model_dump(mode="json")
     bundle = ConfigExportBundle(
         config=world.config.model_dump(mode="json"),
         overrides={"overrides": dict(world.overrides.entries)},
@@ -55,7 +61,7 @@ def export_config(world: WorldState = Depends(get_world)) -> JSONResponse:
         notes=dict(world.notes),
         **extra,
     )
-    # exclude_unset drops only an unset `pictures`; exclude_none would also
+    # exclude_unset drops only what `extra` left out; exclude_none would also
     # drop the nulls inside `config`, which the backup holds.
     return JSONResponse(bundle.model_dump(mode="json", exclude_unset=True))
 
@@ -92,6 +98,22 @@ class _Bundle:
     sessions: Sessions
     notes: dict[str, str]
     pictures: PictureChoices
+    # None: the backup holds no themes, so the saved ones stay as they are.
+    themes: ThemeStore | None
+
+
+def _with_backup_themes(saved: ThemeStore, raw: object) -> ThemeStore:
+    """``saved`` with a backup's themes added, or 422 naming the bad one.
+
+    Each keeps its own id, so the backup's ``ui.custom_theme`` still finds it.
+    """
+    store = saved
+    try:
+        for theme_id, data in store_entries(raw).items():
+            store = store.with_theme(theme_id, theme_from_entry(theme_id, data))
+    except (ValueError, ThemeInvalidError) as exc:
+        raise ConfigError(f"config import: invalid themes: {exc}") from exc
+    return store
 
 
 def _check_bundle(bundle: ConfigExportBundle, world: WorldState) -> _Bundle:
@@ -110,6 +132,7 @@ def _check_bundle(bundle: ConfigExportBundle, world: WorldState) -> _Bundle:
     new_sessions = _validated(Sessions, bundle.sessions, "sessions")
     # Absent means no choices (1146 §4.7).
     pictures = _validated(PictureChoices, bundle.pictures or {}, "pictures")
+    themes = None if bundle.themes is None else _with_backup_themes(world.themes, bundle.themes)
 
     # FP09 A3: R11 (POST /api/sessions) enforces `SESSION_NAME_RE`; R19's
     # import path was bypassing it, so a malicious bundle could write a
@@ -124,13 +147,13 @@ def _check_bundle(bundle: ConfigExportBundle, world: WorldState) -> _Bundle:
     path_errs = import_path_errors(new_config, world.config)
     if path_errs:
         raise ConfigError("config import: invalid paths", fields=path_errs)
-    return _Bundle(new_config, new_overrides, new_sessions, dict(bundle.notes), pictures)
+    return _Bundle(new_config, new_overrides, new_sessions, dict(bundle.notes), pictures, themes)
 
 
 def _write_bundle(world: WorldState, new: _Bundle) -> None:
     """Snapshot every target, then write each; a failure puts them back.
 
-    Each write is atomic but the five together are not. A crash between
+    Each write is atomic but together they are not. A crash between
     writes leaves a mixed set, and that snapshot, listed in Settings, is the
     way back.
     """
@@ -151,6 +174,8 @@ def _write_bundle(world: WorldState, new: _Bundle) -> None:
         write_json_atomic(targets["notes.json"], new.notes)
         if new.pictures.pictures or pictures_file.exists():
             write_json_atomic(pictures_file, new.pictures.model_dump(mode="json"))
+        if new.themes is not None:
+            write_json_atomic(targets["themes.json"], new.themes.model_dump(mode="json"))
     except OSError:
         restore_snapshot(snapshots_dir, undo_id, targets)
         raise
@@ -174,6 +199,7 @@ async def import_config(
             sessions=new.sessions,
             notes=new.notes,
             pictures=new.pictures,
+            themes=new.themes,
             rerun_filter=True,
         )
         return await swap_in_and_reply(request, new_world)

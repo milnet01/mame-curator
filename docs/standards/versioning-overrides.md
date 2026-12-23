@@ -28,7 +28,9 @@ bump, unless the release migrates the old form for them.
    what an earlier release wrote. The candidates are every path found by
    `grep -rnE 'data_dir / "|config_path\.parent / "' src/mame_curator`. The
    Settings → Backup export file counts too: `/api/config/import` reads a
-   `ConfigExportBundle` a user may have kept. So does the cart the web page
+   `ConfigExportBundle` a user may have kept. So does a theme file, which
+   people keep and share (`parse_theme` in `src/mame_curator/api/themes.py`):
+   a release still accepts every file an earlier one did. So does the cart the web page
    keeps in browser storage (`CART_STORAGE_KEY` in
    `frontend/src/hooks/useCart.ts`). Other browser-stored settings are not
    surfaces.

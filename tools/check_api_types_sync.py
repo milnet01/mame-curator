@@ -48,6 +48,9 @@ PYTHON_SOURCES = (
     # mame-curator-1146: the picture choice and its routes' wire models.
     "src/mame_curator/api/pictures.py",
     "src/mame_curator/api/schemas_pictures.py",
+    # mame-curator-1292: imported themes and their routes' wire models.
+    "src/mame_curator/api/themes.py",
+    "src/mame_curator/api/schemas_themes.py",
     "src/mame_curator/api/errors.py",
     "src/mame_curator/copy/types.py",
     "src/mame_curator/parser/models.py",

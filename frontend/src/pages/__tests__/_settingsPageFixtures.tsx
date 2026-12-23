@@ -91,6 +91,7 @@ export const config: AppConfigResponse = {
   },
   ui: {
     theme: "dark",
+    custom_theme: null,
     layout: "masonry",
     default_sort: "name",
     show_alternatives_indicator: true,

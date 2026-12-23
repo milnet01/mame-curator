@@ -974,6 +974,8 @@ export const strings = {
       snapshot_not_found: "No configuration snapshot with that ID.",
       snapshot_unusable:
         "That saved copy of your settings could not be used, so it was not restored. Your current settings are unchanged. Try a different one.",
+      theme_invalid: "That theme file could not be used. Nothing was changed.",
+      theme_not_found: "That theme is no longer saved.",
       help_topic_not_found: "That help topic is unavailable.",
       media_kind_invalid: "That media kind is not supported.",
       media_source_unknown:

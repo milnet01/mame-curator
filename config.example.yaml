@@ -55,6 +55,7 @@ media:
 
 ui:
   theme: dark                 # dark | light | double_dragon | pacman | sf2 | neogeo
+  custom_theme: null          # set by the app when you choose a theme you imported
   layout: masonry             # masonry | list | covers
   default_sort: name          # name | year | manufacturer | rating
   show_alternatives_indicator: true

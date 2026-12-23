@@ -552,6 +552,7 @@ class MediaConfig(BaseModel):
 
 class UiConfig(BaseModel):
     theme: Literal["dark", "light", "double_dragon", "pacman", "sf2", "neogeo"] = "dark"
+    custom_theme: str | None = None   # an imported theme's id; `theme` is then its base
     layout: Literal["masonry", "list", "covers", "grouped"] = "masonry"
     default_sort: Literal["name", "year", "manufacturer", "rating"] = "name"
     show_alternatives_indicator: bool = True

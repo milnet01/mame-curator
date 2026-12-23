@@ -46,6 +46,7 @@ from mame_curator.api.state import (
     replace_world,
     retry_setup,
 )
+from mame_curator.api.themes import load_themes
 from mame_curator.filter import (
     FilterError,
     load_overrides,
@@ -341,6 +342,7 @@ async def restore_config_snapshot(
             new_notes = load_notes_or_set_aside(targets["notes.json"])
             new_review_state = load_review_state(targets["state.yaml"])
             new_pictures = load_pictures(targets["pictures.json"])
+            new_themes = load_themes(targets["themes.json"])
         except (ConfigError, FilterError, OSError, ValueError) as exc:
             # Otherwise the next save would write the old config over the
             # restored files around it (mame-curator-1145 INV-16). This is also
@@ -356,6 +358,7 @@ async def restore_config_snapshot(
             notes=new_notes,
             review_state=new_review_state,
             pictures=new_pictures,
+            themes=new_themes,
             rerun_filter=True,
         )
         return await swap_in_and_reply(request, new_world)

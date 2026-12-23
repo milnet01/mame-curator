@@ -271,6 +271,20 @@ class RomFileNotFoundError(ApiException):
     status_code = 404
 
 
+class ThemeInvalidError(ApiException):
+    """422 — a theme file breaks a rule; ``detail`` says what to fix."""
+
+    code = "theme_invalid"
+    status_code = 422
+
+
+class ThemeNotFoundError(ApiException):
+    """404 — theme id unknown."""
+
+    code = "theme_not_found"
+    status_code = 404
+
+
 class CrossSiteBlockedError(ApiException):
     """403 — a browser request from another site, or via a rebound hostname.
 

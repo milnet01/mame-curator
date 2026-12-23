@@ -164,6 +164,10 @@ class SourceSecret(BaseModel):
 class UiConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     theme: Literal["dark", "light", "double_dragon", "pacman", "sf2", "neogeo"] = "dark"
+    # mame-curator-1292: the id of an imported theme. Its own key, because an
+    # older release refuses a `theme` outside its list but drops an unknown
+    # key; `theme` then holds the imported theme's base.
+    custom_theme: str | None = None
     layout: Literal["masonry", "list", "covers"] = "masonry"
     default_sort: Literal["name", "year", "manufacturer", "rating"] = "name"
     show_alternatives_indicator: bool = True
@@ -273,6 +277,9 @@ class ConfigExportBundle(BaseModel):
     # mame-curator-1146 §4.7: the whole pictures.json object; absent when the
     # user has made no choice, so such a backup still opens in older releases.
     pictures: dict[str, Any] | None = None
+    # mame-curator-1292 §4.7: the whole themes.json object; absent when the
+    # user has imported none.
+    themes: dict[str, Any] | None = None
 
 
 class AppConfigResponse(BaseModel):

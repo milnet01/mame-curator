@@ -165,6 +165,64 @@ export interface SourceSecret {
 export type ThemeName =
   "dark" | "light" | "double_dragon" | "pacman" | "sf2" | "neogeo";
 
+export type ThemeBase = "dark" | "light";
+
+/** Every colour of a theme, named as in `index.css`. */
+export type ThemeColor =
+  | "background"
+  | "foreground"
+  | "card"
+  | "card-foreground"
+  | "popover"
+  | "popover-foreground"
+  | "primary"
+  | "primary-foreground"
+  | "secondary"
+  | "secondary-foreground"
+  | "muted"
+  | "muted-foreground"
+  | "accent"
+  | "accent-foreground"
+  | "destructive"
+  | "destructive-foreground"
+  | "border"
+  | "input"
+  | "ring";
+
+export interface ThemeFile {
+  format: 1;
+  name: string;
+  base: ThemeBase;
+  corner_radius: number;
+  colors: Record<ThemeColor, string>;
+}
+
+export interface ThemeImport {
+  text: string;
+}
+
+export interface ThemeWarning {
+  text: ThemeColor;
+  on: ThemeColor;
+  ratio: number;
+}
+
+export interface ThemeCheck {
+  theme: ThemeFile;
+  warnings: ThemeWarning[];
+  replaces: boolean;
+}
+
+export interface SavedTheme {
+  id: string;
+  theme: ThemeFile;
+  warnings: ThemeWarning[];
+}
+
+export interface ThemesListing {
+  themes: SavedTheme[];
+}
+
 export type LayoutName = "masonry" | "list" | "covers";
 
 export type SortKey = "name" | "year" | "manufacturer" | "rating";
@@ -175,6 +233,8 @@ export type CartClearOnCopy = "always" | "on_success" | "never";
 
 export interface UiConfig {
   theme: ThemeName;
+  /** The id of the imported theme in use; `theme` is then its base. */
+  custom_theme: string | null;
   layout: LayoutName;
   default_sort: SortKey;
   show_alternatives_indicator: boolean;
@@ -424,6 +484,7 @@ export interface ConfigExportBundle {
   sessions: Record<string, unknown>;
   notes: Record<string, string>;
   pictures?: Record<string, unknown>;
+  themes?: Record<string, unknown>;
 }
 
 // === Copy job ==============================================================

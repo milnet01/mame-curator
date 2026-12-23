@@ -64,6 +64,7 @@ keep routing precedence over the catch-all.
 It bundles the parsed DAT (`machines`), the listxml joins (`cloneof_map`,
 `bios_chain`, `chd_required`), the `FilterContext` + `FilterResult`,
 curation state (`overrides`, `sessions`, `review_state`, `notes`), the
+chosen `pictures` and imported `themes`, the
 composed `allowed_roots`, the resolved `config` + `config_path` +
 `data_dir`, the DS02 precomputed `bytes_by_machine` map, and the
 `setup_required` flag (default `False`) that records whether the DAT was
@@ -143,7 +144,8 @@ lock-guarded routes are:
 `POST`/`DELETE /api/overrides`, `POST`/`DELETE /api/sessions`,
 `POST /api/sessions/{name}/activate`, `POST /api/sessions/_deactivate`,
 `PUT /api/games/{name}/notes`, `POST /api/state` /
-`DELETE /api/state/{short_name}`, and `POST /api/updates/ini/apply`
+`DELETE /api/state/{short_name}`, `POST /api/themes`,
+`DELETE /api/themes/{id}`, and `POST /api/updates/ini/apply`
 (mame-curator-1010), which also holds `app.state.ini_lock` so it never runs
 beside an INI preview.
 
@@ -203,6 +205,8 @@ class vars). `install_handlers` registers three handlers:
 | `OverrideRejectedError` | `override_rejected` | 422 |
 | `SessionNotFoundError` | `session_not_found` | 404 |
 | `SessionNameInvalidError` | `session_name_invalid` | 422 |
+| `ThemeInvalidError` | `theme_invalid` | 422 |
+| `ThemeNotFoundError` | `theme_not_found` | 404 |
 | `HelpTopicNotFoundError` | `help_topic_not_found` | 404 |
 | `MediaKindInvalidError` | `media_kind_invalid` | 400 |
 | `MediaUpstreamNotFoundError` | `media_upstream_not_found` | 404 |
@@ -241,6 +245,11 @@ Routers are aggregated in `routes/__init__.py` and mounted by `create_app`.
 | GET | `/api/games/{name}/picture/candidates?further=false` | `PictureCandidates` | |
 | PUT | `/api/games/{name}/picture` | `PictureChoiceView` | ✓ |
 | DELETE | `/api/games/{name}/picture` | `PictureChoiceView` | ✓ |
+| GET | `/api/themes` | `ThemesListing` | |
+| GET | `/api/themes/starter` | the starter theme file, as an attachment | |
+| POST | `/api/themes/check` | `ThemeCheck` | |
+| POST | `/api/themes` | `SavedTheme` | ✓ |
+| DELETE | `/api/themes/{id}` | `ThemesListing` | ✓ |
 | GET | `/api/library/facets` | `LibraryFacets` | |
 | GET | `/api/languages` (`routes/languages.py`) | `LanguageChoices` | |
 | GET | `/api/stats` | `Stats` | |
@@ -297,6 +306,14 @@ The three picture routes live in `routes/pictures.py`; their contract is
 source in `chain_for(kind)` (else 422 `media_source_unknown`) and fetches
 nothing. The choice is stored in `data/pictures.json` (`api/pictures.py`),
 loaded into `WorldState.pictures`, and carried on `GameCard.picture`.
+
+The theme routes live in `routes/themes.py`; their contract is
+`docs/specs/mame-curator-1292-importable-themes.md` §4.2 to §4.4.
+`api/themes.py` checks every theme, whether imported, read from
+`data/themes.json` or carried by a backup. A refusal's `detail` says what to
+fix in the file, so the page shows it instead of the `byCode` line. The theme in
+use is `ui.custom_theme`, with `ui.theme` holding its base; an id with no theme
+is not an error.
 
 `GET /api/languages` lists each language languages.ini names, in its
 spelling, with the number of games it lists for it: most games first, ties
@@ -536,13 +553,14 @@ does unless its caller asks otherwise:
   read is left out of what its snapshot covers, so restoring it leaves the
   live file alone (mame-curator-1229).
 - The restore route's targets are `config.yaml`, `overrides.yaml`,
-  `sessions.yaml`, `data/notes.json`, `data/state.yaml` and
-  `data/pictures.json` (mame-curator-1146), keyed by bare name. They are
+  `sessions.yaml`, `data/notes.json`, `data/state.yaml`,
+  `data/pictures.json` (mame-curator-1146) and `data/themes.json`
+  (mame-curator-1292), keyed by bare name. They are
   `persist.user_files`, the one list an update's rollback snapshot and the
   import also use; the import leaves out `state.yaml`, since a backup holds
   no review marks (mame-curator-1229). A snapshot
-  taken before 1146 does not cover `pictures.json`, so it is left alone. The
-  route first snapshots the current state of all six, so a restore can
+  taken before a file joined the list does not cover it, so that file is left
+  alone. The route first snapshots the current state of them all, so a restore can
   be undone. It then reloads each into the world, review state included,
   so an update snapshot restores whole and the next review write cannot
   save stale state over the restored file (mame-curator-1010 §4.3 step 2).
@@ -559,7 +577,9 @@ does unless its caller asks otherwise:
   bundle (invalid → `ConfigError` 422). The bundle holds `pictures`, the whole
   `pictures.json` object, only when a choice exists; an import without it
   clears the choices, and `pictures.json` is among the snapshotted targets
-  (mame-curator-1146 §4.7). `picker:` in a bundle's config folds
+  (mame-curator-1146 §4.7). It holds `themes` the same way, but an import adds
+  or replaces the themes it carries, by id or name, and leaves the others
+  (mame-curator-1292 §4.7). `picker:` in a bundle's config folds
   into `filters:`, and keys this version does not know are dropped and
   logged, as `load_app_config` does (`normalise_raw_config`, mame-curator-1229). A NUL path is `path_invalid` and a
   bundle newly naming one folder for games and destination is `same_folder`
@@ -735,7 +755,8 @@ references deleted bundle hashes.
   serialise the result; they do not reimplement it.
 - Request/response **schema field details** — each lives in
   `api/schemas*.py` (`schemas.py`, `schemas_copy.py`, `schemas_fs.py`,
-  `schemas_games.py`, `schemas_overrides.py`, `schemas_setup.py`); this
+  `schemas_games.py`, `schemas_overrides.py`, `schemas_setup.py`,
+  `schemas_themes.py`); this
   spec pins the route → response-model wiring and the error contract, not
   every field.
 - Server launch / uvicorn lifecycle and the `serve` entrypoint — see

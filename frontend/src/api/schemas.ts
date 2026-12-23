@@ -222,6 +222,66 @@ export const ThemeNameSchema = z.enum([
   "neogeo",
 ]);
 
+export const ThemeBaseSchema = z.enum(["dark", "light"]);
+
+export const ThemeColorSchema = z.enum([
+  "background",
+  "foreground",
+  "card",
+  "card-foreground",
+  "popover",
+  "popover-foreground",
+  "primary",
+  "primary-foreground",
+  "secondary",
+  "secondary-foreground",
+  "muted",
+  "muted-foreground",
+  "accent",
+  "accent-foreground",
+  "destructive",
+  "destructive-foreground",
+  "border",
+  "input",
+  "ring",
+]);
+
+export const ThemeFileSchema = z
+  .object({
+    format: z.literal(1),
+    name: z.string(),
+    base: ThemeBaseSchema,
+    corner_radius: z.number().int(),
+    colors: z.record(ThemeColorSchema, z.string()),
+  })
+  .strict();
+
+export const ThemeImportSchema = z.object({ text: z.string() }).strict();
+
+export const ThemeWarningSchema = z
+  .object({ text: ThemeColorSchema, on: ThemeColorSchema, ratio: z.number() })
+  .strict();
+
+export const ThemeCheckSchema = z
+  .object({
+    theme: ThemeFileSchema,
+    warnings: z.array(ThemeWarningSchema),
+    replaces: z.boolean(),
+  })
+  .strict();
+
+export const SavedThemeSchema = z
+  .object({
+    id: z.string(),
+    theme: ThemeFileSchema,
+    warnings: z.array(ThemeWarningSchema),
+  })
+  .strict();
+
+export const ThemesListingSchema = z
+  .object({ themes: z.array(SavedThemeSchema) })
+  .strict();
+
 export const LayoutNameSchema = z.enum(["masonry", "list", "covers"]);
 
 export const SortKeySchema = z.enum(["name", "year", "manufacturer", "rating"]);
@@ -239,6 +299,7 @@ export const CartClearOnCopySchema = z.enum(["always", "on_success", "never"]);
 export const UiConfigSchema = z
   .object({
     theme: ThemeNameSchema,
+    custom_theme: z.string().nullable().default(null),
     layout: LayoutNameSchema,
     default_sort: SortKeySchema,
     show_alternatives_indicator: z.boolean(),
@@ -513,6 +574,8 @@ export const ConfigExportBundleSchema = z
     notes: z.record(z.string(), z.string()),
     // mame-curator-1146: absent when the user has chosen no picture.
     pictures: z.record(z.string(), z.unknown()).optional(),
+    // mame-curator-1292: absent when the user has imported no theme.
+    themes: z.record(z.string(), z.unknown()).optional(),
   })
   .strict();
 
