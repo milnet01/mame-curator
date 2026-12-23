@@ -51,13 +51,14 @@ async function saveAs(user: ReturnType<typeof userEvent.setup>, name: string) {
   await user.click(screen.getByRole("button", { name: /^save$/i }));
 }
 
-function renderPage() {
+function renderPage(initialState?: unknown) {
   return renderLibraryPageTree(
     <LibraryPage
       cart={makeFakeCart()}
       cartExpanded={false}
       onCartExpandedChange={() => {}}
     />,
+    { initialState },
   );
 }
 
@@ -108,6 +109,23 @@ describe("LibraryPage: saving a session", () => {
     await saveAs(user, "everything");
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({ include_year_range: null });
+  });
+
+  // mame-curator-1294: the server matches a session's genres as patterns.
+  it("saves a main type from the guide with a pattern for its kinds", async () => {
+    const user = userEvent.setup();
+    const sent = serveSessions();
+    server.use(
+      http.get("/api/games", () => HttpResponse.json(makeGamesPage([pacman]))),
+      ...libraryPageBaseHandlers(),
+    );
+    renderPage({ guideSelection: { kind: "genre", genre: "Shooter" } });
+    await screen.findByTestId("library-grid");
+    await saveAs(user, "shooters");
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({
+      include_genres: ["Shooter", "Shooter / *"],
+    });
   });
 
   it("saves even when settings have not loaded", async () => {

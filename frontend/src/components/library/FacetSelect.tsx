@@ -26,6 +26,10 @@ export function FacetSelect({
 }) {
   if (options.length === 0) return null;
   const ANY = "__any__";
+  // mame-curator-1294: a value from elsewhere, such as the guide's main type,
+  // may not be listed. Without its own line the box would look empty.
+  const listed =
+    value === null || options.includes(value) ? options : [value, ...options];
   return (
     <div className="flex flex-col gap-1">
       <Label htmlFor={id}>{label}</Label>
@@ -46,7 +50,7 @@ export function FacetSelect({
           <SelectItem value={ANY}>
             {strings.library.filters.anyOption}
           </SelectItem>
-          {options.map((o) => (
+          {listed.map((o) => (
             <SelectItem key={o} value={o}>
               {o}
             </SelectItem>

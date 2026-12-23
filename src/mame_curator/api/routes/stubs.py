@@ -93,16 +93,20 @@ def _probe_dat(path: Path, world: WorldState) -> SetupPathStatus:
     return base.model_copy(update={"dat_parses": parses})
 
 
-def _probe_ref(path: Path | None) -> SetupReferenceStatus:
-    if path is None:
-        return SetupReferenceStatus(path="", exists=False)
-    return SetupReferenceStatus(path=str(path), exists=path.exists())
+def _probe_ref(path: Path | None, *, loaded: bool | None = None) -> SetupReferenceStatus:
+    """``loaded`` None: the world keeps nothing from this file, so answer ``exists``."""
+    exists = path is not None and path.exists()
+    return SetupReferenceStatus(
+        path="" if path is None else str(path),
+        exists=exists,
+        loaded=exists if loaded is None else loaded,
+    )
 
 
 @router.get("/api/setup/check", response_model=SetupCheck)
 def setup_check(world: WorldState = Depends(get_world)) -> SetupCheck:
     p = world.config.paths
-    listxml_status = _probe_ref(p.listxml)
+    ctx = world.ctx
     cloneof_map_size = len(world.cloneof_map)
     retroarch_configured = p.retroarch is not None and p.retroarch_core is not None
     return SetupCheck(
@@ -113,12 +117,12 @@ def setup_check(world: WorldState = Depends(get_world)) -> SetupCheck:
             dest_roms=_probe_path(p.dest_roms, kind="dir", writable=True),
         ),
         reference_files=SetupReferenceFiles(
-            catver=_probe_ref(p.catver),
-            languages=_probe_ref(p.languages),
-            bestgames=_probe_ref(p.bestgames),
-            mature=_probe_ref(p.mature),
+            catver=_probe_ref(p.catver, loaded=bool(ctx.category)),
+            languages=_probe_ref(p.languages, loaded=bool(ctx.languages)),
+            bestgames=_probe_ref(p.bestgames, loaded=bool(ctx.bestgames_tier)),
+            mature=_probe_ref(p.mature, loaded=bool(ctx.mature)),
             series=_probe_ref(p.series),
-            listxml=listxml_status,
+            listxml=_probe_ref(p.listxml, loaded=bool(world.bios_chain or world.cloneof_map)),
         ),
         cloneof_map_size=cloneof_map_size,
         listxml_build=world.listxml_build,

@@ -62,9 +62,9 @@ export const guideStrings = {
       "The MAME listxml file is missing or could not be read. Without it, every version of a game counts as a separate game, and games that do not work may be included. It is not the game list you chose in setup: MAME makes this file, and Help says how.",
     addListxml: "Add the MAME listxml file",
     lists:
-      "Some free reference files are missing. They tell the app each game's type, languages and ratings, and which games are for adults. Without them, some choices may find nothing, and adult games may be included.",
+      "Some free reference files are missing or could not be read. They tell the app each game's type, languages and ratings, and which games are for adults. Without them, some choices may find nothing, and adult games may be included.",
     languages:
-      "The free reference file that lists each game's languages is missing, so there are none to choose from yet.",
+      "The free reference file that lists each game's languages is missing or could not be read, so there are none to choose from yet.",
     getLists: "Get the reference files",
     startsOver:
       "Opening Settings ends the guide. Choose Start here to begin it again.",
@@ -83,6 +83,9 @@ export const guideStrings = {
   chooseType: {
     heading: "Which type?",
     none: "No game types are available.",
+    others: "Machines that are not arcade games:",
+    kindHeading: (type: string) => `Which kind of ${type}?`,
+    every: (type: string) => `Every kind of ${type}`,
   },
   /** mame-curator-1216: leave out boards that hold several games. */
   compilations: {

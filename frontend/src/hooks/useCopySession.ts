@@ -134,14 +134,17 @@ export function useCopySession() {
           case "bios_warning":
             return {
               ...prev,
-              // mame-curator-1110: the server sends {name, kind}
+              // mame-curator-1110: the server sends {name, kind, count}
               // (api/jobs.py JobManager.start), never a message.
               warnings: [
                 ...prev.warnings,
-                strings.copy.biosWarning(
-                  String(msg.payload.name ?? "?"),
-                  String(msg.payload.kind ?? "unknown"),
-                ),
+                // One event for each kind of problem: the first game and how many.
+                Number(msg.payload.count ?? 1) > 1
+                  ? strings.copy.biosUnknownFor(Number(msg.payload.count))
+                  : strings.copy.biosWarning(
+                      String(msg.payload.name ?? "?"),
+                      String(msg.payload.kind ?? "unknown"),
+                    ),
               ],
             };
           case "job_finished":

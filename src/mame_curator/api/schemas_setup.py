@@ -36,9 +36,17 @@ class SetupPaths(BaseModel):
 
 
 class SetupReferenceStatus(BaseModel):
+    """One reference file: is it there, and does the app hold its data?
+
+    ``loaded`` stays true when the file moves after it was read
+    (mame-curator-1294). Nothing is kept from series.ini, so there it repeats
+    ``exists``.
+    """
+
     model_config = ConfigDict(frozen=True, extra="forbid")
     path: str
     exists: bool
+    loaded: bool
 
 
 class SetupReferenceFiles(BaseModel):

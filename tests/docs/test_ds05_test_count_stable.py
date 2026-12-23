@@ -470,7 +470,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # Bumped 2026-12-23 (mame-curator-1293): a free port when the usual one is taken. 1531 → 1540.
 # Bumped 2026-12-23 (mame-curator-1291, 1295): launchers and release builds. 1540 → 1552.
 # Bumped 2026-12-23 (mame-curator-1291): the rest of the 2026-12-07 review. 1552 → 1662.
-EXPECTED_PYTEST_DECLARATIONS = 1662
+# Bumped 2026-12-23 (mame-curator-1294): the setup and guide rough edges. 1662 → 1667.
+EXPECTED_PYTEST_DECLARATIONS = 1667
 # Bumped 2026-05-17 (P14 chunk 7): +3 vitest declarations for the new
 # frontend/src/hooks/__tests__/useReviewState.test.tsx (optimistic
 # update + rollback + clear). 289 → 292.
@@ -708,7 +709,8 @@ EXPECTED_PYTEST_DECLARATIONS = 1662
 # Bumped 2026-12-23 (mame-curator-1292 slice 3): importing and trying on themes. 901 → 929.
 # Bumped 2026-12-23 (offline requests): the app works without internet. 929 → 930.
 # Bumped 2026-12-23 (mame-curator-1291): the rest of the 2026-12-07 review. 930 → 992.
-EXPECTED_VITEST_DECLARATIONS = 992
+# Bumped 2026-12-23 (mame-curator-1294): the setup and guide rough edges. 992 → 1008.
+EXPECTED_VITEST_DECLARATIONS = 1008
 
 # Match both ``def test_…`` and ``async def test_…`` so async tests can't
 # be silently dropped by a typo'd import without firing this guard.

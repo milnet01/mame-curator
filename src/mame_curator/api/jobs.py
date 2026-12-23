@@ -222,7 +222,11 @@ class JobManager:
     def _emit_start_events(
         self, job: Job, bios_warnings: tuple[BIOSResolutionWarning, ...]
     ) -> None:
-        """Emit `job_started`, then one `bios_warning` per BIOS problem."""
+        """Emit `job_started`, then one `bios_warning` for each kind of BIOS problem.
+
+        mame-curator-1294: it names the first game and counts them all. With no
+        listxml that is every game, and one event each was thousands of lines.
+        """
         # FP24-A: payload keys files_total/bytes_total match the typed
         # JobStartedPayload contract (schemas.py JobStatus + frontend
         # api/types.ts). Drifted total_files/total_bytes left the
@@ -239,11 +243,14 @@ class JobManager:
                 ts=job.started_at,
             )
         )
+        by_kind: dict[str, list[str]] = {}
         for warn in bios_warnings:
+            by_kind.setdefault(warn.kind, []).append(warn.name)
+        for kind, names in by_kind.items():
             self._emit(
                 JobEvent(
                     event="bios_warning",
-                    payload={"name": warn.name, "kind": warn.kind},
+                    payload={"name": names[0], "kind": kind, "count": len(names)},
                     ts=job.started_at,
                 )
             )
