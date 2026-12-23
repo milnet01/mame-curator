@@ -31,9 +31,9 @@ The Rule of Three: **extract a helper on the third call-site, not the first or s
 | Path-traversal protection: reject any user-supplied path that resolves outside the configured roots | Unit tests with adversarial inputs (`../../etc/passwd`, symlink chains) |
 | Subprocess: never `shell=True` with interpolated input | `bandit` rule B602 in CI |
 | Bandit suppressions (`# nosec BNNN`) require an inline comment naming the threat model and why it doesn't apply. Bare `# nosec` is forbidden | code review |
-| Network: validate URL schemes (only `http`/`https`), pin TLS, set explicit timeouts | `httpx` with `timeout=` mandatory; CI grep blocks bare `requests.get` |
-| Dependencies: pinned versions, audited weekly | `uv lock` committed; `pip-audit` + `npm audit` in CI weekly |
-| No `eval`, `exec`, `pickle.loads` of untrusted data | `bandit` + grep gate in CI |
+| Network: validate URL schemes (only `http`/`https`), pin TLS, set explicit timeouts | `httpx` with `timeout=` mandatory; `bandit` rule B113 in CI |
+| Dependencies: pinned versions, audited weekly | `uv.lock` + `package-lock.json` committed; the audit is not in CI yet (§ 8) |
+| No `eval`, `exec`, `pickle.loads` of untrusted data | `bandit` rules B307, B102 and B301 in CI |
 | File operations: prefer `pathlib.Path` over string paths; never use `os.path.join` with user input without resolution | Code review |
 | All file writes use atomic-write pattern (write to `.tmp`, rename) where corruption matters | Code review on `copy/` and `media/` modules |
 
@@ -69,7 +69,7 @@ The Rule of Three: **extract a helper on the third call-site, not the first or s
 - **State management:** local `useState` first, `useReducer` for complex local state, `zustand` only when state is shared across non-adjacent components. No Redux.
 - **Data fetching:** `@tanstack/react-query` for all backend calls. No raw `fetch` in components.
 - **Error boundaries** at major surface boundaries (route, modal, drawer).
-- **Accessibility:** every interactive element keyboard-reachable; ARIA labels on icon-only buttons; `axe-core` test in CI for the main pages.
+- **Accessibility:** every interactive element keyboard-reachable; ARIA labels on icon-only buttons. Checked by tests written per component and by review; no automatic accessibility scan runs.
 - **No inline styles** beyond one-off positional tweaks. Tailwind classes via `className`. Reusable patterns extracted into shadcn primitives.
 - **No emojis as functional UI** (decorative only); use proper icons (`lucide-react`).
 - **Use shadcn `Switch` for binary preferences, not `Checkbox`.** Mac-style on/off switches are clearer for "this setting is on or off" semantics. Reserve `Checkbox` for cases where checkbox semantics genuinely fit — multi-selecting items in a list, "I have read the terms" affirmations.
@@ -101,7 +101,7 @@ The Rule of Three: **extract a helper on the third call-site, not the first or s
   - **Unit:** pure functions, fast, no I/O. Default tier.
   - **Integration:** modules + filesystem in `tmp_path`. Slower but representative.
   - **API smoke:** FastAPI `TestClient` hitting every route.
-  - **E2E:** one Playwright happy-path test only — full stack from browser to disk.
+  - **E2E:** Playwright, full stack from browser to disk, for what the simulated browser (jsdom) cannot show.
 - **Property-based tests** (`hypothesis`) for the rule chain — assert determinism and override-correctness.
 - **No tests against live network.** Mock with `respx` (for `httpx`) or use recorded fixtures.
 - **Snapshot tests** for the curated-set output: a hand-picked fixture DAT (~30 machines), expected JSON checked into `tests/snapshots/`, regenerated only intentionally.
@@ -146,8 +146,8 @@ Spec template (kept short — it is documentation, not prose):
 ## 8. Dependencies and tooling
 
 - **Pinned and locked.** `uv.lock` (Python) and `package-lock.json` (frontend) are committed. CI fails if they drift.
-- **Phase-staged dependency declaration.** Runtime deps for not-yet-implemented phases live in `[project.optional-dependencies].<feature>` (e.g. `api = ["fastapi", ...]`) until the importing code ships. Promote to `[project.dependencies]` in the same commit as the first `import` of the package. Rationale: declaring deps before any `import` confuses dependency-audit tools, surfaces deprecation warnings against unused code, and inflates fresh-install footprint for users who only need an early-phase subcommand. The exception is anything imported by Phase 0 tooling itself (test/lint/type/security), which lives in `[project.optional-dependencies].dev`.
-- **No deprecated APIs.** Pre-commit + CI run a deprecation scanner. If a dep announces deprecation, file an issue tagged `deprecation` with the migration deadline.
+- **Phase-staged dependency declaration.** Runtime deps for not-yet-implemented phases live in `[project.optional-dependencies].<feature>` (e.g. `api = ["fastapi", ...]`) until the importing code ships. Promote to `[project.dependencies]` in the same commit as the first `import` of the package. Rationale: declaring deps before any `import` confuses dependency-audit tools, surfaces deprecation warnings against unused code, and inflates fresh-install footprint for users who only need an early-phase subcommand. The exception is anything imported by Phase 0 tooling itself (test/lint/type/security), which lives in the `dev` group of `[dependency-groups]`.
+- **No deprecated APIs.** Enforced by code review; no tool scans for them. If a dep announces deprecation, file an issue tagged `deprecation` with the migration deadline.
 - **Weekly automated dep audit.** `pip-audit` + `npm audit` + Dependabot. (Scheduled for the Phase 9 polish pass — see §12; not enforced in CI yet.)
 - **Tooling stack (locked):**
   - **uv** — Python project + dependency management.
@@ -155,7 +155,7 @@ Spec template (kept short — it is documentation, not prose):
   - **mypy (strict)** — Python type checker. Astral's Ty was considered but not yet 1.0; revisit when it stabilizes. The migration is a tooling swap (config in `pyproject.toml`), not a code change.
   - **pytest** + `pytest-cov` + `hypothesis` + `respx`.
   - **Vite** + **React 19** + **TypeScript** + **Tailwind v4** + **shadcn/ui**.
-  - **Vitest** + `@testing-library/react` + **Playwright** (one E2E).
+  - **Vitest** + `@testing-library/react` + **Playwright** (browser tests).
   - **pre-commit** hooks: per commit, `ruff check`, `ruff format`, `mypy`, `bandit`, `gitleaks`, `pytest -q -x` (fast subset) and the API type-sync check; at push, the machine-wide hook's secret scan over the pushed commits, then `local-CI.sh` (the full CI mirror, which is where frontend `eslint`/`prettier` run) with uncommitted edits refused. Source of truth: `.pre-commit-config.yaml` per commit, `.ants/gate.conf` at push.
 - **No lock-pinning to bleeding-edge zero-x releases** unless the feature is essential. Pin to the most recent stable.
 - **Latest stable by default — for features *and* security.** Every dependency — Python runtime + dev, frontend runtime + dev, GitHub Actions + runner images, pre-commit hooks, container bases — tracks the **most recent stable release**. This is a standing rule, not a per-need reaction: security fixes and features both ride the latest version, so the project never sits on a release carrying a known CVE or a superseded API. Reinforces (and makes project-enforceable) global rules 5 / 5a–5c. Bump on a cadence — at each release-cycle start, and whenever you open a manifest (`pyproject.toml`, `frontend/package.json`, `.github/workflows/*`, `.pre-commit-config.yaml`) for any other reason: run `uv sync --upgrade` / `npm outdated` on the way past and take what's safe.
@@ -195,7 +195,7 @@ Spec template (kept short — it is documentation, not prose):
 
 - **Modules at the top of a file:** `import`s in PEP-8 groups (stdlib, third-party, local), `__all__` if applicable, constants, types, classes, public functions, private functions (prefixed `_`).
 - **No forward references inside a file.** Functions are defined before they're called within the same file. Type-only forward refs (`from __future__ import annotations`) are fine.
-- **Module dependency graph is acyclic.** `parser/` does not import `filter/`. `filter/` does not import `api/`. CI enforces with `import-linter`.
+- **Module dependency graph is acyclic.** `parser/` does not import `filter/`. `filter/` does not import `api/`. Enforced by code review.
 - **Layer order, top to bottom:**
   - `parser/` — pure, no deps on other internal modules.
   - `filter/` — depends on `parser/`.
@@ -212,9 +212,9 @@ Spec template (kept short — it is documentation, not prose):
 - **Semantic versioning** (`MAJOR.MINOR.PATCH`). v0.x.y while pre-release.
 - **Branches:** `main` is always green. Feature work may land directly on `main` under the solo-dev default; projects opting in via `CODEOWNERS` / branch protection use a per-feature branch + PR flow. See `CLAUDE.md` for the project-specific stance.
 - **CI matrix:**
-  - Lint: `ruff check`, `ruff format --check`, frontend `eslint`.
-  - Types: `mypy`, `tsc --noEmit`.
-  - Test: `pytest --cov`, `vitest run`, one Playwright smoke.
+  - Lint: `ruff check`, `ruff format --check`, frontend `eslint` and `prettier --check`.
+  - Types: `mypy`, `tsc -b` (inside the frontend `npm run build`).
+  - Test: `pytest --cov`, `vitest run`. The Playwright browser tests are not in CI: `local-CI.sh` runs them before every push that changes more than documentation.
   - Security (per push): `bandit -c pyproject.toml -r src`, `gitleaks`.
   - Security (weekly scheduled — wired in Phase 9 polish): `pip-audit`, `npm audit`. Until Phase 9 these are not enforced; the standard exists so reviewers know the future gate.
   - Build: frontend `vite build` produces `dist/` (committed result must match for v1.0.0+).

@@ -49,6 +49,15 @@ def test_run_bat_does_not_expand_bang_in_its_own_folder() -> None:
     assert "||" in code[cd_line], "a failed cd must stop the script"
 
 
+def test_run_bat_does_not_expand_bang_in_the_users_folders() -> None:
+    """review-code 09.11 — with delayed expansion on, `%PATH%` loses its `!`; `!PATH!` does not."""
+    code = _bat_code()
+    delayed = next(i for i, line in enumerate(code) if "enabledelayedexpansion" in line)
+    for name in ("PATH", "USERPROFILE", "UV_HOME"):
+        lines = [line for line in code[delayed:] if f"%{name}%" in line]
+        assert not lines, lines
+
+
 def test_run_bat_treats_an_empty_version_answer_as_no_python() -> None:
     code = "\n".join(_bat_code())
     assert 'set "PY_OK="' in code, "a value left in the environment must not count"
@@ -118,9 +127,9 @@ def test_run_bat_puts_uv_on_path_after_installing_it() -> None:
     """mame-curator-1181: this window's PATH is older than the install."""
     code = _bat_code()
     install = next(i for i, line in enumerate(code) if line.startswith("call powershell"))
-    add = next(i for i, line in enumerate(code) if line == 'set "PATH=%UV_HOME%;%PATH%"')
+    add = next(i for i, line in enumerate(code) if line == 'set "PATH=!UV_HOME!;!PATH!"')
     assert install < add
-    assert 'if exist "%UV_HOME%\\uv.exe" goto uv_add_to_path' in code
+    assert 'if exist "!UV_HOME!\\uv.exe" goto uv_add_to_path' in code
 
 
 def test_no_launcher_cites_an_adr_that_does_not_exist() -> None:

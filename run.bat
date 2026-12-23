@@ -46,13 +46,15 @@ REM move to a new uv: copy the two .zip.sha256 values from its release.
 set "UV_VERSION=0.13.7"
 set "UV_SHA256_X64=0cdc5b38fe5a8168ed6a25814f5ba43c21d313dd3187314fccb37b7cec46e021"
 set "UV_SHA256_ARM64=505d9e65e7692bac3ddf98c66754aa26c5050c409c184af30a881a0a72cc85e3"
-set "UV_HOME=%USERPROFILE%\.local\bin"
+REM !NAME! rather than %NAME% for the user's own folders: with delayed expansion
+REM on, a "!" in a %NAME% value is eaten.
+set "UV_HOME=!USERPROFILE!\.local\bin"
 
 where uv >nul 2>nul
 if not errorlevel 1 goto uv_ready
 REM mame-curator-1181: installed by an earlier run, but this window's PATH is
 REM older than that.
-if exist "%UV_HOME%\uv.exe" goto uv_add_to_path
+if exist "!UV_HOME!\uv.exe" goto uv_add_to_path
 
 echo uv not found - downloading uv %UV_VERSION% from its GitHub release ...
 REM HTTPS and TLS 1.2 or newer. Windows PowerShell has no equivalent of curl's
@@ -64,7 +66,7 @@ if errorlevel 1 goto uv_install_failed
 
 :uv_add_to_path
 REM For this run only; a new window finds uv through the check above.
-set "PATH=%UV_HOME%;%PATH%"
+set "PATH=!UV_HOME!;!PATH!"
 where uv >nul 2>nul
 if errorlevel 1 goto uv_not_on_path
 
@@ -140,7 +142,7 @@ goto fail
 
 :uv_not_on_path
 echo.
-echo error: uv was unpacked to %UV_HOME% but cannot be run from there.
+echo error: uv was unpacked to !UV_HOME! but cannot be run from there.
 set "RC=1"
 goto fail
 

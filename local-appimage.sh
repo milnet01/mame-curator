@@ -18,11 +18,18 @@
 # is not a stage.
 set -euo pipefail
 
-BUILD_IMAGE="docker.io/library/python:3.13-slim-bookworm"
+# The digest fixes the exact image: a tag can be moved to another one. To take a
+# newer image, pull the tag, then copy the digest that
+# `podman image inspect --format '{{.Digest}}'` prints, here and into release.yml.
+BUILD_IMAGE="docker.io/library/python:3.13-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7"
 # The numbered release, not the rolling "continuous" one, whose rebuilds stop
 # a release run. The sha256 still stops the build if the file changes (spec §4.5).
 APPIMAGETOOL_URL="https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage"
 APPIMAGETOOL_SHA256="ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0"
+# The program at the front of every AppImage, which mounts and starts it. Left to
+# itself, appimagetool downloads the rolling "continuous" one and checks nothing.
+RUNTIME_URL="https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64"
+RUNTIME_SHA256="2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d"
 # 1.5x the first measured AppImage, 28797432 bytes (2026-09-28); spec §4.16, INV-15.
 SIZE_CEILING_BYTES=43196148
 
@@ -33,6 +40,18 @@ VENV="$WORK/venv"
 
 version() {
     sed -n 's/^version = "\(.*\)"$/\1/p' "$SRC/pyproject.toml" | head -1
+}
+
+# fetch_pinned <name> <url> <sha256> <file> — download unless <file> is already
+# the pinned one; stop the build when upstream has changed it.
+fetch_pinned() {
+    local name="$1" url="$2" sha256="$3" file="$4"
+    if echo "$sha256  $file" | sha256sum --check --status 2>/dev/null; then return; fi
+    curl -fsSL -o "$file" "$url"
+    echo "$sha256  $file" | sha256sum --check --status || {
+        echo "local-appimage: $name sha256 changed upstream; review it and update its pin" >&2
+        exit 1
+    }
 }
 
 run_stage() {
@@ -86,13 +105,8 @@ APPRUN
         # stage: tool
         mkdir -p "$OUT/.cache"
         local tool="$OUT/.cache/appimagetool-x86_64.AppImage"
-        if ! echo "$APPIMAGETOOL_SHA256  $tool" | sha256sum --check --status 2>/dev/null; then
-            curl -fsSL -o "$tool" "$APPIMAGETOOL_URL"
-            echo "$APPIMAGETOOL_SHA256  $tool" | sha256sum --check --status || {
-                echo "local-appimage: appimagetool sha256 changed upstream; review it and update APPIMAGETOOL_SHA256" >&2
-                exit 1
-            }
-        fi
+        fetch_pinned appimagetool "$APPIMAGETOOL_URL" "$APPIMAGETOOL_SHA256" "$tool"
+        fetch_pinned type2-runtime "$RUNTIME_URL" "$RUNTIME_SHA256" "$OUT/.cache/type2-runtime-x86_64"
         chmod 0755 "$tool"
         ;;
     pack)
@@ -101,6 +115,7 @@ APPRUN
         out="$OUT/MAME_Curator-$(version)-x86_64.AppImage"
         # --appimage-extract-and-run: no FUSE inside the container.
         ARCH=x86_64 "$OUT/.cache/appimagetool-x86_64.AppImage" --appimage-extract-and-run \
+            --runtime-file "$OUT/.cache/type2-runtime-x86_64" \
             "$WORK/MAME_Curator.AppDir" "$out"
         local size
         size="$(stat -c %s "$out")"

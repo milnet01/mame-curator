@@ -468,7 +468,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # Bumped 2026-12-23 (mame-curator-1292 slice 2): theme files, routes, backup. 1496 → 1527.
 # Bumped 2026-12-23 (mame-curator-1292 slices 3 and 4): unsendable text, theme help. 1527 → 1531.
 # Bumped 2026-12-23 (mame-curator-1293): a free port when the usual one is taken. 1531 → 1540.
-EXPECTED_PYTEST_DECLARATIONS = 1540
+# Bumped 2026-12-23 (mame-curator-1291, 1295): launchers and release builds. 1540 → 1552.
+EXPECTED_PYTEST_DECLARATIONS = 1552
 # Bumped 2026-05-17 (P14 chunk 7): +3 vitest declarations for the new
 # frontend/src/hooks/__tests__/useReviewState.test.tsx (optimistic
 # update + rollback + clear). 289 → 292.

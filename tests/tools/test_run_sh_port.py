@@ -185,6 +185,15 @@ def test_port_range_boundaries_are_accepted(run_sh: RunSh, raw: str) -> None:
     assert result.serve_argv == f"run --no-dev mame-curator serve --port {raw}"
 
 
+@pytest.mark.parametrize(("raw", "port"), [("08080", "8080"), ("0000008080", "8080")])
+def test_port_with_leading_zeros_is_accepted(run_sh: RunSh, raw: str, port: str) -> None:
+    """Case 2 — `serve` accepts leading zeros in `$PORT`, so this script does too."""
+    result = run_sh(raw)
+    assert result.returncode == 0, result.stderr
+    assert result.serve_argv == f"run --no-dev mame-curator serve --port {port}"
+    assert f"http://127.0.0.1:{port}/" in result.stdout
+
+
 # ---- Case 4: the gap this contract closes ----------------------------
 
 
@@ -248,20 +257,22 @@ esac
 """
 
 
-def _run_with_pythons(tmp_path: Path, pythons: dict[str, str]) -> subprocess.CompletedProcess[str]:
-    """Run `run.sh` with a `PATH` holding only stubs and the tools it needs."""
+def _run_with_only(
+    tmp_path: Path, stubs: dict[str, str], tools: tuple[str, ...] = ()
+) -> subprocess.CompletedProcess[str]:
+    """Run `run.sh` with a `PATH` holding only `stubs` and the tools it needs."""
     sandbox = tmp_path / "gate"
     sandbox.mkdir()
     shutil.copy(RUN_SH, sandbox / "run.sh")
     only = tmp_path / "only"
     only.mkdir()
-    for tool in ("bash", "dirname", "cat"):
+    for tool in ("bash", "dirname", "cat", *tools):
         found = shutil.which(tool)
         assert found is not None
         (only / tool).symlink_to(found)
     uv_log = tmp_path / "gate-uv.log"
     uv_log.touch()
-    for name, body in {"uv": _STUB_UV, **{k: _stub_python(v) for k, v in pythons.items()}}.items():
+    for name, body in stubs.items():
         stub = only / name
         stub.write_text(body)
         stub.chmod(stub.stat().st_mode | stat.S_IXUSR)
@@ -272,11 +283,21 @@ def _run_with_pythons(tmp_path: Path, pythons: dict[str, str]) -> subprocess.Com
         [bash, str(sandbox / "run.sh")],
         capture_output=True,
         text=True,
-        env={"PATH": str(only), "HOME": str(tmp_path), "UV_LOG": str(uv_log)},
+        env={
+            "PATH": str(only),
+            "HOME": str(tmp_path),
+            "UV_LOG": str(uv_log),
+            "TMPDIR": str(tmp_path),
+        },
         cwd=str(sandbox),
         check=False,
         timeout=60,
     )
+
+
+def _run_with_pythons(tmp_path: Path, pythons: dict[str, str]) -> subprocess.CompletedProcess[str]:
+    stubs = {name: _stub_python(version) for name, version in pythons.items()}
+    return _run_with_only(tmp_path, {"uv": _STUB_UV, **stubs})
 
 
 def test_a_side_by_side_python_passes_the_gate(tmp_path: Path) -> None:
@@ -303,3 +324,24 @@ def test_no_python_at_all_is_still_named(tmp_path: Path) -> None:
     assert result.returncode == 1
     assert "python3 not found" in result.stderr
     assert "Install Python 3.12 or newer" in result.stderr
+
+
+def test_a_python_that_does_not_run_gets_the_install_words(tmp_path: Path) -> None:
+    """review-code 09.4 — macOS ships a `python3` that only offers developer tools."""
+    broken = "#!/bin/sh\nexit 1\n"
+    result = _run_with_only(tmp_path, {"uv": _STUB_UV, "python3": broken})
+    assert result.returncode == 1
+    assert "Install Python 3.12 or newer" in result.stderr
+    assert "python3 is installed but does not run" in result.stderr
+
+
+# ---- Fetching uv ------------------------------------------------------
+
+
+def test_a_failed_uv_download_says_what_to_do(tmp_path: Path) -> None:
+    """review-code 09.10 — no network left only curl's own words, and a temporary file."""
+    stubs = {"python3": _stub_python("3.13"), "curl": "#!/bin/sh\nexit 6\n"}
+    result = _run_with_only(tmp_path, stubs, tools=("mktemp", "rm"))
+    assert result.returncode == 1
+    assert "Check your internet connection" in result.stderr
+    assert not list(tmp_path.glob("tmp*")), "the download was left behind"

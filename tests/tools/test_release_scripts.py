@@ -9,6 +9,9 @@ bash. Contract: ``docs/specs/mame-curator-1095-desktop-bundles.md`` § 5.
 from __future__ import annotations
 
 import ast
+import os
+import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -99,6 +102,8 @@ def test_appimage_builds_in_bookworm() -> None:
         if line.startswith("BUILD_IMAGE=")
     )
     assert "python:3.13-slim-bookworm" in image
+    # A tag can be moved to another image; a digest cannot (review-code 09.6).
+    assert re.search(r"@sha256:[0-9a-f]{64}$", image), f"{image} is not pinned by digest"
     container = _jobs()["build-appimage"]["container"]
     container_image = container["image"] if isinstance(container, dict) else container
     assert container_image == image.removeprefix("docker.io/library/")
@@ -111,3 +116,88 @@ def test_scripts_carry_a_size_ceiling(script: str) -> None:
     ceiling = [line for line in text.splitlines() if line.startswith("SIZE_CEILING_BYTES=")]
     assert ceiling and ceiling[0].split("=", 1)[1].isdigit(), "no numeric SIZE_CEILING_BYTES"
     assert '-gt "$SIZE_CEILING_BYTES"' in text and "exit 1" in text
+
+
+# ---- What a release downloads, and when it publishes -------------------------
+
+
+def test_only_a_pushed_tag_publishes() -> None:
+    """review-code 09.1 — a manual run started on a tag has a tag ref too."""
+    condition = str(_jobs()["publish"]["if"])
+    assert "github.event_name == 'push'" in condition
+    assert "startsWith(github.ref, 'refs/tags/')" in condition
+    assert "&&" in condition and "||" not in condition
+
+
+def _stub(folder: Path, name: str, body: str) -> None:
+    folder.mkdir(exist_ok=True)
+    path = folder / name
+    path.write_text(f"#!/usr/bin/env bash\n{body}\n")
+    path.chmod(0o755)
+
+
+# Stands in for a download that upstream, or someone else, has replaced.
+_CURL_WRITES_OTHER_BYTES = """
+while [ $# -gt 0 ]; do
+    if [ "$1" = -o ]; then echo other-bytes > "$2"; exit 0; fi
+    shift
+done
+echo other-bytes"""
+
+
+def _bash(args: list[str], stubs: Path, **env: str) -> subprocess.CompletedProcess[str]:
+    # S603: bash and the project's own scripts, in a tmp_path sandbox.
+    return subprocess.run(  # noqa: S603
+        ["/usr/bin/env", "bash", *args],
+        env={"PATH": f"{stubs}{os.pathsep}{os.environ['PATH']}", **env},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="the job runs on ubuntu-latest only")
+@pytest.mark.parametrize("workflow", ["ci.yml", "release.yml"])
+def test_gitleaks_is_checked_before_it_is_installed(workflow: str, tmp_path: Path) -> None:
+    """review-code 09.7 — a replaced gitleaks could pass every secret scan."""
+    import yaml
+
+    jobs = yaml.safe_load((RELEASE.parent / workflow).read_text(encoding="utf-8"))["jobs"]
+    step = next(s for s in jobs["gitleaks"]["steps"] if s.get("name") == "Install gitleaks")
+    stubs, installed = tmp_path / "bin", tmp_path / "installed"
+    _stub(stubs, "curl", _CURL_WRITES_OTHER_BYTES)
+    _stub(stubs, "sudo", f"touch '{installed}'")
+    result = _bash(["-e", "-c", step["run"]], stubs, RUNNER_TEMP=str(tmp_path), **step["env"])
+    assert not installed.exists(), "an unchecked download was installed"
+    assert result.returncode != 0
+
+
+@pytest.mark.parametrize("replaced", ["appimagetool", "type2-runtime"])
+def test_appimage_downloads_are_checked(replaced: str, tmp_path: Path) -> None:
+    """mame-curator-1295 — the build stops when either pinned file has changed."""
+    stubs = tmp_path / "bin"
+    _stub(stubs, "curl", _CURL_WRITES_OTHER_BYTES)
+    # The real check's verdict, for one replaced file and one good one.
+    _stub(stubs, "sha256sum", f"! grep -q '{replaced}'")
+    script = str(REPO / "local-appimage.sh")
+    result = _bash([script, "--stage", "tool"], stubs, MC_OUT=str(tmp_path / "out"))
+    assert result.returncode == 1, result.stderr
+    assert f"{replaced} sha256 changed upstream" in result.stderr
+
+
+def test_appimage_is_packed_with_the_checked_runtime(tmp_path: Path) -> None:
+    """mame-curator-1295 — without --runtime-file, appimagetool fetches its own."""
+    out = tmp_path / "out"
+    out.mkdir()
+    _stub(out / ".cache", "appimagetool-x86_64.AppImage", 'echo "$@" >&2; touch "${@: -1}"')
+    script = str(REPO / "local-appimage.sh")
+    result = _bash(
+        [script, "--stage", "pack"],
+        tmp_path / "bin",
+        MC_SRC=str(REPO),
+        MC_OUT=str(out),
+        MC_WORK=str(tmp_path),
+    )
+    assert result.returncode == 0, result.stderr
+    assert f"--runtime-file {out}/.cache/type2-runtime-x86_64" in result.stderr

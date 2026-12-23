@@ -6,7 +6,8 @@ Compared: every check command, in order. Exempt on both sides: setup
 (installing Python, dependencies or gitleaks), which each side does its own
 way, and the local mirror's --docs branch, which ci.yml has no twin for.
 Steps the mirror runs through local_only_in are local by design and not
-compared.
+compared. release.yml re-runs the same checks at the tagged commit, so it is
+compared with ci.yml as well.
 
 The mirror is found by glob, not by name (tests/docs/test_posix_only_tests_
 skip_on_win32.py flags a quoted shell-script name).
@@ -15,7 +16,9 @@ skip_on_win32.py flags a quoted shell-script name).
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -31,24 +34,59 @@ def _norm(cmd: str) -> str:
     return wrapped.group(1) if wrapped else cmd
 
 
-def _ci_commands() -> list[str]:
-    workflow = yaml.safe_load((REPO / ".github" / "workflows" / "ci.yml").read_text())
-    commands = []
-    for job in workflow["jobs"].values():
-        for step in job["steps"]:
-            if "run" in step and not SETUP_STEPS.match(step.get("name", "")):
-                commands.append(_norm(step["run"]))
-    return commands
+def _jobs(workflow: str) -> dict[str, Any]:
+    text = (REPO / ".github" / "workflows" / workflow).read_text(encoding="utf-8")
+    jobs: dict[str, Any] = yaml.safe_load(text)["jobs"]
+    return jobs
 
 
-def _mirror_commands() -> list[str]:
+def _check_commands(jobs: Iterable[dict[str, Any]]) -> list[str]:
+    return [
+        _norm(step["run"])
+        for job in jobs
+        for step in job["steps"]
+        if "run" in step and not SETUP_STEPS.match(step.get("name", ""))
+    ]
+
+
+def _install_command(job: dict[str, Any]) -> str:
+    return _norm(next(s["run"] for s in job["steps"] if s.get("name") == "Install dependencies"))
+
+
+def _mirror_text() -> str:
     (mirror,) = sorted(REPO.glob("local-CI.*"))
-    text = mirror.read_text(encoding="utf-8").replace("\\\n", " ")
-    body = text[text.index("# --- Job 1") : text.index("# --- Summary")]
+    return mirror.read_text(encoding="utf-8").replace("\\\n", " ")
+
+
+def _mirror_commands(start: str, end: str) -> list[str]:
+    text = _mirror_text()
+    body = text[text.index(start) : text.index(end)]
     return [_norm(m.group(1)) for line in body.splitlines() if (m := RUN_LINE.match(line))]
 
 
 def test_local_ci_runs_the_same_checks_as_ci_yml_in_order() -> None:
-    ci, mirror = _ci_commands(), _mirror_commands()
+    ci = _check_commands(_jobs("ci.yml").values())
+    mirror = _mirror_commands("# --- Job 1", "# --- Summary")
     assert ci, "no check steps parsed from ci.yml"
     assert mirror == ci
+
+
+def test_local_ci_fresh_installs_as_ci_yml_does() -> None:
+    """review-code 09.8 — the same install commands, flags included."""
+    jobs = _jobs("ci.yml")
+    ci = [_install_command(jobs[name]) for name in ("lint-types-test", "frontend-lint-types-test")]
+    assert _mirror_commands("# --- Optional provisioning", 'if [[ "$DOCS" -eq 1 ]]; then\n') == ci
+
+
+def test_a_stale_uv_lock_fails_every_gate() -> None:
+    """review-code 09.3 — a plain `uv sync` or `uv run` rewrites a stale lock."""
+    assert _install_command(_jobs("ci.yml")["lint-types-test"]) == "uv sync --locked"
+    assert _install_command(_jobs("release.yml")["verify-ci"]) == "uv sync --locked"
+    assert "\nexport UV_LOCKED=1\n" in _mirror_text()
+
+
+def test_release_runs_the_same_checks_as_ci_yml() -> None:
+    """review-code 09.2 — a release ships frontend/dist, so its gate checks it too."""
+    release = _jobs("release.yml")
+    gate = [release[name] for name in ("verify-ci", "frontend-lint-types-test", "gitleaks")]
+    assert _check_commands(gate) == _check_commands(_jobs("ci.yml").values())

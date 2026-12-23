@@ -498,7 +498,8 @@ glibc is older than any host this project builds on. An AppImage runs
 only on a glibc at least as new as the one it was built against, so a
 native build on this machine (openSUSE Tumbleweed) or on
 `ubuntu-latest` would refuse to start on exactly the older desktops an
-AppImage exists to serve (INV-20).
+AppImage exists to serve (INV-20). Both places name the image by
+digest, since a tag can be moved to another image.
 
 The `AppDir` layout and the `appimagetool` call are adapted from
 OneUp's working recipe,
@@ -513,6 +514,11 @@ rebuild of `continuous` stops a release run. A release's file can still be
 replaced, so the script also pins the **sha256 of the downloaded binary**
 and fails loudly when it changes — an unreviewed upstream binary is a
 supply-chain decision, not a build detail.
+
+The runtime, the program at the front of every AppImage, is fetched from
+type2-runtime's numbered release named by `RUNTIME_URL`, checked against a
+pinned sha256 and passed with `--runtime-file`. Left to itself,
+`appimagetool` downloads the rolling `continuous` one and checks nothing.
 
 ### 4.6 Windows — single `.exe`
 
@@ -982,13 +988,13 @@ measured here.
   usage error.
 
 - **INV-20** — The Linux bundle is built inside
-  `python:3.13-slim-bookworm` in both `release.yml`'s `build-appimage`
-  job and `local-appimage.sh`, named once each.
+  `python:3.13-slim-bookworm`, pinned by digest, in both `release.yml`'s
+  `build-appimage` job and `local-appimage.sh`, named once each.
   *Test:* `tests/tools/test_release_scripts.py::test_appimage_builds_in_bookworm`
   — reads the job's `container:` and the script's image variable and
-  asserts both name the same image.
-  *Breaks when:* either side builds natively, or the two drift to
-  different images — the AppImage then inherits the build host's newer
+  asserts both name the same digest-pinned image.
+  *Breaks when:* either side builds natively, the pin drops to a bare tag,
+  or the two drift to different images — the AppImage then inherits the build host's newer
   glibc and refuses to start on older systems.
 
 ## 6. Failure modes
@@ -998,7 +1004,7 @@ measured here.
 | PyInstaller finds every import | a dependency imports dynamically and is not in `hiddenimports` | the bundle starts and fails on the first request that touches it; caught only by INV-13's launch, which is why the recipe fetches a page rather than checking the process is alive |
 | `sys._MEIPASS` exists when frozen | a future PyInstaller changes the attribute | `bundle_root()` falls back to the source tree and the SPA 404s; INV-11 pins the current contract |
 | the AppImage runs on older desktops | the build glibc is newer than the user's | the AppImage refuses to start with a `GLIBC_2.xx not found` error; INV-20 keeps the build on bookworm's older glibc |
-| `appimagetool`'s `1.9.1` asset is stable | upstream replaces it | the pinned sha256 mismatches and the build stops rather than silently using a new binary (§4.5) |
+| the `appimagetool` and type2-runtime release assets are stable | upstream replaces one | the pinned sha256 mismatches and the build stops rather than silently using a new binary (§4.5) |
 | one-file uvicorn shutdown is merely untidy | it turns out to hang rather than exit | Windows users cannot close the app cleanly; the fallback is the one-dir-plus-zip alternative in §8 |
 | the user leaves setup mode | they correct `source_dat` in Settings and restart | `setup_required` returns to false and the library populates — via the two `api/` changes in §4.2, not via the pre-existing `restart_required` flow, which fires on `server:` changes only |
 | the user never opens Settings | the bundle is launched, glanced at and closed | the library stays empty; §4.2's `logger.warning` line **is** visible on a default run (`cli/spec.md` § "Logging configuration" pins the default level to `INFO`), and `setup_required` on `/api/setup/check` is the signal the SPA has to work with. Nothing in this design nags the user beyond that |
@@ -1155,7 +1161,7 @@ added, in the same commit.
 | INV-17 | `tests/cli/test_self_test.py` |
 | INV-18 | `tests/api/test_routes_help.py::test_help_dir_follows_bundle_root` |
 | INV-19 | `tests/cli/test_bundle_default_command.py` |
-| INV-20 | `tests/tools/test_release_scripts.py::test_appimage_builds_in_bookworm` — planned; green from plan step 14, which adds the `build-appimage` job it reads |
+| INV-20 | `tests/tools/test_release_scripts.py::test_appimage_builds_in_bookworm` |
 
 The `nothing` rows: macOS is the honest
 cost of cross-platform packaging from a single-OS developer machine, and

@@ -355,6 +355,28 @@ def test_awkward_folder_names_reach_serve(tmp_path: Path, folder: str) -> None:
     assert f"CD=[{box.folder}]" in result.uv_log, result.uv_log
 
 
+def test_a_bang_in_the_users_folder_still_finds_uv(tmp_path: Path) -> None:
+    """review-code 09.11 — uv is unpacked under the user's folder and run from there."""
+    parent = tmp_path / "a!b"
+    parent.mkdir()
+    box = _Sandbox(parent)
+    # Stands in for the download: puts a uv where run.bat asked for one. A called
+    # batch file inherits delayed expansion, which would eat the "!" here instead.
+    box.stub("fake-uv.cmd", _STUB_UV)
+    box.stub(
+        "powershell.cmd",
+        "@echo off\nsetlocal disabledelayedexpansion\n"
+        'mkdir "%UV_HOME%"\ncopy "%~dp0fake-uv.cmd" "%UV_HOME%\\uv.cmd" >nul\n',
+    )
+    result = box.run(
+        ["cmd.exe", "/c", str(box.script)],
+        path=os.pathsep.join([str(box.stubs), _real_python_dir(), _system32()]),
+    )
+    assert (box.home / ".local" / "bin" / "uv.cmd").exists(), result.output
+    assert result.returncode == 0, result.output
+    assert result.serve_argv == "run --no-dev mame-curator serve"
+
+
 def test_double_click_pauses_on_failure(sandbox: _Sandbox) -> None:
     """Without the pause the window closes and takes the error with it."""
     result = sandbox.double_click(UV_RUN_RC="1")

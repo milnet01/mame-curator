@@ -5,7 +5,7 @@ on:
     tags:
       - "v*.*.*"
   # A manual run rehearses every build job, the desktop bundles included,
-  # and publishes nothing: the publish job runs for a tag only.
+  # and publishes nothing: the publish job runs for a pushed tag only.
   workflow_dispatch:
 
 # Release runs are sequential per ref; never cancel a release in flight.
@@ -44,7 +44,9 @@ jobs:
         run: uv python install ${{ matrix.python-version }}
 
       - name: Install dependencies
-        run: uv sync
+        # --locked: fail on a uv.lock that is out of step with pyproject.toml,
+        # rather than quietly testing newly resolved versions.
+        run: uv sync --locked
 
       - name: Ruff check
         run: uv run ruff check
@@ -101,6 +103,11 @@ jobs:
       - name: Build (type-check + bundle)
         run: npm run build
 
+      # dist/ is committed and packaged into every bundle as it is, so this
+      # build must reproduce it byte for byte, as in ci.yml.
+      - name: Committed dist matches the build
+        run: test -z "$(git status --porcelain -- dist)" || { git status --short -- dist; exit 1; }
+
       # P06 bundle budget (mame-curator-1120): every emitted JS chunk, gzipped,
       # stays within 350 kB. Reads frontend/package.json's "size-limit" array.
       - name: Bundle size (size-limit)
@@ -123,9 +130,13 @@ jobs:
       - name: Install gitleaks
         env:
           GITLEAKS_VERSION: "8.30.1"
+          # From the release's gitleaks_<version>_checksums.txt, linux_x64 line.
+          GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
         run: |
-          curl -sSfL "https://github.com/zricethezav/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
-            | sudo tar -xz -C /usr/local/bin gitleaks
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tar.gz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check
+          sudo tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C /usr/local/bin gitleaks
       - name: Run gitleaks
         run: gitleaks detect --verbose --redact --no-banner --exit-code 1
 
@@ -168,8 +179,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # The build image's older glibc bounds the AppImage's floor (INV-20);
-    # local-appimage.sh names the same image.
-    container: python:3.13-slim-bookworm
+    # local-appimage.sh names the same image, and says how to move the digest.
+    container: python:3.13-slim-bookworm@sha256:e7eb637a371cde6969075753238611dfda78dc9eeea4b5790708ebf4f1addee7
     env:
       MC_SRC: ${{ github.workspace }}
       MC_OUT: ${{ github.workspace }}/dist
@@ -255,7 +266,8 @@ jobs:
     name: Publish GitHub Release
     # Every bundle job must pass: a partial set is never published (spec §4.10).
     needs: [build, build-appimage, build-exe, build-macos]
-    if: startsWith(github.ref, 'refs/tags/')
+    # A manual run can be started on a tag, so the ref alone does not decide.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
