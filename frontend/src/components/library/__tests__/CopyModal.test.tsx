@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 
@@ -328,5 +328,34 @@ describe("CopyModal — mame-curator-1144 copy honesty", () => {
     expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
     update({ state: "finished", finishedStatus: "OK" });
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  });
+
+  // mame-curator-1291: what the copy reported at its end.
+  it.each([
+    ["finished", { state: "finished", finishedStatus: "OK" }],
+    ["stopped", { state: "aborted", abortReason: "CANCELLED" }],
+  ] as const)("a %s copy lists its warnings and how many more", (_n, end) => {
+    renderModal({
+      ...end,
+      endWarnings: { warnings: ["one", "two"], warnings_total: 5 },
+    });
+    const list = screen.getByRole("list", {
+      name: strings.copy.endWarningsLead,
+    });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(list).toHaveTextContent("one");
+    expect(
+      screen.getByText(strings.copy.endWarningsMore(3)),
+    ).toBeInTheDocument();
+  });
+
+  it("says nothing of more when every warning is listed", () => {
+    renderModal({
+      state: "finished",
+      finishedStatus: "OK",
+      endWarnings: { warnings: ["one"], warnings_total: 1 },
+    });
+    expect(screen.getByText("one")).toBeInTheDocument();
+    expect(screen.queryByText(/more/)).toBeNull();
   });
 });

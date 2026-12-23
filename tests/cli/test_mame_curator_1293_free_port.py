@@ -16,8 +16,8 @@ from unittest.mock import patch
 
 import pytest
 
+from mame_curator.cli.commands import _browser as browser_mod
 from mame_curator.cli.commands import _free_port
-from mame_curator.cli.commands import serve as serve_mod
 from mame_curator.cli.commands._free_port import free_port
 from mame_curator.cli.commands._single_instance import InstanceLock, running_url
 from mame_curator.cli.commands.serve import _cmd_serve
@@ -60,7 +60,7 @@ def _serve(config: Path, *, port: int | None = None) -> tuple[int, dict[str, Any
     with (
         patch("mame_curator.api.create_app"),
         patch("uvicorn.run", side_effect=fake_run),
-        patch.object(serve_mod, "_open_browser_when_ready") as opener,
+        patch.object(browser_mod, "_open_browser_when_ready") as opener,
     ):
         code = _cmd_serve(args)
     seen["opener"] = opener.call_args
@@ -113,7 +113,10 @@ def test_a_second_launch_hands_over_and_does_not_mention_ports(
     url = f"http://{_HOST}:{taken}/"
     assert first.claim(url)
     try:
-        with patch("webbrowser.open", return_value=True) as opened:
+        with (
+            patch.object(browser_mod, "_answers_as_this_server", return_value=True),
+            patch("webbrowser.open", return_value=True) as opened,
+        ):
             code, seen = _serve(config)
     finally:
         first.release()

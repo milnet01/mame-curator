@@ -10,6 +10,7 @@ from rich.console import Console
 from rich.markup import escape
 
 from mame_curator._atomic import atomic_write_text
+from mame_curator.cli.commands._single_instance import is_claimed
 from mame_curator.cli.commands._text import shown_path
 from mame_curator.config_location import ConfigSource, resolve_config_path
 from mame_curator.updates.ini import INI_CONFIG_FIELDS
@@ -35,17 +36,14 @@ def _patch_config_with_ini_paths(
     write via ``atomic_write_text``. Prints which fields were updated and
     a restart-the-server hint.
     """
+    from mame_curator.api.errors import ConfigError
+    from mame_curator.api.persist import snapshot_files
+    from mame_curator.api.state import data_dir_for, read_yaml_mapping
+
     try:
-        body = config_path.read_text(encoding="utf-8")
-        data = yaml.safe_load(body)
-    except (OSError, yaml.YAMLError) as exc:
-        console.print(
-            f"[yellow]⚠[/yellow] could not read {shown_path(config_path)} to patch INI paths: "
-            f"{escape(str(exc))}"
-        )
-        return
-    if not isinstance(data, dict):
-        _warn_config_not_updated(console, config_path, "is not a YAML mapping, so was not updated.")
+        data = read_yaml_mapping(config_path)
+    except ConfigError as exc:
+        _warn_config_not_updated(console, config_path, f"was not updated: {escape(str(exc))}.")
         return
     paths = data.setdefault("paths", {})
     if not isinstance(paths, dict):
@@ -69,13 +67,21 @@ def _patch_config_with_ini_paths(
         )
         return
 
+    data_dir = data_dir_for(config_path)
+    if is_claimed(data_dir):
+        # Its next save would write its own copy of the settings back over this.
+        _warn_config_not_updated(
+            console,
+            config_path,
+            "was not updated, because MAME Curator is running. "
+            "Close it, then run this command again.",
+        )
+        return
+
     # The rewrite drops comments, as every config save does, so first keep
     # the file as it was; Settings lists the snapshot (mame-curator-1229).
-    from mame_curator.api.persist import snapshot_files
-    from mame_curator.api.state import data_dir_for
-
     try:
-        snapshot_files(data_dir_for(config_path) / "snapshots", {"config.yaml": config_path})
+        snapshot_files(data_dir / "snapshots", {"config.yaml": config_path})
     except OSError as exc:
         _warn_config_not_updated(
             console,

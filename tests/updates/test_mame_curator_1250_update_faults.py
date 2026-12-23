@@ -79,7 +79,7 @@ async def test_a_failed_rename_is_a_manual_fallback(
     def refuse(*_a: Any) -> None:
         raise OSError(13, "Permission denied")
 
-    monkeypatch.setattr("mame_curator.downloads.os.replace", refuse)
+    monkeypatch.setattr("mame_curator._atomic.os.replace", refuse)
     with respx.mock() as mock:
         mock.get(url).mock(return_value=httpx.Response(200, content=b"x"))
         async with httpx.AsyncClient() as client:

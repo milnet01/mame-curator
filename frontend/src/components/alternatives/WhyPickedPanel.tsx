@@ -46,7 +46,7 @@ export function WhyPickedPanel({ explanation }: WhyPickedPanelProps) {
 
       {explanation.candidates.length > 1 && (
         <p className="text-xs text-muted-foreground">
-          <span className="mr-1">Candidates considered:</span>
+          <span className="mr-1">{strings.alternatives.candidatesLabel}</span>
           {explanation.candidates.map((name, i) => (
             <span key={name}>
               <span

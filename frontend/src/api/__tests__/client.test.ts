@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { ApiError, apiRequest, STATUS_UNSENT } from "../client";
+import { apiErrorMessage } from "@/lib/apiErrorToast";
+import { strings } from "@/strings";
 import { http, HttpResponse, server } from "@/test/handlers";
 
 const Thing = z.object({ name: z.string() }).strict();
@@ -33,5 +35,27 @@ describe("apiRequest error status", () => {
     const err = await failure(() => apiRequest("/api/thing", Thing));
     expect(err.code).toBe("network");
     expect(err.status).toBe(STATUS_UNSENT);
+  });
+
+  it("a request its caller cancelled is not a network failure", async () => {
+    server.use(http.get("/api/thing", () => HttpResponse.json({ name: "a" })));
+    const controller = new AbortController();
+    controller.abort();
+    const failed = apiRequest("/api/thing", Thing, {
+      signal: controller.signal,
+    });
+    await expect(failed).rejects.toMatchObject({ name: "AbortError" });
+  });
+
+  it("an empty answer is told in words written for the user", async () => {
+    server.use(
+      http.get("/api/thing", () => new HttpResponse(null, { status: 204 })),
+    );
+    const err = await failure(() => apiRequest("/api/thing", Thing));
+    expect(err.code).toBe("response_unexpected_204");
+    expect(apiErrorMessage(err)).toBe(
+      strings.errors.byCode.response_unexpected_204,
+    );
+    expect(apiErrorMessage(err)).not.toContain("apiRequestVoid");
   });
 });

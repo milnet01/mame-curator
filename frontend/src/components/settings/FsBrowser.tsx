@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button";
 import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { FsEntryList } from "@/components/settings/FsEntryList";
 import { FsNewFolder } from "@/components/settings/FsNewFolder";
+import { FsQuickJump } from "@/components/settings/FsQuickJump";
+import { quickJumpButtonProps } from "@/components/settings/quickJumpButtonProps";
 import {
   useFsAllowedRoots,
   useFsDriveRoots,
@@ -19,22 +21,11 @@ import {
   useFsListing,
 } from "@/hooks/useFs";
 import { useReturnFocus } from "@/hooks/useReturnFocus";
+import { apiErrorMessage } from "@/lib/apiErrorToast";
 import { cn } from "@/lib/utils";
 import { strings } from "@/strings";
 import { ApiError } from "@/api/client";
 import type { FsEntry } from "@/api/types";
-
-/** A path with a line break allowed after each separator, so it wraps at a
-    folder's end rather than in the middle of a name. Chrome reads each break
-    as a space, so the button carries the path as its `aria-label`. */
-function breakableAtFolders(path: string) {
-  return path.split(/(?<=[\\/])/).map((part, i) => (
-    <Fragment key={i}>
-      {part}
-      {/[\\/]$/.test(part) && <wbr />}
-    </Fragment>
-  ));
-}
 
 interface FsBrowserProps {
   open: boolean;
@@ -122,6 +113,12 @@ export function FsBrowser({
     return () => cancelAnimationFrame(id);
   }, [shownPath]);
 
+  // A refusal belongs to the visit that asked, so the next one starts clean.
+  const resetGrant = grant.reset;
+  useEffect(() => {
+    if (!open) resetGrant();
+  }, [open, resetGrant]);
+
   if (!open) return null;
 
   const goUp = () => {
@@ -184,6 +181,9 @@ export function FsBrowser({
           if (granting.current) return;
           granting.current = true;
           grant.mutate(sandboxBlocked, {
+            // Refused, the folder stays blocked and would be asked about for
+            // ever, so go home; the picker says why there.
+            onError: () => setUserPath(null),
             onSettled: () => {
               granting.current = false;
             },
@@ -196,18 +196,8 @@ export function FsBrowser({
   }
 
   const textSizeClass = large ? "text-xl" : "text-sm";
-  const quickJumpProps = large
-    ? ({ size: "default", className: "min-h-12 text-xl" } as const)
-    : ({ size: "sm" } as const);
+  const upButtonProps = quickJumpButtonProps(large);
   const footerButtonClass = large ? "min-h-12 text-xl" : undefined;
-  // A long path wraps, because nowrap would push the buttons off the window.
-  const pathButtonClass = cn(
-    large ? quickJumpProps.className : undefined,
-    "h-auto max-w-full whitespace-normal break-words text-left",
-  );
-  const shownRoots = (allowed.data?.roots ?? []).filter(
-    (r) => !simple || r.source !== "config",
-  );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -242,49 +232,20 @@ export function FsBrowser({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <Button
-            {...quickJumpProps}
-            variant="outline"
-            onClick={() => home.data && setUserPath(home.data.path)}
-            disabled={!home.data}
-          >
-            {strings.settings.fsBrowserHome}
-          </Button>
-          {shownRoots.map((r) => (
-            <Button
-              key={r.id}
-              {...quickJumpProps}
-              className={pathButtonClass}
-              variant="outline"
-              onClick={() => setUserPath(r.path)}
-              aria-label={r.path}
-            >
-              {breakableAtFolders(r.path)}
-            </Button>
-          ))}
-          {/* FP13 § C4: drive roots that are already covered by an allowed
-              root would otherwise render as a visual duplicate. */}
-          {(driveRoots.data?.roots ?? [])
-            .filter((r) => !shownRoots.some((a) => a.path === r))
-            .map((r) => (
-              <Button
-                key={r}
-                {...quickJumpProps}
-                className={pathButtonClass}
-                variant="outline"
-                onClick={() => setUserPath(r)}
-                aria-label={r}
-              >
-                {breakableAtFolders(r)}
-              </Button>
-            ))}
-        </div>
+        <FsQuickJump
+          home={home.data?.path}
+          allowedRoots={(allowed.data?.roots ?? []).filter(
+            (r) => !simple || r.source !== "config",
+          )}
+          driveRoots={driveRoots.data?.roots ?? []}
+          onJump={setUserPath}
+          large={large}
+        />
 
         <div className={cn("flex items-center gap-2", textSizeClass)}>
           <Button
             ref={upRef}
-            {...quickJumpProps}
+            {...upButtonProps}
             variant="outline"
             onClick={goUp}
             disabled={!listing.data?.parent}
@@ -317,6 +278,12 @@ export function FsBrowser({
           </p>
         )}
 
+        {grant.isError && userPath === null && (
+          <p role="alert" className={cn(textSizeClass, "text-destructive")}>
+            {apiErrorMessage(grant.error)}
+          </p>
+        )}
+
         {listing.isLoading && (
           <p className={cn(textSizeClass, "text-muted-foreground")}>
             {strings.settings.fsBrowserLoading}
@@ -325,6 +292,11 @@ export function FsBrowser({
         {listing.error && (
           <p role="alert" className={cn(textSizeClass, "text-destructive")}>
             {strings.settings.fsBrowserListError}
+          </p>
+        )}
+        {listing.data?.truncated && !listing.error && (
+          <p className={cn(textSizeClass, "text-muted-foreground")}>
+            {strings.settings.fsBrowserTruncated}
           </p>
         )}
         {listing.data && !listing.error && (

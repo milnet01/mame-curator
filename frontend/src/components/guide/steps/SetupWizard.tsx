@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { GuideAction } from "../GuideAction";
 import { GuideStep } from "../GuideStep";
+import { useTellFailureIfLeft } from "../useTellFailureIfLeft";
 import { FsBrowser } from "@/components/settings/FsBrowser";
 import { apiRequest } from "@/api/client";
 import { DatCheckSchema } from "@/api/schemas";
@@ -37,6 +38,7 @@ const LAST_STEP = STEPS.length - 1;
 export function SetupWizard() {
   const config = useConfig();
   const patch = useConfigPatch({ quiet: true });
+  useTellFailureIfLeft(patch.isPending);
   const queryClient = useQueryClient();
   const [stepIndex, setStepIndex] = useState(0);
   const [answers, setAnswers] = useState<Partial<Record<Answer, string>>>({});

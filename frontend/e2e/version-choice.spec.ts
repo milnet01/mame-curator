@@ -116,7 +116,10 @@ const saved = () => fs.readFileSync(path.join(root, "overrides.yaml"), "utf-8");
 async function chooseByKeyboard(page: Page, from: string, to: string) {
   await card(page, from).focus();
   await page.keyboard.press("Enter");
-  const use = page.getByRole("button", { name: `Use ${to}`, exact: true });
+  const use = page.getByRole("button", {
+    name: `Use this version: ${to}`,
+    exact: true,
+  });
   await expect(use).toBeVisible();
   for (let i = 0; i < 12; i++) {
     await page.keyboard.press("Tab");

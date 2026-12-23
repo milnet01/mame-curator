@@ -10,6 +10,7 @@
  * - Every non-2xx response is decoded against `ApiErrorBodySchema` and
  *   re-thrown as `ApiError`. Fallback shapes:
  *     - network failure (no response)        → `code='network'`, `status=-1`
+ *     - cancelled by the caller's `signal`   → the abort itself, not an ApiError
  *     - non-JSON body                        → `code='response_not_json'`
  *     - JSON but wrong schema (success path) → `code='response_shape_invalid'`
  *     - JSON but wrong error envelope        → `code='response_shape_invalid'`
@@ -111,6 +112,7 @@ async function fetchOrThrow(
   try {
     return await fetch(path, init);
   } catch (err) {
+    init.signal?.throwIfAborted();
     throw new ApiError(
       {
         code: "network",
@@ -156,8 +158,7 @@ async function rejectIfErrorResponse(response: Response): Promise<void> {
  * Issue an API request expecting a JSON body validated by `schema`.
  *
  * On 2xx with body: parse + return.
- * On 204: throw — use `apiRequestVoid` for body-less endpoints (R09 /
- *         R12 / R13b DELETE family).
+ * On 204: throw — use `apiRequestVoid` for an endpoint with no body.
  * On non-2xx: throw `ApiError` decoded from the typed envelope.
  * On network failure / non-JSON / shape-mismatch: typed `ApiError`.
  */
@@ -188,6 +189,7 @@ export async function apiRequest<T>(
   try {
     payload = await response.json();
   } catch {
+    init.signal?.throwIfAborted();
     throw new ApiError(
       {
         code: "response_not_json",
@@ -203,8 +205,8 @@ export async function apiRequest<T>(
 /**
  * Issue an API request expecting an empty 204 No Content response.
  *
- * For the DELETE-style endpoints in the R09 / R12 / R13b family — the
- * server signals success via the status code alone, no body. Treats
+ * For `PUT /api/media/sources/{name}/secret`, which signals success by the
+ * status code alone, so a saved key is never sent back. Treats
  * 200 + empty body identically (some FastAPI handlers return 200 +
  * `null` JSON; both forms are ok). Anything else throws.
  */

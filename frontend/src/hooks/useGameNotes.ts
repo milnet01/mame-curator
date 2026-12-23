@@ -43,8 +43,27 @@ export function useNotesSave(shortName: string) {
         method: "PUT",
         body: { notes },
       }),
-    onSuccess: (saved) => {
-      qc.setQueryData(notesKey(shortName), saved);
+    // The text goes into the cache as the save starts, so a panel reopened
+    // before the answer does not show, and later save over it with, the old one.
+    onMutate: async (notes) => {
+      await qc.cancelQueries({ queryKey: notesKey(shortName) });
+      const before = qc.getQueryData<Notes>(notesKey(shortName));
+      qc.setQueryData<Notes>(notesKey(shortName), { notes });
+      return { before };
+    },
+    onError: (_error, notes, context) => {
+      const key = notesKey(shortName);
+      if (qc.getQueryData<Notes>(key)?.notes === notes) {
+        qc.setQueryData(key, context?.before);
+      }
+      // What the server holds is the truth, whichever save failed.
+      void qc.invalidateQueries({ queryKey: key });
+    },
+    onSuccess: (saved, notes) => {
+      // A later save may already hold the cache.
+      if (qc.getQueryData<Notes>(notesKey(shortName))?.notes === notes) {
+        qc.setQueryData(notesKey(shortName), saved);
+      }
       void qc.invalidateQueries({ queryKey: ["games"] });
     },
   });

@@ -1026,3 +1026,53 @@ describe("FsBrowser: allowing a drive", () => {
     expect(prompt).toHaveTextContent(/remembers/);
   });
 });
+
+describe("FsBrowser: a folder past the server's limit", () => {
+  it("says that not everything is shown", async () => {
+    server.use(
+      http.get("/api/fs/list", () =>
+        HttpResponse.json({ ...homeListing, truncated: true }),
+      ),
+    );
+    renderWithClient(
+      <FsBrowser open onOpenChange={() => {}} onPick={() => {}} />,
+    );
+    expect(await screen.findByText("projects")).toBeInTheDocument();
+    expect(
+      screen.getByText(strings.settings.fsBrowserTruncated),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("FsBrowser: a grant the server refuses", () => {
+  it("says why and shows the home folder", async () => {
+    server.use(
+      http.post("/api/fs/allowed-roots", () =>
+        HttpResponse.json(
+          { code: "fs_too_wide", detail: "too wide", fields: [] },
+          { status: 400 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    renderWithClient(
+      <FsBrowser
+        open
+        onOpenChange={onOpenChange}
+        onPick={() => {}}
+        initialPath="/etc"
+      />,
+    );
+    await user.click(
+      await screen.findByRole("button", {
+        name: strings.settings.fsGrantActionLabel("/etc"),
+      }),
+    );
+    expect(await screen.findByText("projects")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      strings.errors.byCode.fs_too_wide,
+    );
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+});

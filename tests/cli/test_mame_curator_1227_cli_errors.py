@@ -37,7 +37,7 @@ def test_purge_recycle_cannot_be_combined_with_dry_run(tmp_path: Path) -> None:
 
 def test_purge_recycle_needs_no_copy_inputs(monkeypatch: pytest.MonkeyPatch) -> None:
     """RL-28: the purge uses none of the copy inputs, so it asks for none."""
-    monkeypatch.setattr("mame_curator.cli.commands.copy.purge_recycle", lambda: (0, 0))
+    monkeypatch.setattr("mame_curator.cli.commands.copy.purge_recycle", lambda **_k: (0, 0))
     assert run(_parse("copy", "--purge-recycle")) == 0
 
 

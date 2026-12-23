@@ -8,6 +8,8 @@ export const PAGE_RELOAD_KEY = "mame-curator:page-file-reload:v1";
  * failure reloads the page, which fetches the new files. A failure after that
  * reload goes to the error panel, so a missing file cannot reload for ever;
  * so does any failure when storage is blocked, as nothing could stop a loop.
+ * While the server does not answer, a failure goes to the panel too, because
+ * a reload would land on the browser's own error page.
  */
 export function reloadOnceIfMissing<T>(
   load: () => Promise<T>,
@@ -23,12 +25,28 @@ export function reloadOnceIfMissing<T>(
         }
         return page;
       },
-      (error: unknown) => {
-        if (!startReload()) throw error;
+      async (error: unknown) => {
+        if (!(await serverAnswers()) || !startReload()) throw error;
         reload();
         return new Promise<T>(() => {}); // The reload replaces this page.
       },
     );
+}
+
+const ANSWER_LIMIT_MS = 5_000;
+
+/** Any answer will do, an error status included: the page can then reload. */
+async function serverAnswers(): Promise<boolean> {
+  try {
+    await fetch("/", {
+      method: "HEAD",
+      cache: "no-store",
+      signal: AbortSignal.timeout(ANSWER_LIMIT_MS),
+    });
+    return true;
+  } catch {
+    return false; // Refused, unreachable or too slow.
+  }
 }
 
 /** True when this tab has not just reloaded for a missing file. */

@@ -4,15 +4,17 @@ import { ApiError } from "@/api/client";
 import { strings } from "@/strings";
 
 /**
- * mame-curator-1190: an error stays until the user closes it. Sonner's
- * default of four seconds is too short to read at large text, and the
- * close button gives a keyboard user a way to dismiss it (Alt+T reaches
- * the toasts, then Tab). Success and info toasts keep the default.
+ * A toast that stays until the user closes it: an error (mame-curator-1190),
+ * an instruction, or one with a button. Sonner's default of four seconds is
+ * too short to read at large text, and the close button gives a keyboard
+ * user a way to dismiss it (Alt+T reaches the toasts, then Tab). A toast that
+ * only confirms something keeps the default.
  */
-export const ERROR_TOAST: ExternalToast = {
+export const LASTING_TOAST: ExternalToast = {
   duration: Infinity,
   closeButton: true,
 };
+export const ERROR_TOAST = LASTING_TOAST;
 
 /**
  * Show an error toast that stays until closed.
@@ -93,9 +95,13 @@ export function apiErrorMessage(err: unknown): string {
 
 /** The server's own words for a refusal, else `fallback`. For a form whose
  *  every refusal the server words for that form, where `apiErrorMessage`'s
- *  catalogue line would say less. */
+ *  catalogue line would say less. An error `api/client.ts` made itself has
+ *  no words from the server, so it gets the catalogue's. */
 export function apiErrorDetail(err: unknown, fallback: string): string {
-  return err instanceof ApiError ? err.detail : fallback;
+  if (!(err instanceof ApiError)) return fallback;
+  const madeByClient =
+    err.code === "network" || err.code.startsWith("response_");
+  return madeByClient ? apiErrorMessage(err) : err.detail;
 }
 
 /** Show a failed request as an error toast, in `apiErrorMessage`'s words;

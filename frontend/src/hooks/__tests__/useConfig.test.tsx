@@ -394,3 +394,21 @@ describe("useConfigPatch after a save naming a new reference file", () => {
     expect(qc.getQueryState(["games", "anything"])?.isInvalidated).toBe(false);
   });
 });
+
+describe("useConfigPatch after a paths save", () => {
+  it("reloads the allowed drives and folders", async () => {
+    server.use(http.patch("/api/config", () => HttpResponse.json(config)));
+    const client = new QueryClient();
+    client.setQueryData(["fs", "allowed-roots"], { roots: [], missing: [] });
+    const { result } = renderHook(() => useConfigPatch(), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+    result.current.mutate({ paths: { dest_roms: "/x" } });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(client.getQueryState(["fs", "allowed-roots"])?.isInvalidated).toBe(
+      true,
+    );
+  });
+});

@@ -92,6 +92,15 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="With --conflict overwrite, recycle existing dest zips",
     )
+    cp.add_argument(
+        "--config",
+        type=Path,
+        default=None,
+        help=(
+            "Use this config.yaml's data folder for the recycle bin and activity log, "
+            "as the app does. Default: ./data"
+        ),
+    )
     cp.set_defaults(func=_cmd_copy)
 
     sub_setup = sub.add_parser(

@@ -5,7 +5,7 @@
 
 ## Contract
 
-A browser UI that consumes the P04 HTTP API (40 routes) and the P05 media proxy (R39) to deliver every interactive flow named in design §8: browse the library in four selectable layouts, drill into a game's alternatives + override flow, run dry-run + live copy with SSE progress, manage sessions, browse activity + stats, and edit Settings. Built with Vite + React 19 + TypeScript + Tailwind v4 + shadcn/ui, served as static assets from `frontend/dist/` mounted at `/` on the FastAPI app. **No setup wizard** (Phase 8). **No app self-update / INI refresh wiring** (Phase 7) beyond the layout shell. **No client-side filesystem access** — every disk operation crosses the API per long-form roadmap "Things this project deliberately does not do".
+A browser UI that consumes the P04 HTTP API (40 routes) and the P05 media proxy (R39) to deliver every interactive flow named in design §8: browse the library in three selectable layouts, drill into a game's alternatives + override flow, run dry-run + live copy with SSE progress, manage sessions, browse activity + stats, and edit Settings. Built with Vite + React 19 + TypeScript + Tailwind v4 + shadcn/ui, served as static assets from `frontend/dist/` mounted at `/` on the FastAPI app. **No setup wizard** (Phase 8). **No client-side filesystem access** — every disk operation crosses the API per long-form roadmap "Things this project deliberately does not do".
 
 The deliverable is the running UI plus its production bundle (`frontend/dist/`), committed so end users running `git clone && ./run.sh` reach a working app without installing Node.
 
@@ -57,7 +57,7 @@ frontend/
     │   ├── useSessions.ts
     │   ├── useActivity.ts
     │   ├── useConfig.ts
-    │   ├── useCopyJob.ts       # SSE consumer (EventSource); pause/resume/abort
+    │   ├── useCopySession.ts   # SSE consumer (EventSource); pause/resume/abort
     │   └── useKeyboard.ts      # global + per-route key chord registry
     ├── pages/
     │   ├── LibraryPage.tsx
@@ -68,7 +68,7 @@ frontend/
     │   └── HelpPage.tsx        # shell only (sidebar of topics from /api/help/index)
     ├── components/
     │   ├── layout/
-    │   │   ├── AppShell.tsx     # left rail + top bar + content slot + status indicator
+    │   │   ├── AppShell.tsx     # left rail + top bar + content slot
     │   │   ├── ThemeProvider.tsx
     │   │   └── ErrorBoundary.tsx
     │   ├── library/
@@ -77,7 +77,7 @@ frontend/
     │   │   ├── LayoutSwitcher.tsx
     │   │   ├── ThemeSwitcher.tsx
     │   │   ├── FiltersSidebar.tsx
-    │   │   ├── ActionBar.tsx
+    │   │   ├── CartBar.tsx               # P15-cart-curated-library.md
     │   │   ├── DryRunModal.tsx
     │   │   └── CopyModal.tsx
     │   ├── alternatives/
@@ -144,9 +144,9 @@ Routes consumed (P04 numbering — see `docs/specs/P04-http-api.md` § Routes ta
 | Settings — fs | R29 list, R30 home, R31 drive roots, R32 allowed-roots GET, R33 allowed-roots POST, R34 allowed-roots DELETE |
 | Help (shell) | R37 index, R38 topic |
 | Setup status (read-only banner) | R35 |
-| Updates status (read-only banner) | R36 |
+| Updates status | R36 |
 
-R35 and R36 surface as **read-only banners** in P06 (e.g. "Config looks ready" / "Update available"). The banner reads the route; an in-app update flow is mame-curator-1010 (post-v1), so the Updates banner gives manual steps instead (mame-curator-1114). Banner strings live in `strings.ts` so the Phase-7 wording change is a single-file update, not a component edit.
+R35 surfaces as a **read-only banner** (e.g. "Config looks ready"). Settings → Updates reads R36 and runs app updates and the INI refresh (`mame-curator-1010-self-update.md`). Banner strings live in `strings.ts`, so a wording change is a single-file update, not a component edit.
 
 ### Error envelope handling
 
@@ -161,7 +161,7 @@ Codes the UI must handle distinctly (others fall to a generic toast). Mirrors th
 
 ### SSE consumer (R25)
 
-`useCopyJob` opens an `EventSource('/api/copy/status')` **after R21 returns `JobAccepted{job_id}`** (never speculatively — R25 returns 404 when no active job exists, and we don't want a transient 404 on every page mount). The hook parses each `JobEvent` payload and reduces it into render state: `{ files_done, files_total, bytes_done, bytes_total, current_file, state, recent_warnings[] }`. Pause/resume/abort POST to R22/R23/R24. The hook auto-reconnects on transient stream loss but **does not** retry on `JobNotFoundError` (no current job → close stream cleanly). On page load with no job state in memory but a still-running job server-side, the hook discovers the running job by re-trying R25 once and reads `state` from the first SSE event — covers the "user reloaded mid-copy" path.
+`useCopySession` opens an `EventSource('/api/copy/status')` after R21 returns `JobAccepted{job_id}`, never speculatively: R25 returns 404 when no job is active. When a page that uses it opens, it asks `/api/copy/current` and takes up a copy still running or paused; a failed check is made again until it is answered. Each `JobEvent` updates the state `CopyModal` shows. Pause/resume/abort POST to R22/R23/R24. The browser reconnects a dropped stream. A stream it gives up on shows as lost, and closing that window asks `/api/copy/current` again.
 
 ## Static-file serving (backend addition)
 
@@ -219,9 +219,9 @@ react-router v7 routes (declared in `App.tsx`):
 | `/start` | `GuidePage` | The setup guide; `/` sends a first run here. |
 | `/fix/:shortName` | `FixVersionRoute` | Fix one game's version or picture, one question at a time. |
 | `/sessions` | `SessionsPage` | |
-| `/activity` | `ActivityPage` | Pagination via `?page=N&page_size=50` query params; URL state survives reload. |
+| `/activity` | `ActivityPage` | Pagination via the `?page=N` query param, 50 rows a page; URL state survives reload. |
 | `/stats` | `StatsPage` | |
-| `/settings` | `SettingsPage` | Tabbed sections per design §8 — Paths, Filters, Picker, UI, Updates (read-only banner), Media, Snapshots, Export/Import, About. |
+| `/settings` | `SettingsPage` | Tabbed sections per design §8 — Paths, Filters, Picker, UI, Updates, Media, Snapshots, Export/Import, About. |
 | `/settings/guide` | `SettingsGuidePage` | Change a setting one topic at a time. |
 | `/help` | `HelpPage` | Shell only; lists topics from R37. Topic click loads R38 content. |
 | `*` | `<Navigate to="/">` | catch-all. |
@@ -230,22 +230,22 @@ Drawers (`AlternativesDrawer`) and modals (`DryRunModal`, `CopyModal`, `Confirma
 
 ## Component contracts (binding details only)
 
-- **`GameCard`** — props: `card: GameCard, focused?: boolean, onOpen: () => void`. Renders flyer via `/media/{name}/boxart` with `onError` fallback to placeholder SVG. Shows corner badges from `card.badges` per design §8 mapping. **The frontend MUST NOT request `/media/{name}/video`** — R39 short-circuits `kind=video` to `media_upstream_not_found` (404) by design, and `MediaUrls` has no `video` field upstream; P06 only renders `boxart` (cards) and `boxart`+`title`+`snap` (detail drawer). Settings offered a `media.fetch_videos` toggle until 2026-11-02; it was removed because nothing read it.
-- **`LibraryGrid`** — props: `cards: GameCard[], layout: "masonry" | "list" | "covers" | "grouped", groupKey?: "genre" | "year" | "publisher"`. Virtualizes via `@tanstack/react-virtual`. Acceptance: 3,000-card fixture renders in `<200ms` first paint and scrolls at 60 fps in dev tools.
+- **`GameCard`** — `onOpen` opens the game. Renders the flyer via `/media/{name}/boxart`; if it fails to load, the game's description shows in its place. Shows corner badges from `card.badges` per design §8 mapping. **The frontend MUST NOT request `/media/{name}/video`** — R39 short-circuits `kind=video` to `media_upstream_not_found` (404) by design, and `MediaUrls` has no `video` field upstream; P06 only renders `boxart` (cards) and `boxart`+`title`+`snap` (detail drawer). Settings offered a `media.fetch_videos` toggle until 2026-11-02; it was removed because nothing read it.
+- **`LibraryGrid`** — props: `cards: GameCard[], layout: "masonry" | "list" | "covers"`. Virtualizes via `@tanstack/react-virtual`. Acceptance: 3,000-card fixture renders in `<200ms` first paint and scrolls at 60 fps in dev tools.
 - **`FiltersSidebar`** — every binary preference uses `<Switch>` from shadcn (NOT `<Checkbox>`). Year-range slider, free-text search (debounced 200 ms), Save-as-session button.
 - **`AlternativesDrawer`** — slides from the right, shows parent + clones with media, click-to-override calls R11 then closes. `WhyPickedPanel` underneath renders the `Explanation.hits` chain.
-- **`ActionBar`** — sticky bottom; "N games · X.Y GB · Z BIOS deps · [Dry-run] [Copy]". Counts pulled from `useGames` aggregate + a small client-side BIOS-dep tally (data already in `GameDetail`).
-- **`CopyModal`** — consumes `useCopyJob` SSE state; pause/resume/cancel buttons; conflict prompts surface as inline panels whose Resolve buttons call R21 with `append_decisions`. Dismissible during copy (work continues; status indicator stays in `AppShell` top bar).
+- **`CartBar`** — sticky bottom bar; its contract is in `P15-cart-curated-library.md`.
+- **`CopyModal`** — shows the `useCopySession` state; pause/resume/cancel buttons; no conflict prompts. Closing it during a copy only hides it: the copy goes on, and the cart bar's Show copy opens it again.
 - **`ConfirmationDialog`** — wrapper around `<AlertDialog>` enforcing the design §8 rule: destructive-action label is concrete (`Delete 3 files from drive`), never `"OK"`. Used by: clear cache, restore snapshot, reset config, abort-with-recycle, override-replacing-existing.
 - **`CmdKPalette`** — `<Command>` from shadcn; sources: navigation actions and help topics (`SECTION_ORDER`), as design.md § 8 says. Phase-7 self-update commands are explicitly NOT registered here.
 - **`ThemeSwitcher`** / **`LayoutSwitcher`** — dropdowns; persist via R15 PATCH to `ui.theme` / `ui.layout` and refetch R14 (which carries `restart_required: false` for these).
-- **`SettingsPage` cards-per-row hint.** `UiConfig.cards_per_row_hint` (`Literal["auto", 4, 5, 6, 8]`, `api/schemas.py:78`) is **YAML-only in P06** — no Settings control. The grid honours the value when present (passed via `useConfig`), defaults to `auto`. The Phase-7+ Settings expansion adds a UI affordance.
+- **`SettingsPage` cards-per-row hint.** `UiConfig.cards_per_row_hint` (`Literal["auto", 4, 5, 6, 8]`, `api/schemas.py`) has a control in Settings → Interface. The grid honours it and defaults to `auto`; the list layout is always one column.
 
 ### State management
 
 - **Server state:** react-query, default `staleTime: 30_000`. The library grid query has `staleTime: 5_000` to feel snappy after filter changes.
 - **Local UI state:** React `useState` / `useReducer`. No Zustand / Redux / Jotai — react-query covers the server-state half and the rest is small enough for component state + a handful of context providers (theme, keyboard registry).
-- **Persisted user state:** lives in `config.yaml` server-side via R15 PATCH (theme, layout, default sort, etc.) — not in `localStorage`. Reason: a user opening the app from a second browser sees their preferences, and the wizard's `config.yaml` export bundles them.
+- **Persisted user state:** lives in `config.yaml` server-side via R15 PATCH (theme, layout, default sort, etc.) — not in `localStorage`, which holds only what belongs to one browser, such as the cart, the text size and dismissed hints. Reason: a user opening the app from a second browser sees their preferences, and the wizard's `config.yaml` export bundles them.
 
 ## Themes
 
@@ -259,7 +259,7 @@ Per `frontend/src/components/**/__tests__/*.test.tsx` and `frontend/e2e/*.spec.t
 
 Component / hook tests:
 
-- `GameCard.test.tsx` — flyer renders; `onError` falls back to placeholder; every badge in design §8 maps to a recognizable accessible label.
+- `GameCard.test.tsx` — flyer renders; `onError` falls back to the description; every badge in design §8 maps to a recognizable accessible label.
 - `LibraryGrid.test.tsx` — 3,000-card fixture renders with virtualization (assert: only ~30–60 cards in DOM at any time); switching `layout` prop re-lays out without unmount.
 - `LayoutSwitcher.test.tsx` — clicking a layout option calls R15 PATCH with `ui.layout` and updates the rendered layout.
 - `ThemeSwitcher.test.tsx` — clicking a theme option sets `data-theme` on `<html>` and calls R15 PATCH with `ui.theme`.
@@ -267,17 +267,16 @@ Component / hook tests:
 - `AlternativesDrawer.test.tsx` — opens for a card, lists parent + clones, click on a non-winner POSTs R11 and closes the drawer.
 - `WhyPickedPanel.test.tsx` — given a fixture `Explanation`, renders the `hits` chain in order.
 - `NotesEditor.test.tsx` — typing then blur calls R06 PUT; mount-time R05 GET hydrates content.
-- `ActionBar.test.tsx` — "N games · X GB" updates with selection; Dry-run opens `DryRunModal`; Copy opens `CopyModal`.
-- `DryRunModal.test.tsx` — given fixture `DryRunReport`, renders the new / replace / skip diff sections.
-- `CopyModal.test.tsx` — fed a mocked SSE event log, renders job_started → file_started → file_finished → job_finished progression; pause/resume/abort buttons POST to R22/R23/R24 and re-render state. Conflict prompt appears when an event payload includes `conflict`.
-- `ConfirmationDialog.test.tsx` — given a destructive-action prop, renders a non-`"OK"` primary label and the exact target text.
+- `CartBar.test.tsx` — the count and size update with the cart; Dry-run opens `DryRunModal`; Copy opens `CopyModal`.
+- `DryRunModal.test.tsx` — given fixture `DryRunReport`, renders the new / already copied / missing source / not in playlist / BIOS sections.
+- `CopyModal.test.tsx` — fed a mocked SSE event log, renders job_started → file_started → file_finished → job_finished progression; pause/resume/abort buttons POST to R22/R23/R24 and re-render state.- `ConfirmationDialog.test.tsx` — given a destructive-action prop, renders a non-`"OK"` primary label and the exact target text.
 - `SessionsPage.test.tsx` — list, create, edit, activate, deactivate.
 - `ActivityPage.test.tsx` — paginated feed renders; clicking pagination updates URL query.
 - `StatsPage.test.tsx` — donut + bars render against the fixture `Stats`.
 - `SettingsPage.test.tsx` — sections expand; switches persist (PATCH calls observed by MSW); snapshot rollback shows confirmation.
 - `CmdKPalette.test.tsx` — typing filters across games / settings / actions / help; Enter triggers the action.
 - `useGames.test.tsx` — react-query hook caches; refetch on filter-key change.
-- `useCopyJob.test.tsx` — given a mocked `EventSource`, reduces events into the right state shape; `JobNotFoundError` closes the stream.
+- `useCopySession.test.tsx` — given a mocked `EventSource`, reduces events into the right state shape.
 - `no-checkbox-for-prefs.test.tsx` — renders `SettingsPage`, `FiltersSidebar`, `LayoutSwitcher`, `ThemeSwitcher` with a representative state and asserts that `screen.queryAllByRole('checkbox')` returns `[]` for every prefs surface. Backed by the grep gate in acceptance criteria — the test catches it at PR time, the grep catches it at close. (Multi-select cases like "select 5 games for bulk action" use a `Checkbox` legitimately and live outside these surfaces; the test scope is prefs-area renders only.)
 
 E2E (Playwright, one spec):
@@ -297,9 +296,9 @@ Re-ordered from the long-form roadmap's 28-step list to surface the type-sync CI
 7. Write `tools/check_api_types_sync.py` and run it. Commit.
 8. Write `frontend/src/strings.ts` with the user-facing strings catalogue (section-keyed).
 9. Add the backend static mount in `api/app.py` (the §"Static-file serving" snippet). Add a backend test that asserts `app.mount("/", …)` is registered when `frontend/dist/` exists and absent when it doesn't. Smoke: build a stub `frontend/dist/index.html`, hit `GET /`, assert 200 + body match.
-10. Per-component TDD loop, in this order: `GameCard`, `LibraryGrid` + `LayoutSwitcher`, `ThemeSwitcher`, `FiltersSidebar`, `AlternativesDrawer` + `WhyPickedPanel` + `NotesEditor`, `ActionBar` + `DryRunModal`, `CopyModal`, `ConfirmationDialog`, `SessionsPage`, `ActivityPage`, `StatsPage`, `SettingsPage`, `CmdKPalette`. **Each component: write test, watch fail, implement, watch pass.**
+10. Per-component TDD loop, in this order: `GameCard`, `LibraryGrid` + `LayoutSwitcher`, `ThemeSwitcher`, `FiltersSidebar`, `AlternativesDrawer` + `WhyPickedPanel` + `NotesEditor`, `CartBar` + `DryRunModal`, `CopyModal`, `ConfirmationDialog`, `SessionsPage`, `ActivityPage`, `StatsPage`, `SettingsPage`, `CmdKPalette`. **Each component: write test, watch fail, implement, watch pass.**
 11. Wire empty states per design §8 (no winners, no alternatives, no copy history, no help topics).
-12. Wire keyboard shortcuts via `useKeyboard`: `Cmd-K`, `/`, `?`, `g+l/s/a/t/g/h`, `j`/`k`, `o`/`Enter`, `a`, `n`, `Esc`. Bound in `App.tsx`; per-page registries via context.
+12. Wire keyboard shortcuts: `Cmd-K` / `Ctrl-K` and `/` in `App.tsx` via `useKeyboard`; the grid's keys in `useLibraryGridKeys`; the drawer's in `AlternativesDrawer`; `Esc` closes drawers and dialogs.
 13. Add `ErrorBoundary` at route + drawer + modal levels.
 14. Wire all pieces into `App.tsx`; routing via `react-router`.
 15. Apply look-and-feel: dark default, `data-theme` switch hooked up, Inter font, ≤300 ms motion budget.
@@ -312,7 +311,7 @@ Re-ordered from the long-form roadmap's 28-step list to surface the type-sync CI
 - [ ] All component tests pass; coverage ≥ 70% (per long-form roadmap Phase 6 + project gate).
 - [ ] Playwright E2E passes against the running backend with fixture `config.yaml`.
 - [ ] `tools/check_api_types_sync.py` exits zero in CI.
-- [ ] Manual UAT against user's real data: grid renders 3,000+ cards smoothly (virtualized) in all four layouts; search responsive; alternatives drawer works; override persists; dry-run preview accurate; copy modal streams real SSE; pause/resume/cancel work; theme switching is instant.
+- [ ] Manual UAT against user's real data: grid renders 3,000+ cards smoothly (virtualized) in all three layouts; search responsive; alternatives drawer works; override persists; dry-run preview accurate; copy modal streams real SSE; pause/resume/cancel work; theme switching is instant.
 - [ ] All six themes render without CSS regressions.
 - [ ] Every destructive action shows an `AlertDialog` with concrete primary-button text and exact-target description.
 - [ ] Every binary preference uses `Switch`, not `Checkbox`. (Manual sweep + grep gate: `git grep -l "Checkbox" frontend/src/` returns no preferences-area hits — only true multi-select cases.)
@@ -322,8 +321,6 @@ Re-ordered from the long-form roadmap's 28-step list to surface the type-sync CI
 
 ## Out of scope (deferred)
 
-- **App self-update flow** (mame-curator-1010, post-v1). The Settings → Updates section in P06 reads R36 and shows a banner only; no "Apply update" button.
-- **INI refresh flow** (Phase 7). The Updates banner mentions INI status but no diff-preview / apply UI.
 - **Help content** (Phase 7). The Help page renders the topic list from R37 and the per-topic HTML from R38; the underlying Markdown library + topic catalogue are not P06's deliverable.
 - **Setup wizard** (Phase 8). R35 banner only.
 - **Video thumbnails.** R39 short-circuits `kind=video` → 404. The `media.fetch_videos` key stays only so existing `config.yaml` files load; Settings no longer shows it.
@@ -344,7 +341,7 @@ Re-ordered from the long-form roadmap's 28-step list to surface the type-sync CI
 
 - No imports from `updates/`, `setup/`, or `help/` content beyond reading their existing P04 stub routes (R35–R38). Specifically:
   - Help page reads R37 + R38 — no markdown-rendering library bundled in P06; the API returns rendered HTML in `HelpContent.html`.
-  - Updates banner reads R36 — no comparison logic client-side.
+  - The Updates tab reads R36 — no comparison logic client-side.
   - Setup banner reads R35 — no wizard.
 - No new Python runtime deps. (`pydantic-to-typescript` would be one — explicitly rejected in §"API contract surface".)
 - No new Python dev deps. The new CI gate `tools/check_api_types_sync.py` uses stdlib only (`ast`, `pathlib`, `re`).

@@ -220,7 +220,7 @@ def _stream_machines(xml_path: Path, *, source: Path) -> dict[str, Machine]:
             ):
                 machine = _machine_from_element(elem, seen_unknown_statuses)
                 if machine.name in machines:
-                    raise DATError(f"duplicate machine name: {machine.name}", path=source)
+                    raise DATError(f"duplicate machine name: {machine.name!r}", path=source)
                 machines[machine.name] = machine
                 # Canonical lxml fast-iter cleanup: clear() empties the element's children
                 # but doesn't detach it from the parent <datafile>, so the spine accumulates
@@ -255,14 +255,14 @@ def _machine_from_element(elem: Any, seen_unknown_statuses: set[str]) -> Machine
         raise DATError("machine element missing required 'name' attribute")
     description_elem = elem.find("description")
     if description_elem is None:
-        raise DATError(f"machine '{name}' missing required <description>")
+        raise DATError(f"machine {name!r} missing required <description>")
     # FP28 B3: itertext() walks child element text + tails, so a
     # mixed-content <description>Foo <i>bar</i> baz</description> yields
     # the full "Foo bar baz" rather than only ".text" ("Foo "). MAME DATs
     # don't currently ship mixed-content, but the fix is defensive.
     description = "".join(description_elem.itertext()).strip()
     if not description:
-        raise DATError(f"machine '{name}' missing required <description>")
+        raise DATError(f"machine {name!r} missing required <description>")
 
     raw_manufacturer = _text(elem, "manufacturer")
     publisher, developer = split_manufacturer(raw_manufacturer)
@@ -323,7 +323,7 @@ def _rom_from_element(elem: Any) -> Rom:
         size = int(raw_size) if raw_size else None
     except ValueError as exc:
         rom_name = elem.get("name", "<unnamed>")
-        raise DATError(f"rom '{rom_name}' has non-integer size {raw_size!r}") from exc
+        raise DATError(f"rom {rom_name!r} has non-integer size {raw_size!r}") from exc
     try:
         return Rom(
             name=elem.get("name", ""),

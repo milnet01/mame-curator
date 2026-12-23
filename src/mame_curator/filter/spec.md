@@ -92,6 +92,8 @@ Sessions slice; they do **not** drop. The slice is applied inside `run_filter` *
 
 ## YAML schemas
 
+All three filter YAML files (`overrides.yaml`, `sessions.yaml`, `state.yaml`) are refused with the loader's typed error when over 8 MiB or when they use a YAML alias (`*name`), which covers merge keys.
+
 ### `overrides.yaml`
 
 ```yaml

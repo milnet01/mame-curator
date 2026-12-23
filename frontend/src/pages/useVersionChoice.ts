@@ -51,12 +51,15 @@ export function useVersionChoice(
         // A cart entry is saved under whichever version was on show when added.
         // The version it was added as is no other version (mame-curator-1282).
         const names = new Set(family.items.map((game) => game.short_name));
-        for (const { shortName } of cart.items) {
-          if (names.has(shortName)) {
-            const other = req.winner === shortName ? undefined : req.winner;
-            cart.setVariant(shortName, other);
-          }
+        const [kept, ...extra] = cart.items
+          .map((item) => item.shortName)
+          .filter((name) => names.has(name));
+        if (kept !== undefined) {
+          cart.setVariant(kept, req.winner === kept ? undefined : req.winner);
         }
+        // A family can have two entries, if its card changed between adds.
+        // Both would now send the same version.
+        if (extra.length > 0) cart.removeAll(extra);
         setFocusCard(req.winner);
         if (report) {
           report.onSaved(warnings, unusable);

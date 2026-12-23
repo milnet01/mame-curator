@@ -1,7 +1,7 @@
 r"""URL builder for libretro-thumbnails MAME images.
 
 Per ``docs/specs/P05-media.md`` § Public API. Mirrors the upstream filename rule:
-characters in ``& * / : \ < > ? | "`` are escaped to ``_``; the result is
+characters in ``& * / : ` \ < > ? | "`` are escaped to ``_``; the result is
 percent-encoded for URL safety.
 """
 
@@ -15,10 +15,8 @@ from mame_curator.parser.models import Machine
 
 _BASE_URL = "https://raw.githubusercontent.com/libretro-thumbnails/MAME/master"
 
-# The 10 characters libretro-thumbnails escapes from descriptions to filenames.
-# Matches the upstream rule for the MAME repo; see design §6.4 line 732 and
-# roadmap line 396 (both intend the same set despite a markdown-rendering bug).
-_ESCAPE_CHARS = frozenset('&*/:\\<>?|"')
+# The characters libretro-thumbnails escapes from descriptions to filenames.
+_ESCAPE_CHARS = frozenset('&*/:`\\<>?|"')
 
 _KIND_FOLDER = {
     "boxart": "Named_Boxarts",

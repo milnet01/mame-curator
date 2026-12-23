@@ -33,6 +33,13 @@ describe("StatsPage", () => {
     expect(screen.getByText("Capcom")).toBeInTheDocument();
   });
 
+  // mame-curator-1291: a name cut short cannot be read at large text.
+  it("shows a long name in full", () => {
+    const name = screen.getByText("Fighting");
+    expect(name).not.toHaveClass("truncate");
+    expect(name).toHaveClass("break-words");
+  });
+
   it("renders the total library size", () => {
     expect(screen.getByText(/15\.4 GB/)).toBeInTheDocument();
   });

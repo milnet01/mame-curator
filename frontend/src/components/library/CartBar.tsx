@@ -41,8 +41,9 @@ export function CartBar({
   const ChevronIcon = expanded ? ChevronDown : ChevronUp;
 
   return (
-    // mame-curator-1213: the buttons wrap below the summary, so a narrow
-    // window (320px, about 400% zoom) does not widen the page.
+    // mame-curator-1213: the buttons wrap below the summary, and among
+    // themselves, so a narrow window (320px, about 400% zoom) does not widen
+    // the page.
     <footer className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t bg-background/95 px-4 py-2 backdrop-blur">
       <div className="flex items-center gap-2 text-sm tabular-nums">
         <ShoppingCart className="h-4 w-4" aria-hidden="true" />
@@ -57,7 +58,7 @@ export function CartBar({
                 )}
         </span>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {/* FP24-X: zero-result filter still shows the bulk-add affordance
             with a confusing "Add all 0" label. Only render when there's
             something to add. */}

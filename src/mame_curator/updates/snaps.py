@@ -21,6 +21,7 @@ from __future__ import annotations
 import contextlib
 import logging
 import re
+import secrets
 import shutil
 import zipfile
 from dataclasses import dataclass
@@ -89,6 +90,8 @@ async def discover_snap_pack_url(
         url, nnn = match.group(1), int(match.group(2))
         if url.startswith("/"):
             url = "https://www.progettosnaps.net" + url
+        # The pack has no checksum, so HTTPS is what vouches for it.
+        url = url.replace("http://", "https://", 1)
         candidates.append((nnn, url))
     if not candidates:
         raise ValueError(
@@ -196,7 +199,7 @@ async def _head_content_length(client: httpx.AsyncClient, url: str) -> int | Non
     """Return the declared content-length of ``url`` via HEAD, or ``None``."""
     try:
         response = await client.head(url)
-    except httpx.HTTPError as exc:
+    except (httpx.HTTPError, httpx.InvalidURL) as exc:
         logger.info("refresh_snaps: HEAD probe failed for %s: %s", url, exc)
         return None
     declared = response.headers.get("content-length")
@@ -220,6 +223,11 @@ def _is_flat_png(info: zipfile.ZipInfo) -> bool:
     return name.lower().endswith(".png")
 
 
+def _already_there(dest: Path) -> bool:
+    """True for a snap to leave alone. An empty file is not one: a power cut leaves those."""
+    return dest.exists() and dest.stat().st_size > 0
+
+
 def _extract_pack(pack_path: Path, snap_dir: Path, *, force: bool) -> tuple[int, int]:
     """Extract ``*.png`` entries from ``pack_path`` flat into ``snap_dir``.
 
@@ -237,7 +245,9 @@ def _extract_pack(pack_path: Path, snap_dir: Path, *, force: bool) -> tuple[int,
         # unpacked. zipfile cuts each entry at its declared file_size, so the
         # sum holds; a snap already present is skipped unless forced.
         needed = sum(
-            info.file_size for info in entries if force or not (snap_dir / info.filename).exists()
+            info.file_size
+            for info in entries
+            if force or not _already_there(snap_dir / info.filename)
         )
         free = shutil.disk_usage(snap_dir).free
         if needed > free:
@@ -247,12 +257,13 @@ def _extract_pack(pack_path: Path, snap_dir: Path, *, force: bool) -> tuple[int,
         for info in entries:
             name = info.filename
             dest = snap_dir / name
-            if dest.exists() and not force:
+            if not force and _already_there(dest):
                 skipped += 1
                 continue
             # CR-04-5: beside it, then renamed, so an interrupted run leaves no
-            # cut-short PNG that a later run would skip as present.
-            part = dest.with_name(dest.name + ".part")
+            # cut-short PNG that a later run would skip as present. Unique, so
+            # two runs cannot write into each other's (mame-curator-1291).
+            part = dest.with_name(f"{dest.name}.{secrets.token_hex(8)}.part")
             try:
                 with zf.open(info) as src, part.open("wb") as dst:
                     shutil.copyfileobj(src, dst)

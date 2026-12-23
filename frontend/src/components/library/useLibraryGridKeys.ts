@@ -90,7 +90,10 @@ export function useLibraryGridKeys({
   return useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
       // Ctrl+R, Ctrl+S, Ctrl+K and the like belong to the browser or palette.
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // Ctrl+Home and Ctrl+End are the ARIA grid keys for the first and last
+      // cell, which Home and End also reach here.
+      const gridEnd = e.ctrlKey && (e.key === "Home" || e.key === "End");
+      if ((e.ctrlKey && !gridEnd) || e.metaKey || e.altKey) return;
       // Any key the grid acts on ends a walkthrough search still waiting for
       // a page, so the page landing cannot pull focus from where it went.
       advanceFrom.current = null;

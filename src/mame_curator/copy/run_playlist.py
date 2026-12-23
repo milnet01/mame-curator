@@ -1,4 +1,4 @@
-"""Which entries a copy run's `mame.lpl` gets, and what an APPEND copy keeps."""
+"""Which entries a copy run's `mame.lpl` gets, and what it keeps of the old one."""
 
 from __future__ import annotations
 
@@ -6,7 +6,8 @@ from pathlib import Path
 from typing import Any
 
 from mame_curator.copy.errors import PlaylistError
-from mame_curator.copy.playlist import read_lpl, read_lpl_document
+from mame_curator.copy.paths import is_same_file
+from mame_curator.copy.playlist import read_lpl_document
 from mame_curator.copy.types import (
     ConflictStrategy,
     CopyOutcome,
@@ -17,19 +18,24 @@ from mame_curator.copy.types import (
 )
 
 
+def _entry_path(item: Any) -> str:
+    """The file a playlist entry names, or "" when it names none."""
+    raw = item.get("path") if isinstance(item, dict) else None
+    return raw if isinstance(raw, str) else ""
+
+
 def playlist_holds_only_winners(plan: CopyPlan) -> bool:
     """Does every entry of the existing playlist name one of the plan's winners?
 
-    A CANCEL re-run rewrites the playlist with the winners alone, so it is a
-    no-op only when this holds (mame-curator-1230). A playlist that cannot be
-    read does not.
+    A CANCEL re-run is a no-op only when this holds (mame-curator-1230). A
+    playlist that cannot be read does not, nor does an entry naming no file.
     """
     try:
-        items = read_lpl(plan.playlist_file)
+        items = read_lpl_document(plan.playlist_file)["items"]
     except PlaylistError:
         return False
     winners = set(plan.winners)
-    return all(Path(it.get("path", "")).stem in winners for it in items)
+    return all(Path(_entry_path(it)).stem in winners for it in items)
 
 
 def should_cancel_for_playlist_conflict(plan: CopyPlan, pre: PreflightResult) -> bool:
@@ -49,35 +55,40 @@ def should_cancel_for_playlist_conflict(plan: CopyPlan, pre: PreflightResult) ->
     return not (every_winner_present and playlist_holds_only_winners(plan))
 
 
-def existing_playlist(plan: CopyPlan, pre: PreflightResult) -> dict[str, Any] | None:
-    """The destination playlist an APPEND copy keeps, settings and items; else None.
+def existing_playlist(plan: CopyPlan) -> dict[str, Any] | None:
+    """The destination playlist as it is now, settings and items; None if there is none.
 
-    A playlist that cannot be read raises ``PlaylistError``: APPEND promises
-    to keep those entries, so the copy must not replace them.
+    None under OVERWRITE too, which discards it. A playlist that cannot be
+    read raises ``PlaylistError``: the other strategies promise to keep its
+    entries, so the copy must not replace them.
     """
-    if pre.existing_playlist and plan.conflict_strategy is ConflictStrategy.APPEND:
-        return read_lpl_document(plan.playlist_file)
-    return None
+    if plan.conflict_strategy is ConflictStrategy.OVERWRITE:
+        return None
+    try:
+        plan.playlist_file.stat()
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    except OSError:
+        pass  # It is there but unreadable; reading it below raises the typed error.
+    return read_lpl_document(plan.playlist_file)
 
 
 def build_playlist_entries(
     plan: CopyPlan,
     succeeded: list[CopyOutcome],
     skipped: list[CopyOutcome],
-    existing_items: list[dict[str, Any]],
+    existing_items: list[Any],
     replaced_shorts: frozenset[str],
-) -> tuple[list[PlaylistEntry], list[dict[str, Any]]]:
-    """Compose mame.lpl: ``(new entries, old items kept unchanged)``.
+) -> tuple[list[PlaylistEntry], list[Any]]:
+    """Compose mame.lpl: ``(new entries, old items kept)``.
 
     Only winners *definitely present at dst* become entries (SUCCEEDED or
     SKIPPED_IDEMPOTENT); SKIPPED_MISSING_SOURCE / SKIPPED_EXISTING_VERSION
     / FAILED outcomes have no file at ``dst`` per spec § "Which winners
-    become entries". For APPEND, an old item is kept unless a present winner
-    has its file name, or replaced it; ``replaced_shorts`` names only
-    replacements that arrived (mame-curator-1230).
+    become entries". ``replaced_shorts`` names only replacements that
+    arrived (mame-curator-1230).
     """
     entries: list[PlaylistEntry] = []
-    present_basenames: set[str] = set()
     present_statuses = {CopyOutcomeStatus.SUCCEEDED, CopyOutcomeStatus.SKIPPED_IDEMPOTENT}
     for o in (*succeeded, *skipped):
         if o.role != "winner" or o.status not in present_statuses:
@@ -92,15 +103,73 @@ def build_playlist_entries(
                 abs_path=o.dst.resolve(),
             )
         )
-        present_basenames.add(o.dst.name)
 
-    kept: list[dict[str, Any]] = []
-    if plan.conflict_strategy is ConflictStrategy.APPEND:
-        gone = present_basenames | {f"{s}.zip" for s in replaced_shorts}
-        for it in existing_items:
-            # FP05 L5: skip empty paths; Path("") resolves to Path(".") and
-            # would carry the dest dir itself into mame.lpl.
-            raw_path = it.get("path", "")
-            if raw_path and Path(raw_path).name not in gone:
-                kept.append(it)
-    return entries, kept
+    replaced = [plan.dest_dir / f"{short}.zip" for short in replaced_shorts]
+    return _merge_into(_without(existing_items, replaced), entries)
+
+
+def _names(entry_path: Path, zip_name: str, zip_file: Path) -> bool:
+    """Is ``entry_path`` the game kept as ``zip_name``, in this folder or another?
+
+    On a drive that ignores case, `PACMAN.ZIP` is `pacman.zip` too, so a name
+    that differs only in case counts when it is the same file as ``zip_file``.
+    """
+    if entry_path.name == zip_name:
+        return True
+    same_folded = entry_path.name.casefold() == zip_name.casefold()
+    return same_folded and is_same_file(entry_path, zip_file)
+
+
+def _without(items: list[Any], replaced: list[Path]) -> list[Any]:
+    """The old items that name none of the ``replaced`` files, unchanged."""
+    by_folded_name = {p.name.casefold(): p for p in replaced}
+    kept: list[Any] = []
+    for it in items:
+        old = Path(_entry_path(it))
+        gone = by_folded_name.get(old.name.casefold())
+        if gone is None or not _names(old, gone.name, gone):
+            kept.append(it)
+    return kept
+
+
+def _is_gone(path: Path) -> bool:
+    """Is there certainly no file at ``path``? False when that cannot be checked."""
+    if not path.is_absolute():
+        return False  # RetroArch's folder, not this app's, says where it leads
+    try:
+        path.stat()
+    except (FileNotFoundError, NotADirectoryError):
+        return True
+    except (OSError, ValueError):  # ValueError: a NUL in the path
+        return False
+    return False
+
+
+def _merge_into(
+    items: list[Any], entries: list[PlaylistEntry]
+) -> tuple[list[PlaylistEntry], list[Any]]:
+    """Keep every old item, and add an entry only for a game that has none.
+
+    An item for the game in another folder does not count while its file is
+    still there: it may be another set, opened with another core. When that
+    file is gone, the first such item is pointed at the copied file and keeps
+    its core and other fields.
+    """
+    by_folded_name = {f"{e.short_name}.zip".casefold(): e for e in entries}
+    kept = list(items)
+    listed: set[str] = set()
+    moved: dict[str, tuple[int, PlaylistEntry]] = {}
+    for i, it in enumerate(items):
+        old = Path(_entry_path(it))
+        entry = by_folded_name.get(old.name.casefold())
+        if entry is None or not _names(old, f"{entry.short_name}.zip", entry.abs_path):
+            continue
+        if old == entry.abs_path or is_same_file(old, entry.abs_path):
+            listed.add(entry.short_name)
+        elif _is_gone(old):
+            moved.setdefault(entry.short_name, (i, entry))
+    for short, (i, entry) in moved.items():
+        if short not in listed:
+            kept[i] = {**items[i], "path": str(entry.abs_path)}
+            listed.add(short)
+    return [e for e in entries if e.short_name not in listed], kept

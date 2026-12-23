@@ -5,15 +5,18 @@ static analysis finds, so a bundle can start without a module uvicorn picks
 at run time, or without the SPA or the Help pages. Each check imports its
 stack inside the function, so this module imports cleanly when one is
 missing and a test can replace a single check. ``cli/commands/self_test.py``
-prints the result; library code does not print.
+prints the result; library code does not print, and logs why a check failed.
 """
 
 from __future__ import annotations
 
+import logging
 import sys
 from collections.abc import Callable
 
 from mame_curator._resources import frontend_dist
+
+logger = logging.getLogger(__name__)
 
 
 def _check_lxml() -> None:
@@ -65,5 +68,6 @@ def first_failure() -> str | None:
         try:
             check()
         except Exception:  # any failure is the answer; the token names it
+            logger.exception("self-test: the %s check failed", token)
             return token
     return None

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import sys
 from pathlib import Path
 from typing import BinaryIO
+from urllib.parse import urlsplit
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +80,9 @@ class InstanceLock:
             # The lock still guards the folder; a second launch then says
             # only that a copy runs, without its address.
             logger.warning("could not record this copy's address: %r", str(exc))
+            # Nor may it be sent to the address of the last run.
+            with contextlib.suppress(OSError):
+                (self._data_dir / URL_NAME).unlink(missing_ok=True)
         return True
 
     def release(self) -> None:
@@ -85,6 +90,18 @@ class InstanceLock:
         if self._handle is not None:
             self._handle.close()
             self._handle = None
+
+
+def is_claimed(data_dir: Path) -> bool:
+    """Is a copy running with this data folder? Creates nothing, claims nothing."""
+    try:
+        with (data_dir / LOCK_NAME).open("r+b") as handle:
+            _lock(handle)  # closing the file drops it again
+    except _HeldElsewhere:
+        return True
+    except OSError:  # no lock file yet, or a filesystem that cannot lock
+        return False
+    return False
 
 
 def running_url(data_dir: Path) -> str | None:
@@ -96,4 +113,8 @@ def running_url(data_dir: Path) -> str | None:
         return None
     if not url.startswith("http://") or not url.isprintable() or " " in url:
         return None
-    return url
+    try:
+        port = urlsplit(url).port
+    except ValueError:
+        return None
+    return url if port is not None else None

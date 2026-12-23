@@ -36,21 +36,22 @@ function StatsSection({
         {title}
       </h2>
       {entries.length === 0 ? (
-        <p className="text-xs text-muted-foreground">No data yet.</p>
+        <p className="text-xs text-muted-foreground">{strings.stats.noData}</p>
       ) : (
         <ul className="flex flex-col gap-1">
           {entries.map(([key, value]) => (
             <li
               key={key}
-              className="grid grid-cols-[8rem_1fr_3rem] items-center gap-2 text-sm"
+              className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1 text-sm"
             >
-              <span className="truncate">{key}</span>
+              <span className="break-words">{key}</span>
+              <span className="text-right font-mono tabular-nums">{value}</span>
+              {/* On its own row, so the name has the width to be read in full. */}
               <span
-                className="h-3 rounded bg-primary"
+                className="col-span-2 h-3 rounded bg-primary"
                 style={{ width: `${(value / max) * 100}%` }}
                 aria-hidden="true"
               />
-              <span className="text-right font-mono tabular-nums">{value}</span>
             </li>
           ))}
         </ul>

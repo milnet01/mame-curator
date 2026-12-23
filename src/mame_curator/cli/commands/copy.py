@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from pathlib import Path
 
 from rich.console import Console
 from rich.markup import escape
@@ -27,9 +28,63 @@ _INPUTS = ("dat", "listxml", "filter_report", "source", "dest")
 _SHOWN_MISSING = 5
 
 
+def _read_winners(report: Path, err_console: Console) -> tuple[str, ...] | None:
+    """The games `report` lists, or None once the reason it gives none is printed."""
+    try:
+        data = json.loads(report.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        err_console.print(
+            f"[red]error:[/red] failed to read filter report {shown_path(report)}: "
+            f"{escape(str(exc))}"
+        )
+        return None
+    winners = data.get("winners", []) if isinstance(data, dict) else None
+    if not isinstance(winners, list) or not all(isinstance(name, str) for name in winners):
+        err_console.print(
+            f"[red]error:[/red] filter report {shown_path(report)} has no list of game names "
+            "under `winners`. Make it with `mame-curator filter`."
+        )
+        return None
+    if not winners:
+        # mame-curator-1182: with no winners, OVERWRITE would empty mame.lpl.
+        err_console.print(
+            f"[red]error:[/red] filter report {shown_path(report)} lists no winners; "
+            "nothing to copy"
+        )
+        return None
+    return tuple(winners)
+
+
+def _data_dir(config_path: Path | None, err_console: Console) -> Path | None:
+    """The folder of the activity log and recycle bin, or None once an error is printed.
+
+    `--config`'s own data folder, as the app uses. Without it `./data`, never the
+    file `serve` would read: the files of an earlier run are in `./data`.
+    """
+    if config_path is None:
+        return Path("data")
+    if config_path.is_dir():
+        err_console.print(
+            f"[red]error:[/red] {shown_path(config_path)} is a folder; "
+            "--config needs the config.yaml file itself"
+        )
+        return None
+    if not config_path.is_file():
+        err_console.print(f"[red]error:[/red] config file not found: {shown_path(config_path)}")
+        return None
+    from mame_curator.api.state import data_dir_for
+
+    return data_dir_for(config_path)
+
+
 def _cmd_copy(args: argparse.Namespace) -> int:
     console = Console(soft_wrap=True)
     err_console = Console(stderr=True, soft_wrap=True)
+
+    data_dir = _data_dir(args.config, err_console)
+    if data_dir is None:
+        return 1
+    data_dir_line = f"  data folder: {shown_path(data_dir.absolute())}"
 
     if args.purge_recycle:
         # FP06 A1: the --purge-recycle short-circuit returns before B9's try
@@ -37,8 +92,9 @@ def _cmd_copy(args: argparse.Namespace) -> int:
         # broken symlink, NFS hiccup) was reaching the user as a traceback.
         # Flat outer try mirrors B9's pattern; B9's try is reserved for
         # parser-input loading and binds variables consumed downstream.
+        console.print(data_dir_line)
         try:
-            dirs, freed = purge_recycle()
+            dirs, freed = purge_recycle(recycle_root=data_dir / "recycle")
         except OSError as exc:
             err_console.print(f"[red]error:[/red] failed to purge recycle: {escape(str(exc))}")
             return 1
@@ -70,22 +126,8 @@ def _cmd_copy(args: argparse.Namespace) -> int:
         err_console.print(f"[red]error:[/red] cannot read input: {escape(str(exc))}")
         return 1
 
-    try:
-        report_data = json.loads(args.filter_report.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        err_console.print(
-            f"[red]error:[/red] failed to read filter report {shown_path(args.filter_report)}: "
-            f"{escape(str(exc))}"
-        )
-        return 1
-
-    winners = tuple(report_data.get("winners", ()))
-    if not winners:
-        # mame-curator-1182: with no winners, OVERWRITE would empty mame.lpl.
-        err_console.print(
-            f"[red]error:[/red] filter report {shown_path(args.filter_report)} lists no winners; "
-            "nothing to copy"
-        )
+    winners = _read_winners(args.filter_report, err_console)
+    if winners is None:
         return 1
     absent = [short for short in winners if short not in machines]
     if absent:
@@ -109,8 +151,9 @@ def _cmd_copy(args: argparse.Namespace) -> int:
         dry_run=args.dry_run,
     )
 
+    console.print(data_dir_line)
     try:
-        report = run_copy(plan)
+        report = run_copy(plan, data_dir=data_dir)
     except CopyError as exc:
         err_console.print(f"[red]error:[/red] copy failed: {escape(str(exc))}")
         return 1

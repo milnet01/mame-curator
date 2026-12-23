@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { GuideAction } from "../GuideAction";
 import { GuideStep } from "../GuideStep";
+import { useTellFailureIfLeft } from "../useTellFailureIfLeft";
 import { ChoiceLabel } from "../settings/SettingsStep";
 import { useConfig, useConfigPatch } from "@/hooks/useConfig";
 import { apiErrorMessage } from "@/lib/apiErrorToast";
@@ -27,6 +28,7 @@ export function CompilationsStep({
   const config = useConfig();
   // quiet: the step moves on or says what went wrong, so no toast repeats it.
   const patch = useConfigPatch({ quiet: true });
+  useTellFailureIfLeft(patch.isPending);
   const [error, setError] = useState<string | null>(null);
   const filters = config.data?.filters;
 

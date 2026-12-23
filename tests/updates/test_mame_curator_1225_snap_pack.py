@@ -46,6 +46,29 @@ def test_a_pack_larger_than_the_free_space_is_refused(
     assert list(snap_dir.iterdir()) == []
 
 
+def test_an_empty_snap_is_unpacked_again(tmp_path: Path) -> None:
+    """mame-curator-1291 07.9: a power cut can leave a renamed file with no bytes in it."""
+    snap_dir = tmp_path / "snap"
+    snap_dir.mkdir()
+    (snap_dir / "pacman.png").write_bytes(b"")
+    (snap_dir / "galaga.png").write_bytes(b"the user's own picture")
+    pack = _pack(tmp_path, {"pacman.png": b"\x89PNG", "galaga.png": b"\x89PNG"})
+    assert snaps._extract_pack(pack, snap_dir, force=False) == (1, 1)
+    assert (snap_dir / "pacman.png").read_bytes() == b"\x89PNG"
+    assert (snap_dir / "galaga.png").read_bytes() == b"the user's own picture"
+
+
+def test_another_runs_part_file_is_left_alone(tmp_path: Path) -> None:
+    """mame-curator-1291 07.1: a fixed `.part` name lets two runs tear one picture."""
+    snap_dir = tmp_path / "snap"
+    snap_dir.mkdir()
+    other = snap_dir / "pacman.png.part"
+    other.write_bytes(b"another run, half written")
+    snaps._extract_pack(_pack(tmp_path, {"pacman.png": b"\x89PNG"}), snap_dir, force=False)
+    assert (snap_dir / "pacman.png").read_bytes() == b"\x89PNG"
+    assert other.read_bytes() == b"another run, half written"
+
+
 async def test_refresh_reports_a_pack_too_large_to_unpack(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

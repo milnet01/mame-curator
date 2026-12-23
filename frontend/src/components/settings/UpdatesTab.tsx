@@ -142,7 +142,11 @@ function UpdateActionsRow({
         )}
         {releaseLink && (
           <ExternalLink
-            href={info.release_url ?? RELEASES_PAGE_URL}
+            href={
+              info.release_url?.startsWith("https://")
+                ? info.release_url
+                : RELEASES_PAGE_URL
+            }
             className="self-center text-sm underline"
           >
             {strings.settings.updates.packageLink}
@@ -258,12 +262,6 @@ export function UpdatesTab({
         label={strings.settings.updatesLabels.check_on_startup}
         checked={updates.check_on_startup}
         onChange={(v) => onChange("check_on_startup", v)}
-      />
-      <PrefSwitch
-        id="updates-ini-check-on-startup"
-        label={strings.settings.updatesLabels.ini_check_on_startup}
-        checked={updates.ini_check_on_startup}
-        onChange={(v) => onChange("ini_check_on_startup", v)}
       />
       {actions && (
         <IniRefreshPanel

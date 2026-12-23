@@ -28,6 +28,7 @@ beforeEach(() => {
   sessionStorage.clear();
   server.use(
     ...libraryPageBaseHandlers(),
+    http.head("/", () => new HttpResponse(null)),
     http.get("/api/updates/check", () => HttpResponse.json({})),
     http.get("/api/stats", () =>
       HttpResponse.json({

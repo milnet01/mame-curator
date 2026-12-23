@@ -2,6 +2,7 @@ import { useState } from "react";
 import { GuideAction } from "../GuideAction";
 import { GuideStep } from "../GuideStep";
 import { AbortCopyDialog } from "@/components/library/AbortCopyDialog";
+import { CopyEndWarnings } from "@/components/library/CopyEndWarnings";
 import type { CopyModalState } from "@/components/library/CopyModal";
 import { Progress } from "@/components/ui/progress";
 import { copyProblemHasActivity, copyView } from "@/lib/copyOutcome";
@@ -122,6 +123,7 @@ export function CopyingStep({
           </ul>
         </div>
       )}
+      <CopyEndWarnings ended={state.endWarnings} className="text-xl" />
 
       <AbortCopyDialog
         open={abortOpen && controllable}

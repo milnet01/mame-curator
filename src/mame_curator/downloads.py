@@ -8,15 +8,18 @@ Contract:
 - Returns the destination ``Path`` on success.
 - Returns ``ManualFallback`` (sentinel) on total failure — caller surfaces the
   URL to the user for manual download.
-- Atomic: streams into a ``.tmp`` sibling, checks the sha256, then renames, so
-  the destination is never partially written. A body that fails the check has
-  its ``.tmp`` deleted and never reaches the destination.
+- Atomic: streams into a uniquely named ``.tmp`` sibling, checks the sha256,
+  then renames, so the destination is never partially written. The ``.tmp`` is
+  deleted on every other way out; one a killed process left is deleted by the
+  next download of the same destination a day or more later.
 - Retry with exponential backoff on network errors, server errors (5xx),
   408 and 429; a ``Retry-After`` in seconds replaces the back-off, capped at
   ``RETRY_AFTER_CAP_SECONDS``.
   Any other client error (4xx, such as a 404) or a checksum mismatch does NOT retry
   the same URL, since asking again will not change the answer, but DOES try
-  the next mirror. A digest is compared without regard to case.
+  the next mirror, as a malformed URL does. A digest is compared without
+  regard to case.
+- An error from this disk, such as a full one, is a total failure at once.
 """
 
 from __future__ import annotations
@@ -26,13 +29,18 @@ import contextlib
 import hashlib
 import logging
 import os
+import re
+import secrets
+import ssl
+import stat
+import time
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
 
-from mame_curator._atomic import fsync_parent_dir, replace_retrying
+from mame_curator._atomic import fsync_file, fsync_parent_dir, replace_retrying
 from mame_curator._http import ALLOWED_URL_SCHEMES, BodyTooLarge, refused_scheme, stream_capped
 
 logger = logging.getLogger(__name__)
@@ -47,7 +55,10 @@ class InvalidUrlError(DownloadError):
 
 
 def _check_scheme(u: str) -> None:
-    scheme = refused_scheme(u)
+    try:
+        scheme = refused_scheme(u)
+    except ValueError as exc:  # urlparse on, say, an unclosed `[`
+        raise InvalidUrlError(f"download(): not a valid URL ({exc}): {u!r}") from exc
     if scheme is not None:
         raise InvalidUrlError(
             f"download(): URL scheme {scheme!r} not allowed (expected one of "
@@ -75,6 +86,8 @@ DEFAULT_MAX_BYTES = 100 * 1024 * 1024
 _RETRYABLE_CLIENT_ERRORS = frozenset({408, 429})
 # A server asking for longer does not hold an INI refresh hostage.
 RETRY_AFTER_CAP_SECONDS = 60.0
+# A temporary file untouched for this long belongs to a download that was killed.
+_TMP_STALE_S = 24 * 3600.0
 
 
 def _retry_after(response: httpx.Response) -> float | None:
@@ -84,6 +97,28 @@ def _retry_after(response: httpx.Response) -> float | None:
     except ValueError:
         return None
     return min(seconds, RETRY_AFTER_CAP_SECONDS) if seconds >= 0 else None
+
+
+def remove_stale_tmps(folder: Path, name_of_ours: re.Pattern[str]) -> None:
+    """Delete the temporary files that killed downloads left in ``folder``.
+
+    Only a file whose whole name matches and that is untouched for a day, so a
+    download in progress stays. A failure is logged and the caller goes on.
+    """
+    cutoff = time.time() - _TMP_STALE_S
+    try:
+        names = [n for n in os.listdir(folder) if name_of_ours.fullmatch(n)]
+    except OSError as exc:
+        logger.warning("downloads: cannot look for old temporary files: %s", exc)
+        return
+    for name in names:
+        tmp = folder / name
+        try:
+            st = tmp.lstat()
+            if stat.S_ISREG(st.st_mode) and st.st_mtime < cutoff:
+                tmp.unlink()
+        except OSError as exc:
+            logger.warning("downloads: cannot remove an old temporary file: %s", exc)
 
 
 async def download(
@@ -113,67 +148,66 @@ async def download(
     the caller's responsibility.
     """
     urls_to_try = [url, *mirrors]
-    expected = sha256.lower() if sha256 is not None else None
     # FP20-F: validate every URL up-front so a poisoned mirror can't
     # trigger a transport-level attack on fallback.
     for u in urls_to_try:
         _check_scheme(u)
 
-    last_error = ""
-
-    # FP27 B3 (closing-review cluster R1): `tmp` is bound once outside
-    # the attempt loop so every cleanup path can reach it (including a
-    # flush/fsync OSError that escapes the streaming `try`). dest is
-    # required + stable across attempts, so the `.tmp` sibling path
-    # is the same for every retry.
     dest.parent.mkdir(parents=True, exist_ok=True)
-    tmp = dest.with_suffix(dest.suffix + ".tmp")
-    for u in urls_to_try:
+    # The name used below, or `.tmp` alone as up to v1.5.1.
+    ours = re.compile(re.escape(dest.name) + r"(\.[0-9a-f]{16})?\.tmp")
+    remove_stale_tmps(dest.parent, ours)
+    # Unique, so two downloads of one file cannot write into each other's
+    # (mame-curator-1291). Named by hand: `mkstemp` would leave it 0o600.
+    tmp = dest.with_name(f"{dest.name}.{secrets.token_hex(8)}.tmp")
+    try:
+        return await _first_that_works(
+            urls_to_try,
+            tmp=tmp,
+            dest=dest,
+            client=client,
+            expected=sha256.lower() if sha256 is not None else None,
+            max_attempts=max_attempts,
+            max_bytes=max_bytes,
+        )
+    finally:
+        # Every way out, Ctrl-C included: no later run reuses this name.
+        with contextlib.suppress(OSError):
+            tmp.unlink(missing_ok=True)
+
+
+async def _first_that_works(
+    urls: Sequence[str],
+    *,
+    tmp: Path,
+    dest: Path,
+    client: httpx.AsyncClient,
+    expected: str | None,
+    max_attempts: int,
+    max_bytes: int,
+) -> Path | ManualFallback:
+    """Try each URL in turn through ``tmp``, which the caller removes."""
+    last_error = "no attempts made"
+    for u in urls:
         wait: float | None = None
         for attempt in range(max_attempts):
             if attempt > 0:
                 await asyncio.sleep(wait if wait is not None else 2 ** (attempt - 1))
                 wait = None
+            hasher = hashlib.sha256()
             try:
-                # FP21-P: stream-mode request so we can enforce the
-                # byte cap incrementally and avoid buffering oversized
-                # bodies in memory.
-                async with client.stream("GET", u) as response:
-                    response.raise_for_status()
-                    declared = response.headers.get("Content-Length")
-                    if declared is not None:
-                        try:
-                            if int(declared) > max_bytes:
-                                last_error = (
-                                    f"BodyTooLarge: {u}: Content-Length "
-                                    f"{declared} exceeds cap {max_bytes}"
-                                )
-                                logger.warning("downloads: %s", last_error)
-                                break  # next mirror; same URL won't shrink
-                        except ValueError:
-                            pass  # malformed header; fall through to streaming cap
-                    # FP27 B3: stream chunks straight into the `.tmp`
-                    # sibling instead of buffering into RAM. Sha256 is
-                    # verified incrementally as bytes flow past.
-                    hasher = hashlib.sha256() if sha256 is not None else None
-                    try:
-                        with tmp.open("wb") as tmp_handle:
-                            await stream_capped(
-                                response, tmp_handle, url=u, max_bytes=max_bytes, hasher=hasher
-                            )
-                            tmp_handle.flush()
-                            os.fsync(tmp_handle.fileno())
-                    except BodyTooLarge as e:
-                        last_error = str(e)
-                        logger.warning("downloads: %s", last_error)
-                        with contextlib.suppress(OSError):
-                            tmp.unlink(missing_ok=True)
-                        break  # next mirror
-            except (httpx.HTTPError, OSError) as e:
-                # FP27 B3 cluster R1: include OSError so a flush/fsync
-                # failure on the streaming-write success path is caught
-                # here too — without this, a partial `.tmp` outlived
-                # the failure and orphaned on disk.
+                await _fetch(client, u, tmp, max_bytes=max_bytes, hasher=hasher)
+                if expected is None or hasher.hexdigest() == expected:
+                    replace_retrying(tmp, dest)
+                    fsync_parent_dir(dest)
+                    return dest
+            except BodyTooLarge as e:
+                last_error = str(e)
+                logger.warning("downloads: %s", last_error)
+                break  # next mirror; the same URL won't shrink
+            except (httpx.HTTPError, httpx.InvalidURL, ssl.SSLError, ConnectionError) as e:
+                # The last two are OSErrors, but a dropped connection's: httpx
+                # does not wrap every one. They must come before OSError.
                 last_error = f"{type(e).__name__}: {e}"
                 logger.warning(
                     "downloads: attempt %d/%d for %s failed: %s",
@@ -182,39 +216,46 @@ async def download(
                     u,
                     last_error,
                 )
-                # Clean up any partial .tmp from this attempt so the
-                # next attempt doesn't see a stale sibling.
-                with contextlib.suppress(OSError):
-                    tmp.unlink(missing_ok=True)
+                if isinstance(e, httpx.InvalidURL):
+                    break
                 if isinstance(e, httpx.HTTPStatusError) and e.response.status_code < 500:
-                    if e.response.status_code in _RETRYABLE_CLIENT_ERRORS:
-                        wait = _retry_after(e.response)
-                        continue
-                    # mame-curator-1250 CR-03-11b: a 4xx such as a 404 will
-                    # answer the same again, so try the next mirror.
-                    break
-                continue
-
-            if expected is not None and hasher is not None:
-                actual = hasher.hexdigest()
-                if actual != expected:
-                    last_error = f"ChecksumMismatch: {u}: expected {expected}, got {actual}"
-                    logger.warning("downloads: %s", last_error)
-                    with contextlib.suppress(OSError):
-                        tmp.unlink(missing_ok=True)
-                    # Server is serving wrong content; same URL won't fix it.
-                    break
-
-            try:
-                replace_retrying(tmp, dest)
+                    if e.response.status_code not in _RETRYABLE_CLIENT_ERRORS:
+                        # mame-curator-1250 CR-03-11b: a 4xx such as a 404 will
+                        # answer the same again, so try the next mirror.
+                        break
+                    wait = _retry_after(e.response)
             except OSError as e:
-                # CR-03-11c: the caller is promised a path or a ManualFallback.
+                # This disk: asking again, or a mirror, cannot help
+                # (mame-curator-1291).
                 last_error = f"{type(e).__name__}: {e}"
-                logger.warning("downloads: could not move %s into place: %s", dest, last_error)
-                with contextlib.suppress(OSError):
-                    tmp.unlink(missing_ok=True)
-                return ManualFallback(url=url, reason=last_error)
-            fsync_parent_dir(dest)
-            return dest
+                logger.warning("downloads: could not save %s: %s", dest, last_error)
+                return ManualFallback(url=urls[0], reason=last_error)
+            else:
+                last_error = f"ChecksumMismatch: {u}: expected {expected}, got {hasher.hexdigest()}"
+                logger.warning("downloads: %s", last_error)
+                break  # Server is serving wrong content; same URL won't fix it.
 
-    return ManualFallback(url=url, reason=last_error or "no attempts made")
+    return ManualFallback(url=urls[0], reason=last_error)
+
+
+async def _fetch(
+    client: httpx.AsyncClient, url: str, tmp: Path, *, max_bytes: int, hasher: hashlib._Hash
+) -> None:
+    """Stream ``url``'s body into ``tmp``, on disk when this returns.
+
+    Raises ``BodyTooLarge`` before reading a body whose Content-Length is over
+    ``max_bytes``, and while reading one that grows past it.
+    """
+    async with client.stream("GET", url) as response:
+        response.raise_for_status()
+        declared = response.headers.get("Content-Length")
+        # A malformed header is left to the cap on the body itself.
+        with contextlib.suppress(ValueError):
+            if declared is not None and int(declared) > max_bytes:
+                raise BodyTooLarge(
+                    f"BodyTooLarge: {url}: Content-Length {declared} exceeds cap {max_bytes}"
+                )
+        with tmp.open("wb") as tmp_handle:
+            await stream_capped(response, tmp_handle, url=url, max_bytes=max_bytes, hasher=hasher)
+            tmp_handle.flush()
+            fsync_file(tmp_handle.fileno())

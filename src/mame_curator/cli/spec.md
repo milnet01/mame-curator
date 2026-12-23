@@ -60,17 +60,20 @@ it stays as a command for scripts.
 | `--dest-roms <dir>` | Skip that prompt. |
 | `--retroarch-playlist <file>` | Skip that prompt. |
 
-A path given by flag is used as given. A typed path has `~` expanded,
-and an empty answer re-prompts. With all four path flags supplied,
-`setup` never prompts.
+A typed path has `~` expanded; a flag's does not. An empty answer re-prompts.
+A relative path is saved as an absolute one, except in a `./config.yaml`
+found without `--out`, which `serve` reads only from that same folder.
+With all four path flags supplied, `setup` never prompts.
 
 | `setup` exit | When |
 |---|---|
 | `0` | The config was written. |
-| `1` | The target file exists without `--force`; stdin closes before a prompt is answered (the line names the four path flags); `source_roms` is not a directory; `source_dat` is not a file; a folder could not be created; or the write failed. Each prints one `error:` line on stderr. |
+| `1` | The target file exists without `--force`; a running copy uses it (its next save would undo the change); stdin closes before a prompt is answered (the line names the four path flags); `source_roms` is not a directory; `source_dat` is not a file; a folder could not be created; or the write failed. Each prints one `error:` line on stderr. |
 | `2` | argparse usage error. |
 
-**`refresh-inis` and `refresh-snaps` find their config the same way.** With no `--config` they use `resolve_config_path`, so they read and update the file `serve` reads. None of the three creates the per-user starter; only `serve` does. `refresh-inis` updates only `paths.*` fields that are unset, and a relative `--dest` goes in as an absolute path, except into a `./config.yaml`, which `serve` reads only from that same folder. When it downloads files but updates nothing, it says so, and still exits by the downloads alone: there is no such file, the file cannot be read or written, the file or its `paths:` is not a mapping, or every path was already set. `--no-config` skips the update and the message.
+**`refresh-inis` and `refresh-snaps` find their config the same way.** With no `--config` they use `resolve_config_path`, so they read and update the file `serve` reads. None of the three creates the per-user starter; only `serve` does. `refresh-inis` updates only `paths.*` fields that are unset, and a relative `--dest` goes in as an absolute path, except into a `./config.yaml`, which `serve` reads only from that same folder. When it downloads files but updates nothing, it says so, and still exits by the downloads alone: there is no such file, the file cannot be read or written, the file or its `paths:` is not a mapping, a running copy uses it (its next save would undo the change), or every path was already set. `--no-config` skips the update and the message.
+
+**`copy` finds its data folder another way.** That folder holds the activity log and the recycle bin. With `--config` it is that file's own, `data/` beside it, as the app uses; a `--config` that does not exist or is not a file is an error, exit `1`. Without `--config` it is `./data`, and never the folder of the file `serve` reads, since that would hide what earlier runs left in `./data`. Every mode prints the folder it uses on a `data folder:` line.
 
 The CLI MUST refuse to run with no subcommand (argparse `required=True` on the subparsers group). Adding a subcommand is a change to `build_parser()` alone — register the subparser and attach its handler with `set_defaults(func=...)`; `run()` is never edited. See § "Dispatch pattern" for the mandatory form. Handlers live one-per-module in `cli/commands/<name>.py` (dashes in the subcommand name become underscores in the module name: `refresh-inis` → `cli/commands/refresh_inis.py`) and are re-exported from `cli/__init__.py` as `_cmd_<name>` so tests can import them from their historical location.
 
@@ -137,8 +140,8 @@ surface too**; `P04-http-api.md` § "Contract" says so and defers here.
    coding-standards §9's "typed exceptions per module" bars raising bare
    `Exception` — not reusing a sibling module's typed error for the exact
    condition it names.
-5. Another copy holds this config's data folder and recorded no address
-   (§ One copy per data folder).
+5. Another copy holds this config's data folder and recorded no address, or
+   closed before it answered there (§ One copy per data folder).
 6. `create_app` raised `ConfigError` / `ParserError` / `FilterError`.
 7. The bind raised — `OSError`, or `OverflowError` (a **resolved** port
    outside 0-65535, which can come from `--port` or from `server.port` —
@@ -318,7 +321,7 @@ It is opened from a **daemon thread that polls the resolved address until this s
 
 **A port that accepts is not enough.** Another program, or another copy of this app, may hold it, and this copy is then about to fail to bind. Each `serve` run makes a random value and hands it to uvicorn as the `x-mame-curator-instance` header, which uvicorn adds to every reply. Each poll sends `HEAD /` and opens only when the reply carries this run's value. The value identifies, and guards nothing.
 
-**Poll budget** — all three constants are module-level in `cli/commands/serve.py` so a test can monkeypatch them:
+**Poll budget** — all three constants are module-level in `cli/commands/_browser.py` so a test can monkeypatch them:
 
 | Constant | Value | Why |
 |---|---|---|
@@ -366,16 +369,17 @@ def _is_wildcard(host: str) -> bool:
 
 Two copies sharing one data folder would overwrite each other's edits. So `serve` claims the folder before `create_app`, once the `server:` block is read and the host and port are resolved. The data folder is the one the API uses, `data/` beside `config.yaml` (`api.state.data_dir_for`).
 
-**The claim is an exclusive, non-blocking OS lock on `data/instance.lock`**, held until `_cmd_serve` returns. The OS also drops it when the process dies, so a crash leaves no stale claim. On a claim, `serve` writes the address the browser would open to `data/instance.url`, or an empty file when the port is `0`.
+**The claim is an exclusive, non-blocking OS lock on `data/instance.lock`**, held until `_cmd_serve` returns. The OS also drops it when the process dies, so a crash leaves no stale claim. On a claim, `serve` writes the address the browser would open to `data/instance.url`, or an empty file when the port is `0`. When that write fails, the last run's address is deleted.
 
 **When another copy holds the lock, `serve` hands over and starts nothing.** It reads `data/instance.url`.
 
-- **An `http://` address** → it prints `MAME Curator is already running at <url>` to stdout, opens that address in the browser, and exits `0`. The open follows § Browser's three conditions (flag, marker, config), each skip logging its § Browser line; there is no poll, since the other copy already answers.
-- **No usable address** → one `error:` line saying MAME Curator is already running with this config, and exit `1` (path 5).
+- **An `http://` address** → it prints `MAME Curator is already running at <url>` to stdout, opens that address in the browser, and exits `0`. The open follows § Browser's three conditions (flag, marker, config), each skip logging its § Browser line.
+- **The open waits for the other copy.** A copy claims the folder before it loads its library, so it may not answer yet. The second launch says so once, then polls on § Browser's budget until a reply carries the `x-mame-curator-instance` header, whatever its value. If the lock is dropped first, it prints one `error:` line and exits `1` (path 5). If the budget runs out, it logs § Browser's line and exits `0`. Ctrl-C while it waits exits `130`.
+- **No usable address**, which includes one with no valid port → one `error:` line saying MAME Curator is already running with this config, and exit `1` (path 5).
 
 **A lock the filesystem cannot take is not a held one.** When locking fails for any other reason, such as a share that does not support it, `serve` logs a WARNING and runs unlocked. Windows reports both cases alike, so there any failure counts as held.
 
-**Test surface** (`tests/cli/test_mame_curator_1226_single_instance.py`): a held lock with an address exits `0`, prints the address and opens it once, and never creates the app; the flag suppresses that open; a held lock with no address exits `1`; a running `serve` holds the lock and has written its address, and releases the lock when it returns; a lock the filesystem refuses gives a WARNING and the server still runs.
+**Test surface** (`tests/cli/test_mame_curator_1226_single_instance.py`): a held lock with an address exits `0`, prints the address and opens it once, and never creates the app; the open waits for the header, ends when the lock is dropped, and gives up on budget; a failed address write leaves no old address; the flag suppresses that open; a held lock with no address exits `1`; a running `serve` holds the lock and has written its address, and releases the lock when it returns; a lock the filesystem refuses gives a WARNING and the server still runs.
 
 ### Entry points
 

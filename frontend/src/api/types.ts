@@ -483,8 +483,8 @@ export interface ConfigExportBundle {
   overrides: Record<string, unknown>;
   sessions: Record<string, unknown>;
   notes: Record<string, string>;
-  pictures?: Record<string, unknown>;
-  themes?: Record<string, unknown>;
+  pictures?: Record<string, unknown> | null;
+  themes?: Record<string, unknown> | null;
 }
 
 // === Copy job ==============================================================
@@ -596,6 +596,8 @@ export interface FsListing {
   path: string;
   entries: FsEntry[];
   parent: string | null;
+  /** Sent only when the folder held more than the server lists. */
+  truncated?: boolean;
 }
 
 export interface FsPath {

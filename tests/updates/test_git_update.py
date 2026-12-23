@@ -7,8 +7,10 @@ this checkout or the network.
 
 from __future__ import annotations
 
+import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -55,6 +57,16 @@ def test_dirty_tree_refuses_before_anything(clone: Path) -> None:
     assert err.value.code == "update_dirty_tree"
     assert snapped == []
     assert not any("fetch" in call[0] for call in rec.calls)
+
+
+def test_a_failed_status_is_not_called_uncommitted_changes(clone: Path) -> None:
+    """mame-curator-1291 07.4 — git could not say, so the user has nothing to commit."""
+    with pytest.raises(UpdateError) as err:
+        apply_git_update(
+            clone, target="v1.1.0", before_move=lambda: "s", run=Recorder(fail_git=("status",))
+        )
+    assert err.value.code == "update_git_failed"
+    assert "status: failed" in (err.value.output or "")
 
 
 def test_missing_tool_refuses_before_anything(clone: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -184,10 +196,25 @@ def test_a_failed_reset_is_not_reported_as_rolled_back(clone: Path) -> None:
     assert result.to_commit == git(clone, "rev-parse", "v1.1.0")
 
 
+def test_a_git_too_old_for_the_update_is_told_so(clone: Path) -> None:
+    """mame-curator-1291 07.3 — an older git refuses the option and says nothing."""
+    real = Recorder()
+
+    def old_git(args: Any, **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        if args[1] == "rev-parse" and "--end-of-options" in args:
+            return subprocess.CompletedProcess(args, 1, "", "")
+        return real(args, **kwargs)
+
+    with pytest.raises(UpdateError) as err:
+        apply_git_update(clone, target="v1.1.0", before_move=lambda: "s", run=old_git)
+    assert err.value.code == "update_git_failed"
+    assert "git 2.30 or newer" in err.value.detail
+
+
 def test_a_target_is_never_read_as_an_option(clone: Path) -> None:
     """L1-7 — a tag name reaches git after --end-of-options."""
     rec = Recorder()
     apply_git_update(clone, target="v1.1.0", before_move=lambda: "s", run=rec)
     for args, _ in rec.calls:
-        if args[1] in ("merge", "merge-base"):
+        if any("v1.1.0" in arg for arg in args):
             assert args[-2] == "--end-of-options", args

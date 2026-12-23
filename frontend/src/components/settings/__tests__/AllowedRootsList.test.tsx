@@ -110,3 +110,63 @@ describe("AllowedRootsList (mame-curator-1175)", () => {
     expect(screen.getByText(USB.path)).toBeInTheDocument();
   });
 });
+
+describe("AllowedRootsList keyboard focus and states", () => {
+  async function revoke(path: string) {
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole("button", { name: s.allowedRemoveAria(path) }),
+    );
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: strings.destructive.revokeRoot(path),
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText(path)).not.toBeInTheDocument(),
+    );
+  }
+
+  it("moves focus to the next row's Remove after a removal", async () => {
+    serve([USB], [GONE]);
+    renderList();
+    await revoke(USB.path);
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: s.allowedRemoveAria(GONE.path) }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it("moves focus to the heading when the last row goes", async () => {
+    serve([USB], []);
+    renderList();
+    await revoke(USB.path);
+    await waitFor(() =>
+      expect(
+        screen.getByRole("heading", { name: s.allowedTitle }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it("says it is loading, then why the list could not be loaded", async () => {
+    let fail!: () => void;
+    const answered = new Promise<void>((resolve) => (fail = resolve));
+    server.use(
+      http.get("/api/fs/allowed-roots", async () => {
+        await answered;
+        return HttpResponse.json(
+          { code: "boom", detail: "no luck", fields: [] },
+          { status: 500 },
+        );
+      }),
+    );
+    renderList();
+    expect(screen.getByRole("status")).toHaveTextContent(s.allowedLoading);
+    fail();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/no luck/);
+    expect(
+      screen.getByRole("heading", { name: s.allowedTitle }),
+    ).toBeInTheDocument();
+  });
+});

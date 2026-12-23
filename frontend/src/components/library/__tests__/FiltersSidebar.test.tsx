@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { FiltersSidebar } from "../FiltersSidebar";
 import { baseFiltersValue } from "@/test/fixtures";
+import { strings } from "@/strings";
 
 // DS04 T3.1: removed redundant `afterEach(() => cleanup())` — vitest
 // `globals: true` enables RTL's auto-cleanup.
@@ -100,5 +101,21 @@ describe("FiltersSidebar", () => {
     await user.type(nameInput, "late-90s-fighters");
     await user.click(screen.getByRole("button", { name: /^save$/i }));
     expect(onSaveSession).toHaveBeenCalledWith("late-90s-fighters");
+  });
+
+  // mame-curator-1291 (12.2): each handle is named only "Minimum" or
+  // "Maximum", so the group has to say of what.
+  it("groups the two year handles under the name Year range", () => {
+    render(
+      <FiltersSidebar
+        value={baseFiltersValue}
+        onChange={() => {}}
+        onSaveSession={() => {}}
+      />,
+    );
+    const years = screen.getByRole("group", {
+      name: strings.library.filters.yearRangeLabel,
+    });
+    expect(within(years).getAllByRole("slider")).toHaveLength(2);
   });
 });

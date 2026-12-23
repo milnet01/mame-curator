@@ -251,7 +251,7 @@ internally (the chain is the recovery path); `resolve_wikipedia_extract`
 
 ### `escape_libretro(name: str) -> str`
 
-Replaces every character in `& * / : \ < > ? | "` (10 chars) with `_`;
+Replaces every character in `` & * / : ` \ < > ? | " `` with `_`;
 everything else (apostrophes, spaces, parens, hyphens, unicode) passes
 through. Idempotent (`_` isn't in the set). Applied **before** percent-encoding.
 
@@ -342,11 +342,11 @@ The per-source step all three share is `resolve.answer_from`.
 ### Remembered misses: `resolve_image_remembered`, `forget_misses` (mame-curator-1143)
 
 - `resolve_image_remembered(machine, kind, *, registry, cache_dir, client, settings) -> Path | None` is `resolve_image`, except a miss it remembers asks no source.
-- A miss is remembered only when every source in the chain answered with no picture. A source that raised `MediaRateLimited` or `MediaFetchError` may hold one, so that miss is not saved.
+- A miss is remembered only when every source in the chain answered with no picture. A source that raised `MediaRateLimited` or `MediaFetchError`, or switched itself off during the walk (a rejected MobyGames key), may hold one, so that miss is not saved.
 - The marker is `<cache_dir>/misses/<kind>/<sha256(name)>.miss`. It holds a fingerprint of the chain's source names and the caller's `settings` text. A different fingerprint asks again.
 - A marker counts while younger than `MISS_DAYS` (7 days, the user's choice of 2026-11-12) by its modified time. An older one, or one dated in the future, asks again.
 - A marker that cannot be read or written is no miss: the sources are asked, and the view never fails.
-- `forget_misses(cache_dir, name)` deletes the game's markers for every kind.
+- `forget_misses(cache_dir, name)` deletes the game's markers for every kind. One that cannot be deleted is logged and stays.
 
 ### `async resolve_wikipedia_extract(machine, *, cache_dir, client, limiter) -> WikipediaExtract | None`
 
@@ -440,7 +440,7 @@ Wikipedia's API:Etiquette.
   Per-request existence checks are memoised (`_present` / `_missing` sets) so
   repeated `url_for` calls don't re-`stat()`.
 - **arcadeDB** — two-step. `prepare` acquires a token (empty → `MediaRateLimited`),
-  fetches `service_scraper.php?ajax=query_mame&game_name={name}` (HTTP 301 →
+  fetches `service_scraper.php?ajax=query_mame&game_name={name}` (name URL-quoted; HTTP 301 →
   HTTPS handled by `follow_redirects=True`) via `fetch_text_with_cache`, and
   parses `{"release": N, "result": [...]}` (the module reads only `result`;
   `release` is upstream's integer match-count, unused here). Maps
@@ -570,6 +570,8 @@ bare `Exception`.
   `esde`, `retroarchThumbnails`) → logged + dropped.
 - A local picture that vanishes or cannot be read between `url_for` and the
   serve or the listing's digest → a miss, never an error.
+- A local picture `url_for` cannot read → `MediaFetchError`: the chain moves
+  on and the miss is not remembered.
 - A `file://` URL with a host other than `localhost` → a Windows network-share
   path (`\\host\share\…`).
 - `snap_dir` that is a regular file / unreadable / execute-but-not-read → the

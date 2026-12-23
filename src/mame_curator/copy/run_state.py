@@ -109,7 +109,12 @@ def _build_report(
 def log_started(
     plan: CopyPlan, state: RunState, plan_summary: PlanSummary, *, data_dir: Path
 ) -> None:
-    """Write `copy_started` to the activity log; from here a crash is recorded."""
+    """Write `copy_started` to the activity log; from here a crash is recorded.
+
+    A dry run writes nothing, so it logs neither its start nor its end.
+    """
+    if plan.dry_run:
+        return
     append_activity(
         ActivityEvent(
             timestamp=state.started_at,
@@ -191,8 +196,10 @@ def _finished_event(
     )
 
 
-def _log_end(event: ActivityEvent, state: RunState, *, data_dir: Path) -> None:
+def _log_end(plan: CopyPlan, event: ActivityEvent, state: RunState, *, data_dir: Path) -> None:
     """Log the run's end; a failure becomes a report warning, as the run's work is done."""
+    if plan.dry_run:
+        return
     try:
         append_activity(event, log_path=data_dir / "activity.jsonl")
     except ActivityLogError:
@@ -210,7 +217,7 @@ def finish_early(
 ) -> CopyReport:
     """End a run before any file was copied: an empty report and `copy_aborted`."""
     finished_at = datetime.now(UTC)
-    _log_end(_aborted_event(state, status, finished_at), state, data_dir=data_dir)
+    _log_end(plan, _aborted_event(state, status, finished_at), state, data_dir=data_dir)
     return _build_report(plan, state, plan_summary, status, finished_at)
 
 
@@ -235,5 +242,5 @@ def finish_report(
         event = _finished_event(state, status, finished_at)
     else:
         event = _aborted_event(state, status, finished_at)
-    _log_end(event, state, data_dir=data_dir)
+    _log_end(plan, event, state, data_dir=data_dir)
     return _build_report(plan, state, plan_summary, status, finished_at)

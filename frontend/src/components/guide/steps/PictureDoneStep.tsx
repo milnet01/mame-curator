@@ -1,5 +1,6 @@
 import { GuideAction } from "@/components/guide/GuideAction";
 import { GuideStep } from "@/components/guide/GuideStep";
+import { useTellFailureIfLeft } from "@/components/guide/useTellFailureIfLeft";
 import type { PictureChoice } from "@/api/types";
 import { apiErrorMessage } from "@/lib/apiErrorToast";
 import { pictureSrc } from "@/lib/pictureSrc";
@@ -29,6 +30,7 @@ export function PictureDoneStep({
   onBack,
   back,
 }: PictureDoneStepProps) {
+  useTellFailureIfLeft(outcome.kind === "saving");
   const exit = { exitLabel: strings.guide.fix.toLibrary, exitState: back };
   switch (outcome.kind) {
     case "saving":
@@ -50,6 +52,7 @@ export function PictureDoneStep({
           <img
             src={pictureSrc({ short_name: name, picture: outcome.choice })}
             alt=""
+            loading="lazy"
             className="w-full"
           />
         </GuideStep>

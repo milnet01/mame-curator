@@ -42,7 +42,7 @@ const REVIEW_STATE_OPTIONS: {
 interface FiltersSidebarProps {
   value: FilterSidebarState;
   onChange: (next: FilterSidebarState) => void;
-  onSaveSession: (name: string) => void;
+  onSaveSession: (name: string) => Promise<void> | void;
   /** FP17: facet values (genres / publishers / developers / letters)
    *  drawn from /api/library/facets. Falls back to empty arrays before
    *  the hook resolves so the sidebar still renders. */
@@ -96,15 +96,17 @@ export function FiltersSidebar({
 
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
-          <Label htmlFor="filters-year">
+          <Label id="filters-year-label">
             {strings.library.filters.yearRangeLabel}
           </Label>
           <span className="text-xs text-muted-foreground tabular-nums">
             {value.yearRange[0]}–{value.yearRange[1]}
           </span>
         </div>
+        {/* The slider names its handles only Minimum and Maximum. */}
         <Slider
-          id="filters-year"
+          role="group"
+          aria-labelledby="filters-year-label"
           value={value.yearRange}
           onValueChange={handleYearChange}
           min={YEAR_MIN}

@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Label } from "@/components/ui/label";
+import { toastApiError } from "@/lib/apiErrorToast";
 import { strings } from "@/strings";
 
 interface NotesEditorProps {
@@ -29,20 +30,45 @@ type SaveState = "idle" | "saving" | "saved" | "error";
  * save or unmount. Each save attempt resets to `saving` first, so
  * the user can't see a stale `error` while a fresh attempt is in
  * flight.
+ *
+ * **Closing without a blur.** Esc closes the panel with focus still in the
+ * box, and React sends no blur then, so text not yet saved is saved on unmount.
+ * A save that fails once the box is gone says so in a toast.
  */
 export function NotesEditor({ initial, onSave }: NotesEditorProps) {
   const [draft, setDraft] = useState(initial);
   const [lastSaved, setLastSaved] = useState(initial);
   const [saveState, setSaveState] = useState<SaveState>("idle");
 
+  /** Text typed and not yet handed to `onSave`. */
+  const unsaved = useRef<string | null>(null);
+  const saveRef = useRef(onSave);
+  useEffect(() => {
+    saveRef.current = onSave;
+  });
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+      if (unsaved.current !== null) {
+        saveRef.current(unsaved.current).catch(toastApiError);
+      }
+    };
+  }, []);
+
   const handleBlur = async () => {
     if (draft === lastSaved) return;
+    unsaved.current = null;
     setSaveState("saving");
     try {
       await onSave(draft);
       setLastSaved(draft);
       setSaveState("saved");
-    } catch {
+    } catch (error) {
+      // With the panel closed, the badge below has nobody to tell.
+      if (gone.current) toastApiError(error);
+      unsaved.current ??= draft;
       setSaveState("error");
     }
   };
@@ -65,7 +91,11 @@ export function NotesEditor({ initial, onSave }: NotesEditorProps) {
       <textarea
         id="notes-editor"
         value={draft}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => {
+          const text = e.target.value;
+          unsaved.current = text === lastSaved ? null : text;
+          setDraft(text);
+        }}
         onBlur={handleBlur}
         placeholder={strings.alternatives.notesPlaceholder}
         rows={4}

@@ -81,7 +81,9 @@ describe("AlternativesDrawer", () => {
         onOverride={onOverride}
       />,
     );
-    await user.click(screen.getByRole("button", { name: /Use Pac-Man Jr\./i }));
+    await user.click(
+      screen.getByRole("button", { name: "Use this version: Pac-Man Jr." }),
+    );
     expect(onOverride).toHaveBeenCalledWith({
       parent: "pacman",
       winner: "pacmanjr",
@@ -104,7 +106,9 @@ describe("AlternativesDrawer", () => {
       />,
     );
     await user.click(
-      screen.getByRole("button", { name: `Use ${junior!.description}` }),
+      screen.getByRole("button", {
+        name: `Use this version: ${junior!.description}`,
+      }),
     );
     expect(onOverride).toHaveBeenCalledWith({
       parent: "pacman",

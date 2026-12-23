@@ -1,13 +1,20 @@
-"""How a copy job counts its progress: the totals up front, and the per-file events."""
+"""What a copy job tells its client: the sizes up front, the per-file events, and the end."""
 
 from __future__ import annotations
 
 from asyncio import AbstractEventLoop
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, get_args
 
 from mame_curator.api.schemas import JobEvent
-from mame_curator.copy import CopyPlan
+from mame_curator.copy import (
+    BIOSResolutionWarning,
+    CopyOutcomeStatus,
+    CopyPlan,
+    CopyReport,
+    CopyReportStatus,
+)
 
 if TYPE_CHECKING:
     from mame_curator.api.jobs import JobManager
@@ -70,13 +77,69 @@ class ProgressSynthesizer:
         self._loop.call_soon_threadsafe(self._sink._emit, event)
 
 
-def sum_input_sizes(plan: CopyPlan, bios_set: frozenset[str]) -> int:
-    """Total size of the source zips a job will copy; a missing one counts as 0."""
-    total = 0
+def input_sizes(plan: CopyPlan, bios_set: frozenset[str]) -> dict[str, int]:
+    """The size of each source zip a job will copy; a missing one is left out."""
+    sizes: dict[str, int] = {}
     for short in (*plan.winners, *bios_set):
-        src = plan.source_dir / f"{short}.zip"
         try:
-            total += src.stat().st_size
+            sizes[short] = (plan.source_dir / f"{short}.zip").stat().st_size
         except OSError:
             continue
-    return total
+    return sizes
+
+
+# Enough to act on; the report on disk holds them all.
+_MAX_WARNINGS_SENT = 20
+_BIOS_WARNING_KINDS = get_args(BIOSResolutionWarning.model_fields["kind"].annotation)
+
+
+def warnings_payload(report: CopyReport | None) -> dict[str, Any]:
+    """The end event's ``warnings`` (the first few) and ``warnings_total``.
+
+    A game missing from the listxml is left out: the stream already sent a
+    ``bios_warning`` for it, and with no listxml that is every game.
+    """
+    bios_endings = tuple(f": {kind}" for kind in _BIOS_WARNING_KINDS)
+    warnings = [w for w in report.warnings if not w.endswith(bios_endings)] if report else []
+    return {"warnings": warnings[:_MAX_WARNINGS_SENT], "warnings_total": len(warnings)}
+
+
+def end_event(
+    job_id: str, report: CopyReport, *, report_path: Path, report_saved: bool
+) -> JobEvent:
+    """``job_finished`` for a run that reached its end, else ``job_aborted``."""
+    now = datetime.now(UTC)
+    if report.status not in (CopyReportStatus.OK, CopyReportStatus.PARTIAL_FAILURE):
+        return JobEvent(
+            event="job_aborted",
+            payload={
+                "job_id": job_id,
+                "reason": report.status.value,
+                "recycled_count": len(report.recycled),
+                **warnings_payload(report),
+            },
+            ts=now,
+        )
+
+    def missing(role: str) -> int:
+        # Skipped, not failed, so an OK job can have some.
+        return sum(
+            o.role == role and o.status is CopyOutcomeStatus.SKIPPED_MISSING_SOURCE
+            for o in report.skipped
+        )
+
+    return JobEvent(
+        event="job_finished",
+        payload={
+            "job_id": job_id,
+            "status": report.status.value,
+            "report_path": str(report_path),
+            # mame-curator-1226: the path is where it would be; this says
+            # whether it is there.
+            "report_saved": report_saved,
+            "bios_missing": missing("bios"),
+            "games_missing": missing("winner"),  # mame-curator-1164
+            **warnings_payload(report),
+        },
+        ts=now,
+    )

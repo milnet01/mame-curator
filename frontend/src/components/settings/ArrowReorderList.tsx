@@ -38,8 +38,11 @@ export function ArrowReorderList({
 }: ArrowReorderListProps) {
   const [announcement, setAnnouncement] = useState("");
 
-  const move = (from: number, to: number) => {
+  const move = (from: number, to: number, row: HTMLElement | null) => {
     if (to < 0 || to >= items.length) return;
+    // At an end the pressed button becomes disabled, which would drop focus
+    // to the page (WCAG 2.4.3), so the row takes it first.
+    if (to === 0 || to === items.length - 1) row?.focus();
     const moved = items[from];
     onChange(swap(items, from, to));
     // FP13 § D2: announce moves via an aria-live region so screen-reader
@@ -53,10 +56,10 @@ export function ArrowReorderList({
   const onKeyDown = (event: KeyboardEvent<HTMLLIElement>, index: number) => {
     if (event.key === "ArrowUp") {
       event.preventDefault();
-      move(index, index - 1);
+      move(index, index - 1, event.currentTarget);
     } else if (event.key === "ArrowDown") {
       event.preventDefault();
-      move(index, index + 1);
+      move(index, index + 1, event.currentTarget);
     }
   };
 
@@ -83,7 +86,7 @@ export function ArrowReorderList({
                   type="button"
                   aria-label={strings.settings.reorder.up(item)}
                   disabled={isFirst}
-                  onClick={() => move(i, i - 1)}
+                  onClick={(e) => move(i, i - 1, e.currentTarget.closest("li"))}
                   className={cn(
                     "rounded p-0.5 hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     isFirst && "opacity-40",
@@ -95,7 +98,7 @@ export function ArrowReorderList({
                   type="button"
                   aria-label={strings.settings.reorder.down(item)}
                   disabled={isLast}
-                  onClick={() => move(i, i + 1)}
+                  onClick={(e) => move(i, i + 1, e.currentTarget.closest("li"))}
                   className={cn(
                     "rounded p-0.5 hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     isLast && "opacity-40",

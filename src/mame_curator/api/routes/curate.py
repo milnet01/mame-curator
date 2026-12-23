@@ -106,8 +106,8 @@ async def delete_override(
         entries = dict(world.overrides.entries)
         del entries[parent]
         new_overrides = Overrides.model_validate({"entries": entries})
-        _persist_overrides(world, new_overrides)
         new_world = await asyncio.to_thread(replace_world, base=world, overrides=new_overrides)
+        _persist_overrides(world, new_world.overrides)
         set_world(request, new_world)
         return _overrides_view(new_world)
 
@@ -128,9 +128,9 @@ def _listing(sessions: Sessions) -> SessionsListing:
 async def _commit_sessions(
     request: Request, world: WorldState, new_sessions: Sessions
 ) -> SessionsListing:
-    """Write the sessions, swap in the new world, and reply with the listing."""
-    _persist_sessions(world, new_sessions)
+    """Build the new world, write the sessions, swap, and reply with the listing."""
     new_world = await asyncio.to_thread(replace_world, base=world, sessions=new_sessions)
+    _persist_sessions(world, new_sessions)
     set_world(request, new_world)
     return _listing(new_sessions)
 

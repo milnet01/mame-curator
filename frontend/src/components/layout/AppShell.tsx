@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { NavLink } from "react-router";
 import { MoreHorizontal, Search, ShoppingCart } from "lucide-react";
 import {
@@ -10,12 +10,14 @@ import {
 import { Button } from "@/components/ui/button";
 import {
   TEXT_SIZES,
-  readTextSize,
   setTextSize,
+  shownTextSize,
+  subscribeTextSize,
   type TextSize,
 } from "@/lib/textSize";
 import { cn } from "@/lib/utils";
 import { strings } from "@/strings";
+import { LoadingAnnouncer } from "./LoadingAnnouncer";
 import { PAGES } from "./pages";
 
 interface AppShellProps {
@@ -38,7 +40,8 @@ export function AppShell({
   onCmdK,
   onOpenCart,
 }: AppShellProps) {
-  const [textSize, setTextSizeState] = useState<TextSize>(readTextSize);
+  // Subscribed, so a size chosen in another tab shows here too.
+  const textSize = useSyncExternalStore(subscribeTextSize, shownTextSize);
   return (
     // mame-curator-1210: on a small window (high zoom) the page scrolls as a
     // whole, so the header scrolls away; only a roomy one holds the header
@@ -118,11 +121,7 @@ export function AppShell({
             {strings.guide.textSize.label}
             <select
               value={textSize}
-              onChange={(e) => {
-                const next = e.target.value as TextSize;
-                setTextSizeState(next);
-                setTextSize(next);
-              }}
+              onChange={(e) => setTextSize(e.target.value as TextSize)}
               className="rounded border bg-background px-2 py-1"
             >
               {(Object.keys(TEXT_SIZES) as TextSize[]).map((size) => (
@@ -164,7 +163,7 @@ export function AppShell({
         aria-label={strings.a11y.mainLandmark}
         className="scroll-pb-[var(--theme-bar,0px)] pb-[var(--theme-bar,0px)] roomy:overflow-auto"
       >
-        {children}
+        <LoadingAnnouncer>{children}</LoadingAnnouncer>
       </main>
     </div>
   );

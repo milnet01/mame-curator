@@ -32,7 +32,7 @@ class CopyError(Exception):
 
 
 class PlaylistError(CopyError):
-    """Existing playlist corrupt; required append decisions missing; write failure."""
+    """The existing playlist is missing, unreadable or not a playlist; or a write failed."""
 
 
 class RecycleError(CopyError):
@@ -58,7 +58,7 @@ class RecycleError(CopyError):
 
 
 class CopyExecutionError(CopyError):
-    """Wrapped OSError from copy_one that escaped retry."""
+    """An OSError from copy_one; ``path`` is the source for a read failure, else the destination."""
 
 
 class UnsafeShortNameError(CopyError):

@@ -80,6 +80,16 @@ describe("LibraryGrid: arrow keys move real focus", () => {
     expect(card(0)).toHaveFocus();
   });
 
+  // mame-curator-1291 (12.6): the keys a screen reader's grid help names.
+  it("Ctrl+End and Ctrl+Home reach the ends too", async () => {
+    const { user } = setup();
+    act(() => card(4).focus());
+    await user.keyboard("{Control>}{End}{/Control}");
+    expect(card(11)).toHaveFocus();
+    await user.keyboard("{Control>}{Home}{/Control}");
+    expect(card(0)).toHaveFocus();
+  });
+
   it("an arrow at the edge moves nothing and cannot pull focus back later", async () => {
     const { user, rerender } = setup();
     act(() => card(0).focus());
@@ -323,5 +333,25 @@ describe("LibraryGrid: a filter that leaves no games (mame-curator-1203)", () =>
     rerender(empty);
     await new Promise((r) => setTimeout(r, 50));
     expect(document.body).toHaveFocus();
+  });
+
+  // mame-curator-1291 (12.4)
+  it("offers Reset filters when the owner can reset them", async () => {
+    const onResetFilters = vi.fn();
+    const { rerender } = render(empty);
+    const name = strings.library.resetFilters;
+    expect(screen.queryByRole("button", { name })).toBeNull();
+    rerender(
+      <LibraryGrid
+        cards={[]}
+        layout="covers"
+        isInCart={() => false}
+        onOpen={vi.fn()}
+        onToggleCart={vi.fn()}
+        onResetFilters={onResetFilters}
+      />,
+    );
+    await userEvent.setup().click(screen.getByRole("button", { name }));
+    expect(onResetFilters).toHaveBeenCalledOnce();
   });
 });

@@ -16,6 +16,9 @@ from mame_curator.parser.errors import INIError
 
 logger = logging.getLogger(__name__)
 
+# The reference INIs are a few MiB; past this it is the wrong file.
+_MAX_INI_BYTES = 64 * 1024 * 1024
+
 # progettoSnaps INI files ship configuration metadata under these section headers.
 # Any key=value pairs underneath are tool-config, not catver/series/etc. data;
 # excluding them prevents `RootFolderIcon` and friends from being treated as machines.
@@ -117,9 +120,12 @@ def _read_ini_text(path: Path) -> str:
     encoding fall-back via a single warning per file.
     """
     try:
-        raw = path.read_bytes()
+        with path.open("rb") as fh:
+            raw = fh.read(_MAX_INI_BYTES + 1)
     except OSError as exc:
         raise INIError(f"failed to read INI: {exc}", path=path) from exc
+    if len(raw) > _MAX_INI_BYTES:
+        raise INIError(f"INI file exceeds the {_MAX_INI_BYTES} byte cap", path=path)
     try:
         return raw.decode("utf-8")
     except UnicodeDecodeError:

@@ -348,3 +348,63 @@ describe("UpdatesTab (mame-curator-1277)", () => {
     },
   );
 });
+
+describe("UpdatesTab review fixes", () => {
+  it("offers no switch for the INI check that nothing runs", () => {
+    renderTab(info(), actions());
+    expect(
+      screen.queryByRole("switch", { name: /INI updates on startup/i }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("strips the background attribute from release notes", async () => {
+    renderTab(
+      info({
+        notes_html:
+          '<table background="https://example.test/x.png"><tbody><tr><td background="https://example.test/y.png">cell</td></tr></tbody></table>',
+      }),
+      actions(),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: strings.settings.updates.whatsNew }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("cell");
+    expect(dialog.querySelector("[background]")).toBeNull();
+  });
+
+  it("links the releases page when the release address is not https", () => {
+    renderTab(
+      info({
+        install_kind: "package",
+        can_apply: false,
+        release_url: "http://example.test/v1.4.0",
+      }),
+      actions(),
+    );
+    const link = screen.getByRole("link", {
+      name: new RegExp(strings.settings.updates.packageLink),
+    });
+    expect(link.getAttribute("href")).toMatch(/^https:\/\/github\.com\//);
+  });
+
+  it("shows a non-https INI address as text, not a link", () => {
+    renderTab(
+      info(),
+      actions({
+        iniPreview: {
+          changed_files: [],
+          winners_added: [],
+          winners_removed: [],
+          failed: [["catver.ini", "http://example.test/catver.ini"]],
+        },
+      }),
+    );
+    expect(
+      screen.getByText("http://example.test/catver.ini", { exact: false }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: /catver\.ini/ }),
+    ).not.toBeInTheDocument();
+  });
+});

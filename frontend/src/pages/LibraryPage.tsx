@@ -63,6 +63,7 @@ export function LibraryPage({
     copyLocked,
     copySession,
     layout,
+    query,
     cards,
     total,
     hasMore,
@@ -98,6 +99,13 @@ export function LibraryPage({
   // mame-curator-1144: the simple view shows search, games and the copy bar.
   const { simple, changeView, viewButtonRef } = useLibraryViewSwitch();
 
+  const filtersOn = JSON.stringify(filters) !== JSON.stringify(DEFAULT_FILTERS);
+  // The button pressed goes with the empty grid, so focus moves to the heading.
+  const resetFilters = () => {
+    clearFilters();
+    headingRef.current?.focus();
+  };
+
   return (
     <div
       className={cn(
@@ -122,9 +130,7 @@ export function LibraryPage({
         <SimpleLibraryBar
           search={filters.search}
           onSearch={(search) => setFilters((prev) => ({ ...prev, search }))}
-          filtersOn={
-            JSON.stringify(filters) !== JSON.stringify(DEFAULT_FILTERS)
-          }
+          filtersOn={filtersOn}
           onClearFilters={clearFilters}
           total={games.data ? total : null}
           onMoreOptions={() => changeView("full")}
@@ -147,8 +153,8 @@ export function LibraryPage({
       {!simple && (
         <LibraryFullHeader
           activeSession={activeSession}
-          cards={cards}
-          reviewEntries={reviewState.data?.entries ?? {}}
+          query={query}
+          total={games.data ? total : null}
           walkthrough={walkthrough}
           onWalkthroughChange={setWalkthrough}
           layout={layout}
@@ -198,6 +204,8 @@ export function LibraryPage({
               onFocusCardTaken={versionChoice.clearFocusCard}
               hasMore={hasMore}
               onLoadMore={loadMore}
+              // Simple view's bar has its own Clear filters.
+              onResetFilters={filtersOn && !simple ? resetFilters : undefined}
               reviewState={reviewState.data}
               // mame-curator-1156: simple view hides the walkthrough
               // switch, so it does not leave walkthrough on behind it.

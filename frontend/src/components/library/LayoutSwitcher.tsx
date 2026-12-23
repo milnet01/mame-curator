@@ -28,7 +28,11 @@ export function LayoutSwitcher({ value, onChange }: LayoutSwitcherProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm">
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={strings.a11y.layoutSwitcher(strings.layouts[value])}
+        >
           <Icon className="mr-2 h-4 w-4" aria-hidden="true" />
           {strings.layouts[value]}
         </Button>

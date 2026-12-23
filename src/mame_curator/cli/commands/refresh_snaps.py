@@ -57,7 +57,7 @@ def _resolve_dest(args: argparse.Namespace, err_console: Console) -> Path | None
 
 def _cmd_refresh_snaps(args: argparse.Namespace) -> int:
     """Discover (or honour ``--url``), download, and extract the snap pack."""
-    console = Console()
+    console = Console(soft_wrap=True)
     err_console = Console(stderr=True, soft_wrap=True)
 
     dest = _resolve_dest(args, err_console)
@@ -71,6 +71,7 @@ def _cmd_refresh_snaps(args: argparse.Namespace) -> int:
 
         import httpx
 
+        from mame_curator.downloads import DownloadError
         from mame_curator.updates import refresh_snaps
     except ImportError as exc:
         err_console.print(
@@ -108,8 +109,9 @@ def _cmd_refresh_snaps(args: argparse.Namespace) -> int:
 
     try:
         return asyncio.run(_run())
-    except (httpx.HTTPError, ValueError, zipfile.BadZipFile, OSError) as exc:
-        # mame-curator-1227: offline, a page with no pack link, a bad pack, or
-        # a destination that cannot be written. One line, as cli/spec.md asks.
+    except (httpx.HTTPError, DownloadError, ValueError, zipfile.BadZipFile, OSError) as exc:
+        # mame-curator-1227: offline, a --url that is no web address, a page
+        # with no pack link, a bad pack, or a destination that cannot be
+        # written. One line, as cli/spec.md asks.
         err_console.print(f"[red]error:[/red] snap pack not refreshed: {escape(str(exc))}")
         return 1

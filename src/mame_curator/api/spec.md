@@ -137,22 +137,15 @@ Every route that mutates the world performs a
 **read-merge-write-swap** under `async with app.state.world_lock`. Without
 the lock two concurrent mutating requests read the same base world and the
 later writer clobbers the earlier — silently dropping a user edit. The
-lock-guarded routes are:
+lock-guarded routes are the ones marked "Mut." in § Route inventory, and a new
+world-mutating route MUST take the lock and that mark.
+`POST /api/updates/ini/apply` (mame-curator-1010) also holds
+`app.state.ini_lock` so it never runs beside an INI preview.
 
-`PATCH /api/config`, `POST /api/config/snapshots/{id}/restore`,
-`POST /api/config/import`, `POST`/`DELETE /api/fs/allowed-roots`,
-`POST`/`DELETE /api/overrides`, `POST`/`DELETE /api/sessions`,
-`POST /api/sessions/{name}/activate`, `POST /api/sessions/_deactivate`,
-`PUT /api/games/{name}/notes`, `POST /api/state` /
-`DELETE /api/state/{short_name}`, `POST /api/themes`,
-`DELETE /api/themes/{id}`, and `POST /api/updates/ini/apply`
-(mame-curator-1010), which also holds `app.state.ini_lock` so it never runs
-beside an INI preview.
-
-(The `app.py` comment enumerates the guarded routes in three waves —
-FP20-C's five, FP25-A's seven, and P14's two (`POST`/`DELETE /api/state`) —
-for fourteen total (5 + 7 + 2). It predates the INI apply route. New
-world-mutating routes MUST acquire the lock.)
+**Build, write, swap.** A save that re-runs the filter builds its new world
+first, then writes the file, then swaps, so a rebuild that fails leaves the
+file and the running world as they were. Restore and INI apply build from the
+files themselves; when their rebuild fails they put the files back.
 
 ## Error envelope
 
@@ -187,12 +180,14 @@ class vars). `install_handlers` registers three handlers:
 | `FsAlreadyCoveredError` | `fs_already_covered` | 409 |
 | `FsFolderExistsError` | `fs_folder_exists` | 409 |
 | `FsPathInvalidError` | `fs_path_invalid` | 400 |
+| `FsTooWideError` | `fs_too_wide` | 403 |
 | `FsNotFoundError` | `fs_not_found` | 404 |
 | `FsRootNotFoundError` | `fs_root_not_found` | 404 |
 | `FsConfigRootNotRevocableError` | `fs_config_root_not_revocable` | 400 |
 | `JobAlreadyRunningError` | `job_already_running` | 409 |
 | `JobNotFoundError` | `job_not_found` | 404 |
 | `CopyReportCorruptError` | `copy_report_corrupt` | 502 |
+| `ActivityUnreadableError` | `activity_unreadable` | 502 |
 | `PlaylistConflictCancelledError` | `playlist_conflict_cancelled` | 409 |
 | `PlaylistUnreadableError` | `playlist_unreadable` | 409 |
 | `CopyNamesUnknownError` | `copy_names_unknown` | 422 |
@@ -299,7 +294,11 @@ Routers are aggregated in `routes/__init__.py` and mounted by `create_app`.
 A note is saved only up to `NOTE_MAX_CHARS` (`api/schemas_games.py`). One
 hand-edited past it is returned cut to that length, with a WARNING, and the
 file keeps the whole note until the user saves that game's note
-(mame-curator-1229).
+(mame-curator-1229). An import cuts a longer note to that length, with a
+WARNING.
+
+`GET /api/activity` answers an empty page when nothing has been logged, and
+`502 activity_unreadable` when the log is there but cannot be read.
 
 The three picture routes live in `routes/pictures.py`; their contract is
 `docs/specs/mame-curator-1146-picture-choice.md` §4.4. A save takes only a
@@ -377,13 +376,17 @@ later choice replies with no warnings.
   a `CANCEL` conflict strategy against an existing playlist raises
   `PlaylistConflictCancelledError` (409) before the worker spawns, and an
   `APPEND` against a playlist that `read_lpl` cannot read raises
-  `PlaylistUnreadableError` (409) there too.
+  `PlaylistUnreadableError` (409) there too. The `CANCEL` test is the run's
+  own, `should_cancel_for_playlist_conflict`, so a zip that is there but out of
+  date is a conflict here as it is in the worker. This check and the size count
+  read the disk once per game, so both run off the event loop.
 - **`pause` / `resume` / `abort`** drive the `CopyController` and return a
   `JobStatus`. `abort` takes `recycle_partial`. An operation with no current
   job raises `JobNotFoundError` (404). The `state` in a `pause` or `resume`
   reply is the controller's own, so one refused after a cancel says
   `terminating`. `JobStatus.bytes_done` counts the whole job: finished files
-  plus the current file's progress.
+  plus the current file's progress. A file that was skipped or failed counts
+  its source size too, so the count reaches `bytes_total`.
 - **`pause` / `resume` emit `paused` / `resumed` themselves**, once per real
   transition, because a worker held at a file boundary sends no progress tick
   to carry them. A pause refused after a cancel emits nothing. `abort` emits
@@ -394,7 +397,12 @@ later choice replies with no warnings.
   `JobNotFoundError` (404). Progress events carry `files_total` /
   `bytes_total` keys matching the typed `JobStatus` / frontend contract.
   A subscriber gets the stored events first, however many there are, then the
-  live ones; replay never passes through the subscriber's bounded queue.
+  live ones; replay never passes through the subscriber's queue. A subscriber
+  that falls far behind misses `file_progress` events only, never another kind.
+- **`job_finished` and `job_aborted` carry the report's warnings**:
+  `warnings`, the first 20 as sentences, and `warnings_total`, how many there
+  are. A game missing from the listxml is in neither, because the stream has
+  already sent its `bios_warning`.
 - **`GET /api/copy/current`** answers the in-flight job's `JobStatus`, its
   `state` the controller's as in a `pause` reply, or `null` when no copy is in
   flight (mame-curator-1158). The Library and the guide read it on opening to
@@ -448,23 +456,35 @@ All FS browsing crosses `api/fs.py`:
   via the API). Each root has a stable `id` (first 12 hex chars of the
   SHA-256 of the resolved path) and a
   `source` (`config` vs `granted`); a granted path overlapping a
-  config-derived root takes the `config` label. Granted roots whose target
-  is no longer an existing directory are dropped. A drop logs at INFO when
+  config-derived root takes the `config` label. A config-derived path that is
+  the whole disk or a system folder (`is_system_folder`, below) gives no root,
+  because an imported backup can name any path. Granted roots whose target
+  is no longer an existing directory are dropped. Either drop logs at INFO when
   `log_stale` is true (a world build, or a swap that changed the granted roots)
   and at DEBUG otherwise, so routine saves do not repeat the line. The function
-  keeps no state between calls.
+  keeps no state between calls. Its folder checks, and those behind `missing`,
+  drive roots, Grant and Revoke, go through `api/disk_check.py`, which waits
+  ten seconds at most: a network drive that does not answer counts as gone.
 - **`validate_fs_path` / `validate_within_allowlist`** reject any requested
   path that resolves outside every allowed root → `FsSandboxError` (403).
   A network path (two leading slashes or backslashes, in any mix) is checked
   as plain text first, and refused before it is resolved, since resolving one
   on Windows connects to its host. Empty / NUL-byte / non-directory paths →
   `FsPathInvalidError` (400);
-  non-existent paths → `FsNotFoundError` (404).
+  non-existent paths → `FsNotFoundError` (404). The routes that take a path go
+  through `validate_configured_path`: a path outside `world.allowed_roots` is
+  judged again by an allowlist composed at that moment. A drive too slow to
+  answer at the last world build is missing from the stored list, or is in it by
+  a link's name, so its folders open as soon as it answers.
 - **Listing** (`GET /api/fs/list`): one odd entry never stops a listing. An
   entry that cannot be read, or whose name is not UTF-8 and so cannot travel as
   JSON, is left out. A file whose date the clock cannot express stays, dated
   1970. `FsEntry.hidden` is true for a name starting with a dot, Windows' hidden
-  attribute or macOS's hidden flag.
+  attribute or macOS's hidden flag. A link that leads outside the allowed roots
+  says only whether it leads to a folder: its `size` is null and its date is the
+  link's own. A folder with more than 100,000 entries is cut to that many, files
+  before folders, and the reply then carries `truncated: true`; otherwise the
+  key is absent.
 - **New folder** (`POST /api/fs/folders`, body `FsMakeFolderRequest`
   `{parent, name}`) makes one folder called `name` inside `parent` and returns
   its path (mame-curator-1169). `parent` passes `validate_fs_path` as a
@@ -481,12 +501,22 @@ All FS browsing crosses `api/fs.py`:
   Linux lists the mount points in `/proc/mounts` that are existing directories,
   leaving out pseudo filesystems, loop devices, `/`, `/home` and the system's
   own mounts (`/boot`, `/dev`, `/opt`, `/proc`, `/run` except `/run/media`,
-  `/srv`, `/sys`, `/usr`, `/var` and the like); with no `/proc/mounts`, as on
-  macOS, the folders in `/Volumes` other than the system disk. `/` is never
+  `/srv`, `/sys`, `/sysroot`, `/usr`, `/var` except `/var/mnt` and the like). A
+  drive with two names, as where `/mnt` links to `/var/mnt`, is listed once, by
+  the path it leads to. With no `/proc/mounts`, as on
+  macOS, it lists the folders in `/Volumes` other than the system disk. `/` is never
   listed, so pressing a drive and allowing it grants that drive, not the whole
   disk (mame-curator-1170).
 - **Grant** (`POST /api/fs/allowed-roots`) adds a `granted` root; a path
   already covered by an existing root → `FsAlreadyCoveredError` (409). The
+  whole disk (`/`), everyone's home folders (`/home`, `/Users`,
+  `C:\Users`) or a system folder → `FsTooWideError` (403), as
+  `is_system_folder` decides. Folders under the places people do keep games,
+  such as `/run/media`, `/srv`, `/var/mnt` and `/usr/share`, are not system
+  folders; nor is a folder in `/run/user/<uid>`, where a file manager mounts a
+  network share. macOS compares without regard to case. A Windows drive may be granted, `C:\` included, because the picker
+  reaches `C:\ROMs` through it, and so may a network folder: § Cross-site guard
+  keeps another site from naming one. A grant saved earlier stays. The
   picker's prompt says the grant is remembered, and whether it covers one
   drive or one folder and the folders inside it.
 - **Missing grants.** Every `FsAllowedRoots` reply also carries `missing`:
@@ -494,9 +524,10 @@ All FS browsing crosses `api/fs.py`:
   longer an existing directory, each with its `id` and `source` `granted`
   (`missing_granted_roots`). They are never in the sandbox. Both lists are
   worked out from config and the disk at each reply, so every saved grant is
-  in exactly one. A grant stays in config until revoked: when its folder
-  returns it is listed in `roots` again, and allowed again from the next
-  world build (mame-curator-1175, review finding CR-06-4).
+  in exactly one; one that is also a config-derived root is in `roots`. A
+  grant stays in config until revoked: when its folder
+  returns it is listed in `roots` again, and allowed again
+  (mame-curator-1175, review finding CR-06-4).
 - **Revoke** (`DELETE /api/fs/allowed-roots/{root_id}`) removes a `granted`
   root, whether in `roots` or in `missing`; an unknown id →
   `FsRootNotFoundError` (404); a `config`-derived root
@@ -518,7 +549,9 @@ does unless its caller asks otherwise:
   Revoke (mame-curator-1225).
   - `_validate_paths(config, *, setup_required=False)` collects the
     `path_not_found` / `path_invalid` field errors; a non-empty tuple is a
-    422. A path holding a NUL byte is `path_invalid`. A save that changes
+    422. It and import's same-folder check ask the disk through
+    `api/disk_check.py`, off the event loop, so a folder on a drive that does
+    not answer is reported as not found. A path holding a NUL byte is `path_invalid`. A save that changes
     `source_roms` or `dest_roms`, so that both resolve to one folder, gets
     `same_folder` on `paths.dest_roms`, whose `msg` is the sentence the user
     sees; a save changing neither is not refused, and loading a config never
@@ -600,7 +633,7 @@ kept: a restore never grants folder access (mame-curator-1225, user decision
   `MediaUpstreamNotFoundError` (404). Video art is sourced from
   progettoSnaps rather than libretro-thumbnails (design §6.3) and is not
   served by this proxy today.
-- The image is resolved by `media.resolve_image`, which walks the
+- The image is resolved by `media.resolve_image_remembered`, which walks the
   configured `media.sources` fallback chain (default order: `esde` →
   `retroarchThumbnails` → `libretro` → `progettoSnaps` → `arcadeDB` →
   `wikipediaImage` → `mobyGames`, from `MediaConfig.sources`; `libretro`

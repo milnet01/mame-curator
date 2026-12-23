@@ -40,11 +40,14 @@ interface PictureChoiceStepProps {
 function PictureList({
   name,
   data,
+  looking,
   onChoose,
   onUseUsual,
   onLookFurther,
 }: Omit<PictureChoiceStepProps, "list" | "onBack" | "back"> & {
   data: PictureCandidates;
+  /** The list is being read again; it stays, so the user keeps their place. */
+  looking: boolean;
 }) {
   const offerFurther =
     data.not_asked.length > 0 || data.not_answered.length > 0;
@@ -63,7 +66,12 @@ function PictureList({
         <GuideAction key={`${c.source}.${c.kind}`} onClick={() => onChoose(c)}>
           <span className="flex w-full flex-col gap-2 py-2">
             {/* Empty alt: the label beside it says the same. */}
-            <img src={previewSrc(name, c)} alt="" className="w-full" />
+            <img
+              src={previewSrc(name, c)}
+              alt=""
+              loading="lazy"
+              className="w-full"
+            />
             <span>{pictureLabel(c)}</span>
             {c.in_use && (
               <span className="text-lg font-semibold">
@@ -74,9 +82,15 @@ function PictureList({
         </GuideAction>
       ))}
       {offerFurther && (
-        <GuideAction onClick={onLookFurther}>
-          {strings.guide.fix.picture.lookFurther}
-        </GuideAction>
+        <>
+          <GuideAction onClick={onLookFurther} busy={looking}>
+            {strings.guide.fix.picture.lookFurther}
+          </GuideAction>
+          {/* Always here, so its words are heard and move nothing below. */}
+          <p role="status" className="min-h-7 text-xl">
+            {looking ? strings.guide.fix.picture.looking : ""}
+          </p>
+        </>
       )}
       {data.chosen && (
         <GuideAction onClick={onUseUsual}>
@@ -95,7 +109,7 @@ export function PictureChoiceStep({
   ...rest
 }: PictureChoiceStepProps) {
   const body = (() => {
-    if (list.isFetching || (!list.data && !list.isError)) {
+    if (!list.data && (list.isFetching || !list.isError)) {
       return (
         <p role="status" className="text-xl">
           {strings.guide.fix.picture.looking}
@@ -114,7 +128,7 @@ export function PictureChoiceStep({
         </>
       );
     }
-    return <PictureList data={list.data} {...rest} />;
+    return <PictureList data={list.data} looking={list.isFetching} {...rest} />;
   })();
   return (
     <GuideStep

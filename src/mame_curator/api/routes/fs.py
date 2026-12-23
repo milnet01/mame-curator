@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import stat
 from datetime import UTC, datetime
 from pathlib import Path
@@ -15,13 +16,18 @@ from mame_curator.api.errors import (
     FsFolderExistsError,
     FsPathInvalidError,
     FsRootNotFoundError,
+    FsSandboxError,
+    FsTooWideError,
 )
 from mame_curator.api.fs import (
     compose_allowlist,
+    existing_folder,
+    grants_without,
+    is_system_folder,
     missing_granted_roots,
     os_drive_roots,
-    resolve_path,
-    validate_fs_path,
+    validate_configured_path,
+    validate_within_allowlist,
 )
 from mame_curator.api.routes._deps import get_world, set_world
 from mame_curator.api.routes.config import save_config
@@ -40,6 +46,9 @@ from mame_curator.api.state import WorldState, replace_world
 
 router = APIRouter()
 
+# Above any MAME set, so only a folder that is not one is cut.
+_MAX_LISTED = 100_000
+
 
 def is_hidden(name: str, st: object) -> bool:
     """Hidden as the user's own system counts it: a dot, or its mark on the file."""
@@ -50,14 +59,32 @@ def is_hidden(name: str, st: object) -> bool:
     )
 
 
-def _fs_entry(child: Path) -> FsEntry | None:
-    """One row, or None for one the picker cannot show. One odd entry never stops a listing."""
+def _leads_outside(child: Path, allowed: tuple[FsAllowedRoot, ...]) -> bool:
+    """Is this a link (or a Windows junction) to somewhere the app may not look?"""
+    if not (child.is_symlink() or child.is_junction()):
+        return False
+    try:
+        validate_within_allowlist(child.resolve(strict=False), allowed)
+    except FsSandboxError:
+        return True
+    return False
+
+
+def _fs_entry(child: Path, allowed: tuple[FsAllowedRoot, ...]) -> FsEntry | None:
+    """One row, or None for one the picker cannot show. One odd entry never stops a listing.
+
+    A link out of the allowed folders says only whether it leads to a folder,
+    so the picker can open it and ask for a grant.
+    """
     try:
         child.name.encode("utf-8")  # A name that is not UTF-8 cannot travel as JSON.
         st = child.stat()
+        is_dir = stat.S_ISDIR(st.st_mode)
+        outside = _leads_outside(child, allowed)
+        if outside:
+            st = child.lstat()
     except (OSError, UnicodeEncodeError):
         return None
-    is_dir = stat.S_ISDIR(st.st_mode)
     try:
         mtime = datetime.fromtimestamp(st.st_mtime, tz=UTC)
     except (OverflowError, OSError, ValueError):
@@ -68,32 +95,51 @@ def _fs_entry(child: Path) -> FsEntry | None:
         path=str(child),
         is_dir=is_dir,
         hidden=is_hidden(child.name, st),
-        size=None if is_dir else st.st_size,
+        size=None if is_dir or outside else st.st_size,
         mtime=mtime,
     )
 
 
-@router.get("/api/fs/list", response_model=FsListing)
+def _children(folder: Path) -> tuple[list[Path], bool]:
+    """The folder's entries by name, and whether ``_MAX_LISTED`` cut some.
+
+    Files are cut before folders, so the picker can still go further in.
+    """
+    children = sorted(folder.iterdir())
+    if len(children) <= _MAX_LISTED:
+        return children, False
+    folders_first = sorted(children, key=lambda child: not os.path.isdir(child))
+    return sorted(folders_first[:_MAX_LISTED]), True
+
+
+# exclude_unset: `truncated` travels only when true, so the page's strict schema
+# meets the key only for a folder past the limit.
+@router.get("/api/fs/list", response_model=FsListing, response_model_exclude_unset=True)
 def fs_list(path: str, world: WorldState = Depends(get_world)) -> FsListing:
-    requested = validate_fs_path(path, world.allowed_roots, require_dir=True)
+    requested, allowed = validate_configured_path(
+        path, world.allowed_roots, world.config, require_dir=True
+    )
     try:
-        entries = [entry for child in sorted(requested.iterdir()) if (entry := _fs_entry(child))]
+        children, truncated = _children(requested)
     except OSError as exc:
         # FP09 A1: repr-quote `exc` so a multi-line OSError str can't break
         # the FP06-FP08 single-line `detail` invariant.
         raise FsPathInvalidError(f"failed to list {str(requested)!r}: {exc!r}") from exc
+
+    entries = [entry for child in children if (entry := _fs_entry(child, allowed))]
 
     # FP09 B7: simplified from a dead-branch for-else. `parent` is the next
     # navigable ancestor — None when at an allowlist root, or when going up
     # would leave the sandbox (the Browse UI mustn't offer a click that
     # immediately 403s).
     parent: str | None = None
-    is_root = any(str(requested) == r.path for r in world.allowed_roots)
+    is_root = any(str(requested) == r.path for r in allowed)
     if not is_root and requested.parent != requested:
         candidate = requested.parent
-        if any(candidate.is_relative_to(Path(r.path)) for r in world.allowed_roots):
+        if any(candidate.is_relative_to(Path(r.path)) for r in allowed):
             parent = str(candidate)
-    return FsListing(path=str(requested), entries=tuple(entries), parent=parent)
+    listing = FsListing(path=str(requested), entries=tuple(entries), parent=parent)
+    return listing.model_copy(update={"truncated": True}) if truncated else listing
 
 
 # ext4's limit, in bytes. NTFS and APFS count characters, so allow at least this.
@@ -121,7 +167,9 @@ def _check_folder_name(name: str) -> None:
 @router.post("/api/fs/folders", response_model=FsPath)
 def fs_make_folder(body: FsMakeFolderRequest, world: WorldState = Depends(get_world)) -> FsPath:
     """mame-curator-1169: make one folder, only inside an allowed root."""
-    parent = validate_fs_path(body.parent, world.allowed_roots, require_dir=True)
+    parent, _ = validate_configured_path(
+        body.parent, world.allowed_roots, world.config, require_dir=True
+    )
     _check_folder_name(body.name)
     target = parent / body.name
     try:
@@ -167,11 +215,11 @@ async def fs_grant_root(
     request: Request,
 ) -> FsAllowedRoots:
     """FP20-C: async + world_lock-guarded read-merge-write-set_world."""
+    # Off the event loop: a sleeping or dead drive answers slowly. A network
+    # path is allowed; the cross-site guard keeps other sites from naming one.
+    candidate = await asyncio.to_thread(existing_folder, body.path)
     async with request.app.state.world_lock:
         world: WorldState = request.app.state.world
-        candidate = resolve_path(body.path)
-        if not candidate.exists() or not candidate.is_dir():
-            raise FsPathInvalidError(f"path is not an existing directory: {str(candidate)!r}")
         for root in world.allowed_roots:
             try:
                 if candidate.is_relative_to(Path(root.path)):
@@ -180,16 +228,24 @@ async def fs_grant_root(
                     )
             except ValueError:
                 continue
+        if is_system_folder(candidate):
+            raise FsTooWideError(
+                f"{str(candidate)!r} holds the system's own files, so the app may not use it. "
+                "Choose the folder your games are in."
+            )
 
-        new_granted = (*world.config.fs.granted_roots, candidate)
-        new_fs = FsConfig(granted_roots=new_granted)
-        new_config = world.config.model_copy(update={"fs": new_fs})
+        return await _save_grants(request, world, (*world.config.fs.granted_roots, candidate))
 
-        save_config(world, new_config)
 
-        new_world = await asyncio.to_thread(replace_world, base=world, config=new_config)
-        set_world(request, new_world)
-        return _roots_reply(new_world)
+async def _save_grants(
+    request: Request, world: WorldState, granted: tuple[Path, ...]
+) -> FsAllowedRoots:
+    """Build the new world, write the config, swap, and reply with both lists."""
+    new_config = world.config.model_copy(update={"fs": FsConfig(granted_roots=granted)})
+    new_world = await asyncio.to_thread(replace_world, base=world, config=new_config)
+    save_config(world, new_config)
+    set_world(request, new_world)
+    return await asyncio.to_thread(_roots_reply, new_world)
 
 
 @router.delete("/api/fs/allowed-roots/{root_id}", response_model=FsAllowedRoots)
@@ -202,7 +258,7 @@ async def fs_revoke_root(
         world: WorldState = request.app.state.world
         target: FsAllowedRoot | None = None
         # mame-curator-1175: a grant whose folder is gone can be revoked too.
-        listed = _roots_reply(world)
+        listed = await asyncio.to_thread(_roots_reply, world)
         for r in (*listed.roots, *listed.missing):
             if r.id == root_id:
                 target = r
@@ -214,15 +270,5 @@ async def fs_revoke_root(
                 f"config-derived roots are not user-revocable: {root_id!r}"
             )
 
-        target_path = Path(target.path).resolve(strict=False)
-        new_granted = tuple(
-            p for p in world.config.fs.granted_roots if Path(p).resolve(strict=False) != target_path
-        )
-        new_fs = FsConfig(granted_roots=new_granted)
-        new_config = world.config.model_copy(update={"fs": new_fs})
-
-        save_config(world, new_config)
-
-        new_world = await asyncio.to_thread(replace_world, base=world, config=new_config)
-        set_world(request, new_world)
-        return _roots_reply(new_world)
+        granted = await asyncio.to_thread(grants_without, world.config, target)
+        return await _save_grants(request, world, granted)

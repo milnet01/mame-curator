@@ -99,6 +99,9 @@ export const strings = {
     helpContentLandmark: "Help content",
     filtersLandmark: "Filters",
     cartLandmark: "Cart",
+    /** The value shown on the button, after what the button is for. */
+    layoutSwitcher: (layout: string) => `Layout: ${layout}`,
+    themeSwitcher: (theme: string) => `Theme: ${theme}`,
   },
 
   nav: {
@@ -119,6 +122,7 @@ export const strings = {
     emptyTitle: "No games match your filters",
     emptyHint:
       "Try a different search, or clear your filters to see your full library.",
+    resetFilters: "Reset filters",
     /** FP20-I — inline error panel when the games query fails. */
     loadFailedTitle: "Could not load the game library",
     loadFailedHint:
@@ -317,18 +321,18 @@ export const strings = {
     /** AT-only labels for the per-row Use button. */
     selectedAriaLabel: (description: string) =>
       `${description} — currently selected`,
-    useAriaLabel: (description: string) => `Use ${description}`,
+    useAriaLabel: (description: string) => `Use this version: ${description}`,
     whyPickedTitle: "Why was this picked?",
     whyPickedSubtitle:
       "Each line shows a tiebreaker rule and the trait that decided.",
     whyPickedEmpty:
       "No tiebreaker chain — only one candidate survived filtering.",
-    candidatesConsidered: (names: string[]) =>
-      `Candidates considered: ${names.join(", ")}`,
+    candidatesLabel: "Candidates considered:",
     /** mame-curator-1283: the "Why was this picked?" panel's own states. */
     whyPickedLoading: "Loading why this version was picked…",
     whyPickedLoadFailed: "Why this version was picked could not be loaded.",
     notesLabel: "Notes",
+    notesLoading: "Loading your notes…",
     notesLoadFailed: "Your notes for this game could not be loaded.",
     notesPlaceholder: "Notes (saved automatically when you click away)…",
     flyerAlt: (description: string) => `Box art for ${description}`,
@@ -437,6 +441,7 @@ export const strings = {
     },
     totalSize: (gb: string) => `Total library size: ${gb}`,
     loadError: "Could not load stats.",
+    noData: "No data yet.",
   },
 
   settings: {
@@ -455,6 +460,11 @@ export const strings = {
       down: (item: string) => `Move ${item} down`,
       moved: (item: string, position: number, total: number) =>
         `Moved ${item} to position ${position} of ${total}.`,
+    },
+    /** A list of removable words, such as the genres to drop. */
+    chips: {
+      removeAria: (item: string, list: string) => `Remove ${item} from ${list}`,
+      removed: (item: string, list: string) => `Removed ${item} from ${list}.`,
     },
     sections: {
       paths: "Paths",
@@ -547,7 +557,6 @@ export const strings = {
     },
     updatesLabels: {
       check_on_startup: "Check for app updates on startup",
-      ini_check_on_startup: "Check for INI updates on startup",
       channel: "Update channel",
     },
     /** mame-curator-1010 — the Updates tab's actions and results. */
@@ -715,12 +724,11 @@ export const strings = {
     snapshotRestored: "Your settings have been restored.",
     snapshotsEmpty:
       "No snapshots yet — one is written automatically before each PATCH.",
-    /** P14 / mame-curator-1078 — snapshots cover config only, not
-     * per-game review state (`data/state.yaml` is excluded by design;
-     * see P14 spec § "Snapshot policy"). Surface the caveat so the
-     * user knows review marks can't be rolled back here. */
+    /** P14 / mame-curator-1078 — the snapshot each save writes leaves out
+     * the review marks (`data/state.yaml`). The ones written before a
+     * restore and before an update hold them. */
     snapshotsStateExclusionNote:
-      "Review state is not snapshotted — to roll back, use Activity to undo individual changes.",
+      "Your review marks are saved only in the snapshots made before an update or a restore. Restoring any other snapshot leaves your marks as they are.",
     snapshotItemFiles: (count: number) =>
       `${count} file${count === 1 ? "" : "s"}`,
     snapshotRestoreLabel: "Restore",
@@ -767,6 +775,8 @@ export const strings = {
     fsBrowserOnlyFiles:
       "This folder holds only files, so there are no folders to open. You can still use it.",
     fsBrowserDirTag: "folder",
+    fsBrowserTruncated:
+      "This folder is too big to show everything, so some items are not listed.",
     /** mame-curator-1175 — the drives and folders granted in the picker. */
     allowedTitle: "Drives and folders the app may use",
     allowedHint:
@@ -774,6 +784,7 @@ export const strings = {
     allowedNone:
       "None yet. When you allow a drive or folder in the folder picker, it shows here.",
     allowedMissing: "Not there now",
+    allowedLoading: "Loading the list…",
     allowedRemove: "Remove",
     allowedRemoveAria: (path: string) => `Remove ${path}`,
     allowedRemoveTitle: "Stop the app using this?",
@@ -834,10 +845,16 @@ export const strings = {
     lost: "This page can no longer see the copy, so it cannot say how far it got. The copy may still be running.",
     reconnecting:
       "The connection to the copy has dropped. Trying to reconnect…",
+    /** The check for a copy already running failed; it is made again. */
+    checkFailed:
+      "MAME Curator could not check whether a copy is still running. It will keep checking, and show the copy here if there is one.",
     pauseFailed: "The copy could not be paused. It may still be running.",
     resumeFailed: "The copy could not be resumed. It may still be paused.",
     abortFailed: "The copy could not be stopped. It may still be running.",
     stateLine: (label: string) => `State: ${label}`,
+    /** Above the warnings a copy ended with, and below them if some are left out. */
+    endWarningsLead: "The copy also reported:",
+    endWarningsMore: (n: number) => `And ${n.toLocaleString()} more.`,
     /** mame-curator-1110 — one BIOS-resolution warning from the copy job. */
     biosWarning: (name: string, kind: string) =>
       kind === "missing_from_listxml"
@@ -927,8 +944,8 @@ export const strings = {
      *
      * Keys MUST exist as `code = "..."` ClassVar values in
      * `mame_curator.api.errors`, or as an `UpdateError` code the update
-     * routes raise (mame-curator-1010), except `response_shape_invalid`
-     * and `response_not_json`, which `api/client.ts` makes itself. The
+     * routes raise (mame-curator-1010), except the `response_*` ones,
+     * which `api/client.ts` makes itself. The
      * client's `network` code is not here: `apiErrorToast.ts` words it from
      * `networkTitle` / `networkBody` (FP11 § B1: prior versions carried
      * dead codes that no backend handler issued — `parent_not_found`,
@@ -949,6 +966,8 @@ export const strings = {
       session_not_found: "No session by that name.",
       fs_sandboxed:
         "The app may not use that place yet. Choose it with Browse… and allow it when asked.",
+      fs_too_wide:
+        "That covers the whole disk or the system's own folders, so the app will not use it. Choose the folder that holds your files instead.",
       fs_already_covered: "That path is already inside an allowed root.",
       fs_folder_exists: "Something with that name is already there.",
       fs_path_invalid: "The supplied path is not a valid directory.",
@@ -962,6 +981,8 @@ export const strings = {
         "No active copy job — it may have finished or never started.",
       copy_report_corrupt:
         "The copy report on disk is unreadable. Check disk integrity.",
+      activity_unreadable:
+        "Your activity log could not be read. Check that you can open the file activity.jsonl in the app's data folder, then try again.",
       playlist_conflict_cancelled:
         "A playlist already exists at the destination — choose APPEND or OVERWRITE to continue.",
       playlist_unreadable:
@@ -1031,6 +1052,8 @@ export const strings = {
       response_shape_invalid:
         "The server returned an unexpected shape. Refresh and try again.",
       response_not_json: "The server response was not JSON.",
+      response_unexpected_204:
+        "The server sent an empty answer. Refresh and try again.",
       internal: "The backend hit an unexpected error.",
     },
   },

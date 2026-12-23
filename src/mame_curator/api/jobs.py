@@ -26,17 +26,20 @@ from typing import TYPE_CHECKING
 
 from mame_curator._atomic import atomic_write_bytes
 from mame_curator.api.errors import JobAlreadyRunningError, JobNotFoundError
-from mame_curator.api.job_progress import ProgressSynthesizer, sum_input_sizes
+from mame_curator.api.job_progress import (
+    ProgressSynthesizer,
+    end_event,
+    input_sizes,
+    warnings_payload,
+)
 from mame_curator.api.schemas import JobEvent, JobStatus
 from mame_curator.api.schemas_copy import JobState
 from mame_curator.copy import (
     BIOSResolutionWarning,
     CopyController,
     CopyControlState,
-    CopyOutcomeStatus,
     CopyPlan,
     CopyReport,
-    CopyReportStatus,
     resolve_bios_dependencies,
     run_copy,
 )
@@ -47,6 +50,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+# A client this many events behind gets no more `file_progress` until it catches up.
 _QUEUE_SIZE = 4096
 _TERMINAL_EVENTS = ("job_finished", "job_aborted")
 # FP09 B3 + Cluster R H1: history is split across two stores so that
@@ -88,6 +92,8 @@ class Job:
     files_done: int = 0
     bytes_done: int = 0
     finished_bytes: int = 0
+    # Each source zip's size at the start; `bytes_total` is their sum.
+    input_sizes: dict[str, int] = field(default_factory=dict)
     state: JobState = "running"
     # FP09 Cluster R H1: split lifecycle vs progress storage. Lifecycle is
     # unbounded but small; progress is bounded with drop-oldest. See
@@ -148,6 +154,9 @@ class JobManager:
                 plan.winners, dict(world.bios_chain)
             )
 
+            # Off the loop: one stat per zip, on what may be a slow drive.
+            sizes = await asyncio.to_thread(input_sizes, plan, bios_set)
+
             controller = CopyController()
             job_id = _new_job_id()
             synth = ProgressSynthesizer(self._loop, self)
@@ -164,7 +173,8 @@ class JobManager:
                 controller=controller,
                 thread=thread,
                 files_total=len(plan.winners) + len(bios_set),
-                bytes_total=sum_input_sizes(plan, bios_set),
+                bytes_total=sum(sizes.values()),
+                input_sizes=sizes,
             )
             self._current = job
             # Emit initial events on the loop thread before the worker spawns.
@@ -335,18 +345,20 @@ class JobManager:
         else:
             self._current.lifecycle_history.append(event)
             if event.event == "file_finished":
-                self._current.files_done += 1
-                self._current.finished_bytes += int(event.payload.get("bytes", 0))
+                self._count_finished(self._current, event)
         for q in list(self._current.subscribers):
-            try:
+            # Only progress is dropped for a slow client: missing a lifecycle
+            # event would leave it showing the wrong state, and the history
+            # above already keeps every one of those.
+            if event.event != "file_progress" or q.qsize() < _QUEUE_SIZE:
                 q.put_nowait(event)
-            except asyncio.QueueFull:
-                if event.event == "file_progress":
-                    continue
-                with contextlib.suppress(asyncio.QueueEmpty):
-                    q.get_nowait()
-                with contextlib.suppress(asyncio.QueueFull):
-                    q.put_nowait(event)
+
+    def _count_finished(self, job: Job, event: JobEvent) -> None:
+        """Add a finished file: its size up front, so a skipped one moves the count too."""
+        job.files_done += 1
+        copied = int(event.payload.get("bytes", 0))
+        job.finished_bytes += job.input_sizes.get(event.payload.get("short_name", ""), copied)
+        job.bytes_done = job.finished_bytes
 
     def _persist_report(self, job: Job, report: CopyReport) -> bool:
         """Write the job's report to its history folder; False when that failed."""
@@ -366,46 +378,10 @@ class JobManager:
         job = self._current
         if job is None:
             return
-        report_saved = self._persist_report(job, report)
-        report_dir = self._history_dir / job.id
-
-        terminal: JobEvent
-        if report.status in (CopyReportStatus.OK, CopyReportStatus.PARTIAL_FAILURE):
-            job.state = "finished"
-            terminal = JobEvent(
-                event="job_finished",
-                payload={
-                    "job_id": job.id,
-                    "status": report.status.value,
-                    "report_path": str(report_dir / "report.json"),
-                    # mame-curator-1226: the path is where it would be; this
-                    # says whether it is there.
-                    "report_saved": report_saved,
-                    # Skipped, not failed, so an OK job can have some.
-                    "bios_missing": sum(
-                        o.role == "bios" and o.status is CopyOutcomeStatus.SKIPPED_MISSING_SOURCE
-                        for o in report.skipped
-                    ),
-                    # mame-curator-1164: likewise the games not in the ROM folder.
-                    "games_missing": sum(
-                        o.role == "winner" and o.status is CopyOutcomeStatus.SKIPPED_MISSING_SOURCE
-                        for o in report.skipped
-                    ),
-                },
-                ts=datetime.now(UTC),
-            )
-        else:
-            job.state = "aborted"
-            recycled = len(report.recycled)
-            terminal = JobEvent(
-                event="job_aborted",
-                payload={
-                    "job_id": job.id,
-                    "reason": report.status.value,
-                    "recycled_count": recycled,
-                },
-                ts=datetime.now(UTC),
-            )
+        saved = self._persist_report(job, report)
+        path = self._history_dir / job.id / "report.json"
+        terminal = end_event(job.id, report, report_path=path, report_saved=saved)
+        job.state = "finished" if terminal.event == "job_finished" else "aborted"
         self._emit(terminal)
         self._close_subscribers()
         self._last, self._current = self._current, None
@@ -423,7 +399,12 @@ class JobManager:
         # ultimately renders this payload.
         ev = JobEvent(
             event="job_aborted",
-            payload={"job_id": job.id, "reason": repr(message), "recycled_count": 0},
+            payload={
+                "job_id": job.id,
+                "reason": repr(message),
+                "recycled_count": 0,
+                **warnings_payload(report),
+            },
             ts=datetime.now(UTC),
         )
         self._emit(ev)
@@ -434,14 +415,13 @@ class JobManager:
         if self._current is None:
             return
         for q in list(self._current.subscribers):
-            with contextlib.suppress(asyncio.QueueFull):
-                q.put_nowait(None)
+            q.put_nowait(None)
 
     async def _events_iterator(self) -> AsyncIterator[JobEvent]:
         job = self.replayable
         if job is None:
             raise JobNotFoundError("no active copy job")
-        q: asyncio.Queue[JobEvent | None] = asyncio.Queue(maxsize=_QUEUE_SIZE)
+        q: asyncio.Queue[JobEvent | None] = asyncio.Queue()
         # FP21-K: register, then snapshot with no await between, so each event is
         # in the snapshot or the queue, never both or neither. Tuples, because
         # `_emit` appends to the stores while this generator waits on its client.

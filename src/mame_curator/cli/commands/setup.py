@@ -11,8 +11,9 @@ from rich.markup import escape
 from rich.prompt import Prompt
 
 from mame_curator._atomic import atomic_write_text
+from mame_curator.cli.commands._single_instance import is_claimed
 from mame_curator.cli.commands._text import shown_path
-from mame_curator.config_location import STARTER_HEADER, resolve_config_path
+from mame_curator.config_location import STARTER_HEADER, ConfigSource, resolve_config_path
 
 
 def _prompt_path(label: str, supplied: Path | None) -> Path:
@@ -36,7 +37,7 @@ def _cmd_setup(args: argparse.Namespace) -> int:
 
     # Without --out, write the file `serve` will read. A new ./config.yaml beside
     # a per-user config would silently take over from it.
-    out, _ = resolve_config_path(args.out)
+    out, source = resolve_config_path(args.out)
     shown_out = shown_path(out)
 
     if out.exists() and not args.force:
@@ -44,6 +45,16 @@ def _cmd_setup(args: argparse.Namespace) -> int:
             f"[red]error:[/red] {shown_out} already exists — pass --force to overwrite."
         )
         return 1
+
+    if out.exists():
+        from mame_curator.api.state import data_dir_for
+
+        if is_claimed(data_dir_for(out)):
+            # Its next save would write its own copy of the settings back over this.
+            err_console.print(
+                f"[red]error:[/red] MAME Curator is running with {shown_out}. Close it first."
+            )
+            return 1
 
     console.print(f"[bold]MAME Curator setup[/bold] — writes a starter config to {shown_out}.")
     console.print("Press Enter after each path. Tilde (~) is expanded.\n")
@@ -88,14 +99,16 @@ def _cmd_setup(args: argparse.Namespace) -> int:
             )
             return 1
 
-    paths_block = {
-        "paths": {
-            "source_roms": str(source_roms),
-            "source_dat": str(source_dat),
-            "dest_roms": str(dest_roms),
-            "retroarch_playlist": str(retroarch_playlist),
-        }
+    paths = {
+        "source_roms": source_roms,
+        "source_dat": source_dat,
+        "dest_roms": dest_roms,
+        "retroarch_playlist": retroarch_playlist,
     }
+    if source is not ConfigSource.CWD:
+        # `serve` may read any other config from another folder.
+        paths = {field: path.absolute() for field, path in paths.items()}
+    paths_block = {"paths": {field: str(path) for field, path in paths.items()}}
     body = STARTER_HEADER + yaml.safe_dump(paths_block, sort_keys=False)
 
     try:

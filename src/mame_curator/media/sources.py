@@ -17,7 +17,8 @@ Every concrete source implements two methods:
   Protocol's ``...`` body is a typing stub, not an inheritable default.
 - ``def url_for(machine, kind)`` — sync. Returns the candidate URL for
   ``(machine, kind)`` or ``None`` if the source has no candidate for
-  this lookup (distinct from a 404 at fetch time).
+  this lookup (distinct from a 404 at fetch time). A local source raises
+  ``MediaFetchError`` for a picture it cannot read.
 
 Sources also carry an instance-level ``disabled_reason: str | None``;
 the orchestrator's registry filters out sources where it's non-None
@@ -31,9 +32,11 @@ import logging
 from collections.abc import Mapping
 from pathlib import Path
 from typing import ClassVar, Literal, Protocol, runtime_checkable
+from urllib.parse import quote
 
 import httpx
 
+from mame_curator.media.cache import MediaFetchError
 from mame_curator.media.cache_text import fetch_json_object
 from mame_curator.media.rate_limit import CourtesyToken, TokenBucket
 from mame_curator.media.urls import urls_for
@@ -208,8 +211,12 @@ class ProgettoSnapsSource:
         if name not in self._present:
             # mame-curator-1225: a DAT short name holding ".." must not reach a
             # .png outside the pack — the same check local_folders.py makes.
-            candidate = (self._snap_dir / f"{name}.png").resolve()
-            if candidate.is_relative_to(self._snap_dir) and candidate.is_file():
+            try:
+                candidate = (self._snap_dir / f"{name}.png").resolve()
+                found = candidate.is_relative_to(self._snap_dir) and candidate.is_file()
+            except OSError as exc:  # EACCES, EIO, a stale network share
+                raise MediaFetchError(f"progettoSnaps picture could not be read: {exc}") from exc
+            if found:
                 self._present.add(name)
             else:
                 self._missing.add(name)
@@ -258,7 +265,7 @@ class ArcadeDBSource:
 
     @staticmethod
     def _scraper_url(machine: Machine) -> str:
-        return f"{_ARCADEDB_SCRAPER_BASE}?ajax=query_mame&game_name={machine.name}"
+        return f"{_ARCADEDB_SCRAPER_BASE}?ajax=query_mame&game_name={quote(machine.name, safe='')}"
 
     async def prepare(
         self,

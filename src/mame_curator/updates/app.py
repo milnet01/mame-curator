@@ -27,7 +27,7 @@ import httpx
 
 from mame_curator._atomic import replace_retrying
 from mame_curator._resources import bundle_root
-from mame_curator.downloads import DownloadError, ManualFallback, download
+from mame_curator.downloads import DownloadError, ManualFallback, download, remove_stale_tmps
 
 InstallKind = Literal["git", "bundle", "package"]
 Run = Callable[..., "subprocess.CompletedProcess[str]"]
@@ -47,6 +47,8 @@ BUNDLE_MAX_BYTES = 512 * 1024 * 1024
 GIT_TIMEOUT_SECONDS = 120
 UV_TIMEOUT_SECONDS = 600
 _HEX_COMMIT = re.compile(r"^[0-9a-f]{40}$")
+# What a killed ``download_bundle`` leaves, for any version and platform.
+_BUNDLE_TMP = re.compile(r"MAME_Curator-.+\.partial\.[0-9a-f]{16}\.tmp")
 
 
 class UpdateCheckError(Exception):
@@ -217,9 +219,13 @@ def _preflight(run: Run, repo: Path) -> None:
         if shutil.which(tool) is None:
             raise UpdateError("update_tool_missing", 409, f"{tool} is not on PATH")
     status = _git(run, repo, "status", "--porcelain", "--untracked-files=no")
-    if status.returncode != 0 or status.stdout.strip():
+    if status.returncode != 0:
         raise UpdateError(
-            "update_dirty_tree", 409, "the clone has uncommitted changes", _out(status) or None
+            "update_git_failed", 500, "git could not check for uncommitted changes", _out(status)
+        )
+    if status.stdout.strip():
+        raise UpdateError(
+            "update_dirty_tree", 409, "the clone has uncommitted changes", _out(status)
         )
 
 
@@ -262,11 +268,15 @@ def apply_git_update(
         raise UpdateError(
             "update_not_fast_forward", 409, f"{target} is not ahead of this clone's HEAD"
         )
-    resolved = _git(run, repo, "rev-parse", "--verify", "--quiet", f"{target}^{{commit}}")
+    revision = f"{target}^{{commit}}"
+    resolved = _git(run, repo, "rev-parse", "--verify", "--quiet", "--end-of-options", revision)
     target_commit = resolved.stdout.strip()
     if resolved.returncode != 0 or not is_commit_id(target_commit):
         raise UpdateError(
-            "update_git_failed", 500, f"git could not resolve {target}", _out(resolved)
+            "update_git_failed",
+            500,
+            f"git could not resolve {target}; updating needs git 2.30 or newer",
+            _out(resolved),
         )
     if target_commit == previous:
         # An apply repeated before the restart: recording it would make HEAD
@@ -378,6 +388,8 @@ async def download_bundle(
         raise UpdateError("update_unverifiable", 409, f"release {release.tag} gives no digest")
     dest = folder / name
     partial = folder / f"{name}.partial"
+    # ``download`` clears only its own destination's, and every release has another.
+    remove_stale_tmps(folder, _BUNDLE_TMP)
     try:
         got = await download(url=asset.url, dest=partial, client=client, max_bytes=BUNDLE_MAX_BYTES)
         # Not ``download(sha256=...)``: its mismatch is a ManualFallback, which
@@ -394,7 +406,7 @@ async def download_bundle(
         with contextlib.suppress(OSError):
             partial.unlink(missing_ok=True)
         raise UpdateError("update_download_failed", 502, "the download failed", got.reason)
-    if digest != asset.sha256:
+    if digest != asset.sha256.lower():
         with contextlib.suppress(OSError):  # RL-19: the mismatch is what to say
             partial.unlink(missing_ok=True)
         raise UpdateError("update_digest_mismatch", 502, "the download's hash did not match")

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -171,5 +172,28 @@ describe("ArrowReorderList", () => {
     expect(status).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Move us down" }));
     expect(status).toHaveTextContent(/Moved us to position 2 of 3/i);
+  });
+});
+
+function Stateful() {
+  const [items, setItems] = useState(["us", "eu", "jp"]);
+  return (
+    <ArrowReorderList
+      ariaLabel="Region priority"
+      items={items}
+      onChange={setItems}
+    />
+  );
+}
+
+describe("ArrowReorderList keyboard focus", () => {
+  it.each([
+    ["Move eu up", "eu"],
+    ["Move eu down", "eu"],
+  ])("keeps focus on the row when %s reaches an end", async (name, item) => {
+    const user = userEvent.setup();
+    render(<Stateful />);
+    await user.click(screen.getByRole("button", { name }));
+    expect(screen.getByText(item).closest("li")).toHaveFocus();
   });
 });

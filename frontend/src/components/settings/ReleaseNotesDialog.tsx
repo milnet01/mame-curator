@@ -33,7 +33,7 @@ const NOTES_SANITIZE_CONFIG: Config = {
     "input",
   ],
   // Links keep their href: a link fetches nothing until it is followed.
-  FORBID_ATTR: ["style", "src", "srcset", "poster", "xlink:href"],
+  FORBID_ATTR: ["style", "src", "srcset", "poster", "background", "xlink:href"],
 };
 
 interface ReleaseNotesDialogProps {

@@ -1,7 +1,14 @@
-import { useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import {
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent,
+} from "react";
 
+import { focusNeighbour } from "@/components/settings/focusNeighbour";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { strings } from "@/strings";
 
 export interface ChipListEditorProps {
   /** Accessible name for the chip list (e.g. "Drop genres"). */
@@ -37,9 +44,20 @@ export function ChipListEditor({
 }: ChipListEditorProps) {
   const [draft, setDraft] = useState("");
 
+  const [announcement, setAnnouncement] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+
   const commit = (incoming: string[]) => {
     const next = addItems(value, incoming);
-    if (next) onChange(next);
+    if (!next) return;
+    // So removing the same chip again is a change, and is announced.
+    setAnnouncement("");
+    onChange(next);
+  };
+
+  const remove = (item: string) => {
+    setAnnouncement(strings.settings.chips.removed(item, ariaLabel));
+    onChange(value.filter((v) => v !== item));
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -51,7 +69,7 @@ export function ChipListEditor({
     }
     if (event.key === "Backspace" && draft === "" && value.length > 0) {
       event.preventDefault();
-      onChange(value.slice(0, -1));
+      remove(value[value.length - 1]!);
     }
   };
 
@@ -61,10 +79,6 @@ export function ChipListEditor({
     event.preventDefault();
     commit(text.split(","));
     setDraft("");
-  };
-
-  const remove = (item: string) => {
-    onChange(value.filter((v) => v !== item));
   };
 
   return (
@@ -82,8 +96,14 @@ export function ChipListEditor({
               // name so screen readers in flattened-browse mode (where the
               // <ul aria-label> wrapper isn't read alongside each item)
               // still know which chip list this chip belongs to.
-              aria-label={`Remove ${item} from ${ariaLabel}`}
-              onClick={() => remove(item)}
+              aria-label={strings.settings.chips.removeAria(item, ariaLabel)}
+              onClick={(e) => {
+                focusNeighbour(
+                  e.currentTarget.closest("li"),
+                  inputRef.current,
+                )?.focus();
+                remove(item);
+              }}
               className="inline-flex items-center gap-1 rounded-full border border-input bg-muted px-2 py-0.5 text-xs hover:bg-muted/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span>{item}</span>
@@ -93,6 +113,7 @@ export function ChipListEditor({
         ))}
       </ul>
       <Input
+        ref={inputRef}
         id={inputId}
         type="text"
         value={draft}
@@ -101,6 +122,9 @@ export function ChipListEditor({
         onKeyDown={onKeyDown}
         onPaste={onPaste}
       />
+      <div role="status" aria-atomic="true" className="sr-only">
+        {announcement}
+      </div>
     </div>
   );
 }

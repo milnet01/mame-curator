@@ -1,7 +1,7 @@
 """Top-level orchestrator: run a CopyPlan, return a CopyReport.
 
 The run's record and its report are in `run_state.py`, the playlist's entries
-in `run_playlist.py`, and the two end-of-run recycle passes in `run_recycle.py`.
+in `run_playlist.py`, and the end-of-run recycle passes in `run_recycle.py`.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from typing import Any, Literal
 from mame_curator.copy.bios import resolve_bios_dependencies
 from mame_curator.copy.controller import CopyController
 from mame_curator.copy.errors import CopyError, UnsafeShortNameError
-from mame_curator.copy.executor import copy_one
+from mame_curator.copy.executor import copy_one, remove_stale_tmps
 from mame_curator.copy.paths import is_safe_short_name, zip_path
 from mame_curator.copy.playlist import write_lpl
 from mame_curator.copy.preflight import preflight
@@ -26,8 +26,8 @@ from mame_curator.copy.run_playlist import (
     should_cancel_for_playlist_conflict,
 )
 from mame_curator.copy.run_recycle import (
-    recycle_and_record,
     recycle_partial_copy,
+    recycle_replaced_zips,
     recycle_unwritten_zips,
 )
 from mame_curator.copy.run_state import (
@@ -102,7 +102,8 @@ def _run_copy(
     # mame-curator-1152: before copy_started, so a refused playlist leaves no
     # started copy in the activity log and no file touched.
     pre = preflight(plan)
-    kept_playlist = existing_playlist(plan, pre)
+    appending = plan.conflict_strategy is ConflictStrategy.APPEND
+    playlist_at_start = existing_playlist(plan) if appending else None
     log_started(plan, state, plan_summary, data_dir=data_dir)
 
     # repr: the BIOS name comes from DAT data.
@@ -115,6 +116,9 @@ def _run_copy(
         return finish_early(
             plan, state, plan_summary, CopyReportStatus.CANCELLED, data_dir=data_dir
         )
+
+    if not plan.dry_run:
+        remove_stale_tmps(plan.dest_dir)
 
     # Winners first (preserves the "winner" role), then BIOS.
     work: list[tuple[str, _Role]] = [(w, "winner") for w in sorted(plan.winners)]
@@ -135,40 +139,57 @@ def _run_copy(
         if ctl.recycle_partial and not plan.dry_run:
             recycle_partial_copy(state, data_dir=data_dir)
     elif not plan.dry_run:
-        _write_playlist(plan, state, kept_playlist)
+        _write_playlist(plan, state, playlist_at_start)
         # Old files go only after the new playlist is written, so a failed
         # write leaves the old playlist naming files still there.
         if plan.conflict_strategy is ConflictStrategy.OVERWRITE and plan.delete_existing_zips:
             recycle_unwritten_zips(plan, state, data_dir=data_dir)
-        _recycle_replaced(plan, state, data_dir=data_dir)
+        recycle_replaced_zips(plan, state, data_dir=data_dir)
 
     return finish_report(plan, state, plan_summary, cancelled=cancelled_mid, data_dir=data_dir)
 
 
-def _write_playlist(plan: CopyPlan, state: RunState, kept_playlist: dict[str, Any] | None) -> None:
+def _write_playlist(plan: CopyPlan, state: RunState, at_start: dict[str, Any] | None) -> None:
     """Write the run's playlist; only replacements that arrived drop their old entries.
 
-    Only arrived replacements are recorded (mame-curator-1230).
+    Only arrived replacements are recorded (mame-curator-1230). The playlist
+    is read again here, as the user or RetroArch may have changed it during a
+    long copy; ``at_start`` stands in when it has gone since. One still
+    there with nothing to change is not written.
     """
+    current = existing_playlist(plan)
+    playlist = current or at_start
     replaced = frozenset(r.old_short for r in state.overwritten)
-    old_items = kept_playlist["items"] if kept_playlist is not None else []
+    old_items = playlist["items"] if playlist is not None else []
     entries, kept = build_playlist_entries(
         plan, state.succeeded, state.skipped, old_items, replaced
     )
-    write_lpl(plan.playlist_file, entries, kept=kept, base=kept_playlist)
+    if current is not None and not entries and kept == old_items:
+        return
+    write_lpl(plan.playlist_file, entries, kept=kept, base=playlist)
 
 
-def _recycle_replaced(plan: CopyPlan, state: RunState, *, data_dir: Path) -> None:
-    """REPLACE_AND_RECYCLE: move each replaced game's old zip, after the playlist is written."""
-    for record in state.overwritten:
-        decision = plan.append_decisions.get(record.new_short)
-        if decision is None or decision.kind is not AppendDecisionKind.REPLACE_AND_RECYCLE:
-            continue
-        if not is_safe_short_name(record.old_short):
-            continue  # warned when the replacement was recorded
-        old_zip = zip_path(plan.dest_dir, record.old_short)
-        if old_zip.exists():
-            recycle_and_record(old_zip, "REPLACE_AND_RECYCLE", state, data_dir=data_dir)
+def _record_failure(
+    plan: CopyPlan,
+    short: str,
+    role: _Role,
+    exc: Exception,
+    *,
+    paths: tuple[Path, Path] | None = None,
+    state: RunState,
+    on_progress: _Progress | None,
+) -> None:
+    """Record a file that failed; without ``paths``, its folders stand in for them."""
+    src, dst = paths or (plan.source_dir, plan.dest_dir)
+    failure = CopyOutcome(
+        short_name=short,
+        role=role,
+        status=CopyOutcomeStatus.FAILED,
+        src=src,
+        dst=dst,
+        error=str(exc),
+    )
+    _record_unfinished(state.failed, failure, on_progress)
 
 
 def _record_unfinished(
@@ -198,23 +219,23 @@ def _copy_item(
     try:
         src, dst = zip_path(plan.source_dir, short), zip_path(plan.dest_dir, short)
     except UnsafeShortNameError as exc:
-        failure = CopyOutcome(
-            short_name=short,
-            role=role,
-            status=CopyOutcomeStatus.FAILED,
-            src=plan.source_dir,
-            dst=plan.dest_dir,
-            error=str(exc),
-        )
-        _record_unfinished(state.failed, failure, on_progress)
+        _record_failure(plan, short, role, exc, state=state, on_progress=on_progress)
         return
 
     def skip(status: CopyOutcomeStatus) -> None:
         outcome = CopyOutcome(short_name=short, role=role, status=status, src=src, dst=dst)
         _record_unfinished(state.skipped, outcome, on_progress)
 
-    if not src.exists():
+    try:
+        size = src.stat().st_size
+    except (FileNotFoundError, NotADirectoryError):
         skip(CopyOutcomeStatus.SKIPPED_MISSING_SOURCE)
+        return
+    except OSError as exc:  # there but unreadable, as on a failing or unplugged drive
+        logger.warning("cannot read %r: %s", str(src), exc)
+        _record_failure(
+            plan, short, role, exc, paths=(src, dst), state=state, on_progress=on_progress
+        )
         return
 
     decision = _append_decision(plan, short, role)
@@ -224,11 +245,6 @@ def _copy_item(
 
     if plan.dry_run:
         # Pretend success without writing.
-        try:
-            size = src.stat().st_size
-        except FileNotFoundError:  # gone since the exists() check (mame-curator-1230)
-            skip(CopyOutcomeStatus.SKIPPED_MISSING_SOURCE)
-            return
         state.succeeded.append(
             CopyOutcome(
                 short_name=short,
@@ -244,44 +260,49 @@ def _copy_item(
             on_progress(short, size, size)
         arrived = True
     else:
-        arrived = _copy_file(short, role, src, dst, state=state, on_progress=on_progress)
+        arrived = _copy_file(plan, short, role, src, dst, state=state, on_progress=on_progress)
 
     # The old version goes only once the new one is in place, so a failed
     # copy never loses the game (mame-curator-1230).
     if decision is not None and arrived:
-        _replace_existing(short, decision, state=state)
+        _replace_existing(plan, short, decision, state=state)
 
 
 def _append_decision(plan: CopyPlan, short: str, role: _Role) -> AppendDecision | None:
     """The caller's decision for a winner that conflicts with the APPEND playlist.
 
-    The caller (CLI / API) pre-detects same-parent-group conflicts using its
-    cloneof_map and supplies `AppendDecision(kind=..., replaces=...)` in
-    plan.append_decisions. Presence of `short` in the map IS the conflict
-    signal; `replaces` names which existing entry is targeted. Absent: the
-    winner is added alongside existing entries.
+    Presence of `short` in plan.append_decisions IS the conflict signal;
+    `replaces` names which existing entry is targeted. Absent, as from every
+    caller today (copy/spec.md), the winner is added alongside existing entries.
     """
     if role != "winner" or plan.conflict_strategy is not ConflictStrategy.APPEND:
         return None
     return plan.append_decisions.get(short)
 
 
-def _replace_existing(short: str, decision: AppendDecision, *, state: RunState) -> None:
+def _replace_existing(
+    plan: CopyPlan, short: str, decision: AppendDecision, *, state: RunState
+) -> None:
     """REPLACE / REPLACE_AND_RECYCLE: record the replaced entry.
 
-    Without `replaces`, no record is made (the winner still copies normally).
-    The old zip is recycled by `_recycle_replaced`, after the playlist is
+    Without `replaces`, no record is made (the winner still copies normally);
+    nor when it names a game this run copies, whose file and entry must stay.
+    The old zip is recycled by `recycle_replaced_zips`, after the playlist is
     written (mame-curator-1274).
     """
     if decision.replaces is None:
         return
     replaced_short = decision.replaces
+    if replaced_short in plan.winners or replaced_short in state.bios_set:
+        state.warnings.append(f"not replacing {replaced_short!r}: this copy includes it")
+        return
     state.overwritten.append(OverwriteRecord(old_short=replaced_short, new_short=short))
     if not is_safe_short_name(replaced_short):
         state.warnings.append(f"not recycling {replaced_short!r}: not a plain game name")
 
 
 def _copy_file(
+    plan: CopyPlan,
     short: str,
     role: _Role,
     src: Path,
@@ -309,15 +330,9 @@ def _copy_file(
         # non-OSError Exceptions propagate — continuing the loop after
         # OOM is exactly wrong.
         logger.exception("copy_one(short=%r, role=%s) failed", short, role)
-        failure = CopyOutcome(
-            short_name=short,
-            role=role,
-            status=CopyOutcomeStatus.FAILED,
-            src=src,
-            dst=dst,
-            error=str(exc),
+        _record_failure(
+            plan, short, role, exc, paths=(src, dst), state=state, on_progress=on_progress
         )
-        _record_unfinished(state.failed, failure, on_progress)
         return False
 
     if outcome.status is CopyOutcomeStatus.SUCCEEDED:
@@ -331,7 +346,7 @@ def _copy_file(
         if on_progress is not None:
             on_progress(short, outcome.bytes, outcome.bytes)
         return True
-    # The source went missing after the runner's exists() check; it was left
+    # The source went missing after the runner's own check; it was left
     # out of the report altogether before (mame-curator-1230).
     _record_unfinished(state.skipped, outcome, on_progress)
     return False

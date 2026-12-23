@@ -95,7 +95,7 @@ def test_serve_returns_130_on_keyboard_interrupt(tmp_path: Path) -> None:
             "--host",
             "127.0.0.1",
             # mame-curator-1097: this is a REAL subprocess on an ephemeral
-            # port, so no in-process patch of `serve_mod.webbrowser` can
+            # port, so no in-process patch of `_browser.webbrowser` can
             # reach it, and `_build_minimal_config` writes no `server:`
             # block — leaving `open_browser_on_start` at its `True` default.
             # Without this flag the poller opened a real browser tab at

@@ -132,6 +132,26 @@ describe("Settings backup export", () => {
     vi.restoreAllMocks();
   });
 
+  // mame-curator-1291: as a failed import does.
+  it("says why the server refused it", async () => {
+    server.use(
+      http.post("/api/config/export", () =>
+        HttpResponse.json(
+          { code: "internal", detail: "notes.json is damaged", fields: [] },
+          { status: 500 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderAt("/settings?tab=backup");
+    await user.click(
+      await screen.findByRole("button", {
+        name: strings.settings.backupExportLabel,
+      }),
+    );
+    expect(await screen.findByText(/notes\.json is damaged/)).toBeVisible();
+  });
+
   it("names the file by the user's own date and time, not UTC", async () => {
     // The suite runs in Auckland (vitest.config.ts), UTC+12 in May, so the
     // local date differs from UTC's.

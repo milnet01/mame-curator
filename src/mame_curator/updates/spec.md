@@ -77,7 +77,8 @@ import …`), not re-exported: `install_kind`, `latest_release`, `is_newer`,
   URL with the **highest** `<NNN>` (latest MAME version).
 - Both relative (`/snapshots/...`) and absolute
   (`https://www.progettosnaps.net/snapshots/...`) hrefs appear on the live
-  page side by side; relative hits are normalised to absolute.
+  page side by side; relative hits are normalised to absolute, and `http:`
+  to `https:`, because the pack has no checksum.
 - Raises `ValueError` if zero candidates are found (upstream restructured)
   — the caller falls back to an explicit `url=` or surfaces the error.
 - Calls `response.raise_for_status()` on the index GET, so a non-2xx index
@@ -183,9 +184,11 @@ is omitted.
   once extraction ends, whether it succeeded or raised: nothing reads it
   again. During extraction the `.zip` and its PNGs coexist on disk, which
   is why the disk-space gate requires **2×** the declared pack size free.
-- Each PNG is written to a temporary file beside it and renamed into place,
-  so an interrupted extraction leaves no cut-short PNG for a later run to
-  skip.
+- Each PNG is written to a uniquely named temporary file beside it and renamed
+  into place, so an interrupted extraction leaves no cut-short PNG for a later
+  run to skip, and two runs cannot write into each other's.
+- An empty PNG, which a power cut can leave, counts as missing and is written
+  again.
 - Existing PNG + `force=False` → counted in `files_skipped`, left on disk;
   `force=True` → overwritten and counted in `files_extracted`.
 - Non-PNG ZIP entries (READMEs, manifests) → skipped silently.
@@ -225,18 +228,22 @@ module's share of it.
 - Every `git` and `uv` call goes through `run` as an argument list with no
   shell (INV-13), with a timeout (`GIT_TIMEOUT_SECONDS`, `UV_TIMEOUT_SECONDS`)
   and `GIT_TERMINAL_PROMPT=0`; a timeout comes back as a failed command. A
-  tag reaches git after `--end-of-options`.
+  tag reaches git after `--end-of-options`, which `git rev-parse` takes from git
+  2.30, so that is the oldest git an update works with; the error where it cannot
+  resolve the target names that version.
 - `UpdateError` carries the API's `code` and HTTP `status`:
   `update_tool_missing`, `update_dirty_tree`, `update_fetch_failed`,
   `update_not_fast_forward`, `update_merge_refused`, `update_git_failed`,
   `update_not_available`, `update_head_moved`, `update_no_asset`, `update_unverifiable`, `update_download_failed`,
   `update_digest_mismatch`. `update_git_failed` is a git step that failed
-  for a reason no other code names: an unreadable `HEAD`, a failed reset,
-  or a target git does not know.
+  for a reason no other code names: a failed `git status`, an unreadable
+  `HEAD`, a failed reset, or a target git does not know.
   The routes raise the rest.
 - `download_bundle` writes `<name>.partial`, hashes it, and renames it into
-  place only when the hash equals the asset's digest; every failure leaves
-  no file (INV-9). Its size cap is `BUNDLE_MAX_BYTES`, not the INI-sized
+  place only when the hash equals the asset's digest, in either letter case; every failure leaves
+  no file (INV-9). It first deletes what a killed update of any version left in
+  the folder: files named `MAME_Curator-*.partial.<16 hex digits>.tmp` and
+  untouched for a day. Its size cap is `BUNDLE_MAX_BYTES`, not the INI-sized
   default.
 
 ## Out of scope

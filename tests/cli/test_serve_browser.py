@@ -36,10 +36,11 @@ from unittest.mock import patch
 
 import pytest
 
-from mame_curator.cli.commands import serve as serve_mod
-from mame_curator.cli.commands.serve import _cmd_serve, _is_wildcard, _open_browser_when_ready
+from mame_curator.cli.commands import _browser as browser_mod
+from mame_curator.cli.commands._browser import _is_wildcard, _open_browser_when_ready
+from mame_curator.cli.commands.serve import _cmd_serve
 
-LOGGER_NAME = "mame_curator.cli.commands.serve"
+LOGGER_NAME = "mame_curator.cli.commands._browser"
 _THIS_RUN = "this-server"
 
 
@@ -76,7 +77,7 @@ def _serve_capturing_thread(
     with (
         patch("mame_curator.api.create_app"),
         patch("uvicorn.run"),
-        patch.object(serve_mod, "threading") as threading_mock,
+        patch.object(browser_mod, "threading") as threading_mock,
     ):
         rc = _cmd_serve(args)
     return rc, [call.kwargs for call in threading_mock.Thread.call_args_list]
@@ -94,7 +95,7 @@ class _Handler(BaseHTTPRequestHandler):
     def do_HEAD(self) -> None:
         self.send_response(200)
         if self.server.header_value is not None:
-            self.send_header(serve_mod._INSTANCE_HEADER, self.server.header_value)
+            self.send_header(browser_mod._INSTANCE_HEADER, self.server.header_value)
         self.end_headers()
 
     def log_message(self, format: str, *args: Any) -> None:
@@ -137,9 +138,9 @@ def _serve_with_real_poller(
     """
     monkeypatch.delenv("PORT", raising=False)
     monkeypatch.delenv("LWSM_MANAGED", raising=False)
-    monkeypatch.setattr(serve_mod, "_BROWSER_POLL_TIMEOUT_S", 30.0)
-    monkeypatch.setattr(serve_mod, "_BROWSER_POLL_INTERVAL_S", 0.01)
-    monkeypatch.setattr(serve_mod, "_BROWSER_CONNECT_TIMEOUT_S", 0.2)
+    monkeypatch.setattr(browser_mod, "_BROWSER_POLL_TIMEOUT_S", 30.0)
+    monkeypatch.setattr(browser_mod, "_BROWSER_POLL_INTERVAL_S", 0.01)
+    monkeypatch.setattr(browser_mod, "_BROWSER_CONNECT_TIMEOUT_S", 0.2)
     opened = threading.Event()
 
     def _open(_url: str) -> bool:
@@ -148,13 +149,13 @@ def _serve_with_real_poller(
 
     def _fake_uvicorn_run(_app: Any, **kwargs: Any) -> None:
         if answer_for is not None:
-            answer_for.header_value = dict(kwargs["headers"])[serve_mod._INSTANCE_HEADER]
+            answer_for.header_value = dict(kwargs["headers"])[browser_mod._INSTANCE_HEADER]
         opened.wait(timeout=wait_s)
 
     with (
         patch("mame_curator.api.create_app"),
         patch("uvicorn.run", _fake_uvicorn_run),
-        patch.object(serve_mod, "webbrowser") as webbrowser_mock,
+        patch.object(browser_mod, "webbrowser") as webbrowser_mock,
     ):
         webbrowser_mock.open.side_effect = _open
         assert _cmd_serve(args) == 130
@@ -188,7 +189,7 @@ def test_browser_opens_by_default(monkeypatch: pytest.MonkeyPatch, tmp_path: Pat
 
     assert rc == 130
     assert len(started) == 1
-    assert started[0]["target"] is serve_mod._open_browser_when_ready
+    assert started[0]["target"] is browser_mod._open_browser_when_ready
     assert started[0]["daemon"] is True, "a failed open must never hold the process open"
 
 
@@ -293,7 +294,7 @@ def test_poller_opens_once_this_server_answers(bind_host: str, expected_host: st
     """
     with (
         _http_server(_THIS_RUN) as server,
-        patch.object(serve_mod, "webbrowser") as webbrowser_mock,
+        patch.object(browser_mod, "webbrowser") as webbrowser_mock,
     ):
         port = server.server_address[1]
         _open_browser_when_ready(bind_host, port, _THIS_RUN)
@@ -305,13 +306,13 @@ def test_poller_gives_up_after_the_budget(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     """Nothing is listening — the poll exhausts its budget and says so."""
-    monkeypatch.setattr(serve_mod, "_BROWSER_POLL_TIMEOUT_S", 0.2)
-    monkeypatch.setattr(serve_mod, "_BROWSER_POLL_INTERVAL_S", 0.01)
-    monkeypatch.setattr(serve_mod, "_BROWSER_CONNECT_TIMEOUT_S", 0.05)
+    monkeypatch.setattr(browser_mod, "_BROWSER_POLL_TIMEOUT_S", 0.2)
+    monkeypatch.setattr(browser_mod, "_BROWSER_POLL_INTERVAL_S", 0.01)
+    monkeypatch.setattr(browser_mod, "_BROWSER_CONNECT_TIMEOUT_S", 0.05)
     caplog.set_level(logging.DEBUG, logger=LOGGER_NAME)
     port = _free_port()
 
-    with patch.object(serve_mod, "webbrowser") as webbrowser_mock:
+    with patch.object(browser_mod, "webbrowser") as webbrowser_mock:
         _open_browser_when_ready("127.0.0.1", port, _THIS_RUN)
 
     webbrowser_mock.open.assert_not_called()
@@ -324,7 +325,7 @@ def test_poller_survives_a_raising_webbrowser(caplog: pytest.LogCaptureFixture) 
     caplog.set_level(logging.DEBUG, logger=LOGGER_NAME)
     with (
         _http_server(_THIS_RUN) as server,
-        patch.object(serve_mod, "webbrowser") as webbrowser_mock,
+        patch.object(browser_mod, "webbrowser") as webbrowser_mock,
     ):
         webbrowser_mock.open.side_effect = OSError("no opener")
         _open_browser_when_ready("127.0.0.1", server.server_address[1], _THIS_RUN)
@@ -338,9 +339,9 @@ def test_raising_webbrowser_does_not_change_the_exit_code(
     """End to end, through a real daemon thread: the poll cannot fail the server."""
     monkeypatch.delenv("PORT", raising=False)
     monkeypatch.delenv("LWSM_MANAGED", raising=False)
-    monkeypatch.setattr(serve_mod, "_BROWSER_POLL_TIMEOUT_S", 5.0)
-    monkeypatch.setattr(serve_mod, "_BROWSER_POLL_INTERVAL_S", 0.01)
-    monkeypatch.setattr(serve_mod, "_BROWSER_CONNECT_TIMEOUT_S", 0.05)
+    monkeypatch.setattr(browser_mod, "_BROWSER_POLL_TIMEOUT_S", 5.0)
+    monkeypatch.setattr(browser_mod, "_BROWSER_POLL_INTERVAL_S", 0.01)
+    monkeypatch.setattr(browser_mod, "_BROWSER_CONNECT_TIMEOUT_S", 0.05)
     attempted = threading.Event()
 
     def _fail(url: str) -> bool:
@@ -348,13 +349,13 @@ def test_raising_webbrowser_does_not_change_the_exit_code(
         raise OSError("no opener")
 
     def _fake_uvicorn_run(_app: Any, **kwargs: Any) -> None:
-        server.header_value = dict(kwargs["headers"])[serve_mod._INSTANCE_HEADER]
+        server.header_value = dict(kwargs["headers"])[browser_mod._INSTANCE_HEADER]
 
     with (
         _http_server() as server,
         patch("mame_curator.api.create_app"),
         patch("uvicorn.run", _fake_uvicorn_run),
-        patch.object(serve_mod, "webbrowser") as webbrowser_mock,
+        patch.object(browser_mod, "webbrowser") as webbrowser_mock,
     ):
         webbrowser_mock.open.side_effect = _fail
         rc = _cmd_serve(_serve_args(_config(tmp_path), port=server.server_address[1]))
@@ -431,7 +432,7 @@ def test_browser_that_cannot_start_logs_its_own_line(
     caplog.set_level(logging.DEBUG, logger=LOGGER_NAME)
     monkeypatch.delenv("PORT", raising=False)
     monkeypatch.delenv("LWSM_MANAGED", raising=False)
-    monkeypatch.setattr(serve_mod, "_BROWSER_POLL_INTERVAL_S", 0.01)
+    monkeypatch.setattr(browser_mod, "_BROWSER_POLL_INTERVAL_S", 0.01)
     attempted = threading.Event()
 
     def _no_browser(_url: str) -> bool:
@@ -439,7 +440,7 @@ def test_browser_that_cannot_start_logs_its_own_line(
         return False
 
     def _fake_uvicorn_run(_app: Any, **kwargs: Any) -> None:
-        server.header_value = dict(kwargs["headers"])[serve_mod._INSTANCE_HEADER]
+        server.header_value = dict(kwargs["headers"])[browser_mod._INSTANCE_HEADER]
         attempted.wait(timeout=10)
         time.sleep(0.05)
 
@@ -447,7 +448,7 @@ def test_browser_that_cannot_start_logs_its_own_line(
         _http_server() as server,
         patch("mame_curator.api.create_app"),
         patch("uvicorn.run", _fake_uvicorn_run),
-        patch.object(serve_mod, "webbrowser") as webbrowser_mock,
+        patch.object(browser_mod, "webbrowser") as webbrowser_mock,
     ):
         webbrowser_mock.open.side_effect = _no_browser
         _cmd_serve(_serve_args(_config(tmp_path), port=server.server_address[1]))

@@ -392,4 +392,22 @@ describe("GameCard +Add", () => {
       expect(badge.querySelector("svg")).toHaveClass(tint);
     },
   );
+
+  // mame-curator-1291 (12.3): a screen reader may hide a button that sits
+  // inside another, so the card and its Add button are siblings.
+  it("keeps the Add button outside the button that opens the card", () => {
+    render(
+      <GameCard
+        card={baseCard}
+        inCart={false}
+        onOpen={() => {}}
+        onToggleCart={() => {}}
+      />,
+    );
+    const open = screen.getByRole("button", { name: "Pac-Man (Midway)" });
+    const add = screen.getByRole("button", {
+      name: strings.library.cart.addToCart("Pac-Man (Midway)"),
+    });
+    expect(open).not.toContainElement(add);
+  });
 });

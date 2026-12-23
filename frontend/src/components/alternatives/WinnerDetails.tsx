@@ -4,31 +4,46 @@ import { useExplanation, useNotes, useNotesSave } from "@/hooks/useGameNotes";
 import { strings } from "@/strings";
 
 /**
- * mame-curator-1249 (CR-09-1): the version in use's notes, and why it was
- * picked. The notes box shows only once the saved notes have loaded, so a
- * save never replaces notes the user has not seen.
+ * The notes box shows only once the saved notes have loaded, so a save never
+ * replaces notes the user has not seen. Keyed by game where it is used, so a
+ * save made as it closes still goes to its own game.
  */
-export function WinnerDetails({ shortName }: { shortName: string }) {
-  const explanation = useExplanation(shortName);
+function GameNotes({ shortName }: { shortName: string }) {
   const notes = useNotes(shortName);
   const save = useNotesSave(shortName);
   return (
     <>
       {notes.data && (
         <NotesEditor
-          // NotesEditor's contract: a new game mounts a fresh editor.
-          key={shortName}
           initial={notes.data.notes}
           onSave={async (text) => {
             await save.mutateAsync(text);
           }}
         />
       )}
+      {notes.isPending && (
+        <p className="text-sm text-muted-foreground">
+          {strings.alternatives.notesLoading}
+        </p>
+      )}
       {notes.isError && (
         <p className="text-sm text-muted-foreground">
           {strings.alternatives.notesLoadFailed}
         </p>
       )}
+    </>
+  );
+}
+
+/**
+ * mame-curator-1249 (CR-09-1): the version in use's notes, and why it was
+ * picked.
+ */
+export function WinnerDetails({ shortName }: { shortName: string }) {
+  const explanation = useExplanation(shortName);
+  return (
+    <>
+      <GameNotes key={shortName} shortName={shortName} />
       {explanation.data && <WhyPickedPanel explanation={explanation.data} />}
       {/* mame-curator-1283: its loading and failure are said, as the notes' are. */}
       {explanation.isPending && (

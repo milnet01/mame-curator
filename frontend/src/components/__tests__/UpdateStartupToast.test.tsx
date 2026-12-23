@@ -61,6 +61,11 @@ describe("UpdateStartupToast (mame-curator-1010 §4.7)", () => {
     );
     expect(vi.mocked(toast.message).mock.calls[0][0]).toContain("1.4.0");
     expect(seen).toHaveBeenCalledOnce();
+    // It carries a button, so it waits for the user (mame-curator-1291).
+    expect(vi.mocked(toast.message).mock.calls[0][1]).toMatchObject({
+      duration: Infinity,
+      closeButton: true,
+    });
   });
 
   it("stays silent when there is no update", async () => {

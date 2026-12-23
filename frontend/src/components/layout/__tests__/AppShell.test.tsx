@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { AppShell } from "@/components/layout/AppShell";
@@ -80,6 +80,35 @@ describe("AppShell", () => {
     expect(localStorage.getItem(TEXT_SIZE_KEY)).toBe("largest");
     expect(document.documentElement.style.fontSize).toBe("200%");
     localStorage.clear();
+    document.documentElement.style.fontSize = "";
+  });
+
+  // mame-curator-1291
+  it("shows a text size chosen in another tab", () => {
+    renderShell();
+    localStorage.setItem(TEXT_SIZE_KEY, "largest");
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: TEXT_SIZE_KEY }));
+    });
+    expect(
+      screen.getByRole("combobox", { name: strings.guide.textSize.label }),
+    ).toHaveValue("largest");
+    localStorage.clear();
+    document.documentElement.style.fontSize = "";
+  });
+
+  it("keeps showing the chosen text size when storage is blocked", async () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("blocked", "SecurityError");
+    });
+    const user = userEvent.setup();
+    renderShell();
+    const control = screen.getByRole("combobox", {
+      name: strings.guide.textSize.label,
+    });
+    await user.selectOptions(control, "larger");
+    expect(control).toHaveValue("larger");
+    vi.restoreAllMocks();
     document.documentElement.style.fontSize = "";
   });
 

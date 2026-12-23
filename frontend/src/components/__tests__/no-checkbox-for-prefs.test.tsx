@@ -97,7 +97,7 @@ describe("no-checkbox-for-prefs invariant", () => {
       <FiltersSidebar
         value={baseFiltersValue}
         onChange={() => {}}
-        onSaveSession={() => {}}
+        onSaveSession={async () => {}}
       />,
     );
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);

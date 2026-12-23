@@ -45,4 +45,12 @@ describe("LayoutSwitcher", () => {
     );
     expect(onChange).toHaveBeenCalledWith("list");
   });
+
+  // mame-curator-1291 (12.7)
+  it("says what the button is for, as well as the layout in use", () => {
+    render(<LayoutSwitcher value="masonry" onChange={() => {}} />);
+    expect(
+      screen.getByRole("button", { name: "Layout: Masonry" }),
+    ).toBeInTheDocument();
+  });
 });

@@ -1,14 +1,18 @@
 import { Link } from "react-router";
 import { LayoutSwitcher } from "@/components/library/LayoutSwitcher";
+import { ProgressChip } from "@/components/library/ProgressChip";
 import { ThemeChoice } from "@/components/library/ThemeChoice";
 import { Switch } from "@/components/ui/switch";
+import { type GamesQuery } from "@/hooks/useGames";
 import { strings } from "@/strings";
-import type { GameCard, LayoutName } from "@/api/types";
+import type { LayoutName } from "@/api/types";
 
 interface LibraryFullHeaderProps {
   activeSession: string | null;
-  cards: GameCard[];
-  reviewEntries: Record<string, unknown>;
+  /** The filters in use, for the progress chip. */
+  query: Omit<GamesQuery, "page">;
+  /** Games the filters match; null until known. */
+  total: number | null;
   walkthrough: boolean;
   onWalkthroughChange: (next: boolean) => void;
   layout: LayoutName;
@@ -21,8 +25,8 @@ interface LibraryFullHeaderProps {
 /** The full Library's top bar; the simple view has SimpleLibraryBar instead. */
 export function LibraryFullHeader({
   activeSession,
-  cards,
-  reviewEntries,
+  query,
+  total,
   walkthrough,
   onWalkthroughChange,
   layout,
@@ -53,24 +57,7 @@ export function LibraryFullHeader({
           ? strings.library.activeSessionPill(activeSession)
           : strings.library.noActiveSessionPill}
       </Link>
-      {/* P14 — progress chip + walkthrough toggle. */}
-      {(() => {
-        const totalSlice = cards.length;
-        const handled = cards.reduce(
-          (n, c) => n + (c.short_name in reviewEntries ? 1 : 0),
-          0,
-        );
-        const pct =
-          totalSlice === 0 ? "0" : ((handled / totalSlice) * 100).toFixed(1);
-        return (
-          <span
-            data-testid="library-progress-chip"
-            className="rounded border bg-muted/50 px-2 py-1 text-xs text-muted-foreground"
-          >
-            {strings.library.progressChip(handled, totalSlice, pct)}
-          </span>
-        );
-      })()}
+      <ProgressChip query={query} total={total} />
       <label className="flex items-center gap-1 rounded border bg-muted/50 px-2 py-1 text-xs text-muted-foreground">
         <Switch
           data-testid="library-walkthrough-toggle"

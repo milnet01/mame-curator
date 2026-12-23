@@ -7,7 +7,8 @@ rate limits. A miss is remembered for ``MISS_DAYS`` (the user's choice,
 picture again" button.
 
 A miss is remembered only when every source answered "none". A source that
-was rate-limited or failed may hold the picture, so that miss is not saved.
+was rate-limited, failed or switched itself off may hold the picture, so that
+miss is not saved.
 Each marker holds a fingerprint of the chain and the caller's picture
 settings; a different fingerprint, such as a newly added folder, asks again.
 
@@ -71,7 +72,11 @@ def _remember(marker: Path, fingerprint: str) -> None:
 def forget_misses(cache_dir: Path, name: str) -> None:
     """Drop every remembered miss for ``name``, so the next view asks again."""
     for kind in get_args(Kind):
-        miss_marker(cache_dir, name, kind).unlink(missing_ok=True)
+        marker = miss_marker(cache_dir, name, kind)
+        try:
+            marker.unlink(missing_ok=True)
+        except OSError as exc:  # a read-only cache folder
+            logger.warning("media: could not forget a missing picture at %s: %s", marker, exc)
 
 
 async def resolve_image_remembered(
@@ -98,6 +103,7 @@ async def resolve_image_remembered(
     )
     if found is not None:
         return found.path
-    if not failed:
+    # A source that rejected its key left the chain without answering.
+    if not failed and _fingerprint(registry, kind, settings) == fingerprint:
         _remember(marker, fingerprint)
     return None

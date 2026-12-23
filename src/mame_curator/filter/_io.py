@@ -1,8 +1,8 @@
 """Shared reading for the filter/ YAML loaders (FP05 C1 + C5 + B5).
 
-Each loader needs to: cap input file size (defends against alias-bomb DoS),
-wrap `OSError` into a typed loader error, and avoid TOCTOU between
-size-check and read. `read_capped_text` does all three with one open file
+Each loader needs to: cap input file size, refuse YAML aliases, wrap
+`OSError` into a typed loader error, and avoid TOCTOU between size-check
+and read. `read_capped_text` does all three with one open file
 descriptor; `read_yaml_mapping` adds the parse and the top-level shape.
 """
 
@@ -14,16 +14,42 @@ from typing import Any
 
 import yaml
 
-# Defends against YAML alias-bomb DoS. The largest file the app writes is
+# Bounds the memory and time one file can cost. The largest file the app writes is
 # state.yaml, one line per game: about 3.5 MB for 100k games (mame-curator-1236).
 _MAX_YAML_BYTES = 8 * 1024 * 1024
+
+
+class _NoAliasLoader(yaml.SafeLoader):
+    """`SafeLoader` that refuses `*name` aliases.
+
+    A few hundred bytes of nested aliases ("alias bomb") expand into billions
+    of items, which the size cap cannot see. The app never writes an alias.
+    """
+
+    def compose_node(self, parent: yaml.Node | None, index: int) -> yaml.Node | None:
+        events: Any = self  # Versions of the PyYAML stubs differ on which methods are typed.
+        if events.check_event(yaml.AliasEvent):
+            mark = events.peek_event().start_mark
+            raise yaml.MarkedYAMLError(
+                problem="YAML aliases (*name) are not supported; write the value out",
+                problem_mark=mark,
+            )
+        return super().compose_node(parent, index)
+
+
+def _load_without_aliases(text: str) -> Any:
+    loader: Any = _NoAliasLoader(text)
+    try:
+        return loader.get_single_data()
+    finally:
+        loader.dispose()
 
 
 def _too_big(path: Path, detail: str) -> str:
     cap_mib = _MAX_YAML_BYTES // (1024 * 1024)
     return (
         f"{path!r} exceeds the {cap_mib} MiB cap ({_MAX_YAML_BYTES} bytes{detail}); "
-        "refusing to parse to defend against YAML alias bombs"
+        "refusing to parse it"
     )
 
 
@@ -67,7 +93,7 @@ def read_yaml_mapping(path: Path, *, exc_cls: type[Exception]) -> dict[str, Any]
         return None
     text = read_capped_text(path, exc_cls=exc_cls)
     try:
-        raw: Any = yaml.safe_load(text)
+        raw: Any = _load_without_aliases(text)
     except yaml.YAMLError as exc:
         # FP06 B3: quote user-controlled paths via repr().
         raise exc_cls(f"failed to parse {path!r}: {exc}") from exc

@@ -11,7 +11,7 @@ import logging
 import re
 import shutil
 from collections.abc import Mapping
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -67,6 +67,25 @@ def is_snapshot_id(text: str) -> bool:
     return _SNAPSHOT_ID_RE.fullmatch(text) is not None
 
 
+def _new_snapshot_dir(snapshots_dir: Path) -> Path:
+    """An empty folder named for now, or for the next free microsecond after it.
+
+    A coarse clock (Windows) can give two saves the same time, and sharing a
+    folder would lose the first one's files.
+    """
+    # Made first: a file in its place must raise here, not look like a taken name.
+    snapshots_dir.mkdir(parents=True, exist_ok=True)
+    when = datetime.now(UTC)
+    while True:
+        snap_dir = snapshots_dir / when.strftime(_SNAPSHOT_ID_FORMAT)
+        try:
+            snap_dir.mkdir()
+        except FileExistsError:
+            when += timedelta(microseconds=1)
+        else:
+            return snap_dir
+
+
 def snapshot_files(
     snapshots_dir: Path, files: Mapping[str, Path], *, keep: str | None = None
 ) -> str:
@@ -80,9 +99,8 @@ def snapshot_files(
     is logged but doesn't fail the snapshot itself. ``keep`` names a snapshot
     the prune must spare: the one a restore is about to read.
     """
-    snap_id = datetime.now(UTC).strftime(_SNAPSHOT_ID_FORMAT)
-    snap_dir = snapshots_dir / snap_id
-    snap_dir.mkdir(parents=True, exist_ok=True)
+    snap_dir = _new_snapshot_dir(snapshots_dir)
+    snap_id = snap_dir.name
     unread: set[str] = set()
     for name, src in files.items():
         if not src.exists():

@@ -29,6 +29,8 @@ class FsListing(BaseModel):
     path: str
     entries: tuple[FsEntry, ...]
     parent: str | None
+    # The folder holds more than a listing sends, so some files are left out.
+    truncated: bool = False
 
 
 class FsPath(BaseModel):

@@ -86,8 +86,14 @@ export function useLibraryCopy(
 
   const handleCopy = () =>
     checkCart((entries, names) => {
-      sent.current = entries.map((i) => i.shortName);
-      copySession.start(copyRequest(names), { onError: toastApiError });
+      copySession.start(copyRequest(names), {
+        // Not before: a refused start leaves an earlier copy running, and its
+        // end takes out what that one was sent.
+        onSuccess: () => {
+          sent.current = entries.map((i) => i.shortName);
+        },
+        onError: toastApiError,
+      });
     });
 
   // P15 D9: what a copy's end does to the cart, per config.ui.cart_clear_on_copy,
@@ -118,15 +124,16 @@ export function useLibraryCopy(
     ) {
       cart.removeAll(sent.current);
     }
-    // mame-curator-1164: BIOS warnings stay on screen until the user closes them.
-    const warned = (copySession.state?.warnings.length ?? 0) > 0;
+    // mame-curator-1164: warnings stay on screen until the user closes them.
+    const reported = Boolean(copySession.state?.endWarnings?.warnings.length);
+    const warned = reported || (copySession.state?.warnings.length ?? 0) > 0;
     // Any other end leaves the window open on how the copy ended: what went
-    // wrong (partial, failed), the BIOS warnings, a stopped copy unless the
+    // wrong (partial, failed), the warnings, a stopped copy unless the
     // policy is `always`, or, under `never`, the finished copy.
     if (copyEnd === "complete" && clearPolicy !== "never" && !warned) {
       toast.success(strings.guide.copying.finishedHeading);
       copySession.reset();
-    } else if (copyEnd === "stopped" && clearPolicy === "always") {
+    } else if (copyEnd === "stopped" && clearPolicy === "always" && !reported) {
       copySession.reset();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

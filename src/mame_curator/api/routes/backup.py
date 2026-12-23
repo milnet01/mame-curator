@@ -12,6 +12,8 @@ but an import adds or replaces the ones it holds and leaves the rest.
 from __future__ import annotations
 
 import asyncio
+import logging
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -39,9 +41,12 @@ from mame_curator.api.schemas import (
     AppConfigResponse,
     ConfigExportBundle,
 )
+from mame_curator.api.schemas_games import NOTE_MAX_CHARS
 from mame_curator.api.state import WorldState, normalise_raw_config, replace_world
 from mame_curator.api.themes import ThemeStore, store_entries, theme_from_entry
 from mame_curator.filter import Overrides, Sessions
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -114,6 +119,20 @@ def _with_backup_themes(saved: ThemeStore, raw: object) -> ThemeStore:
     return saved.with_themes(incoming)
 
 
+def _capped_notes(notes: Mapping[str, str]) -> dict[str, str]:
+    """The backup's notes, each cut to the length a save allows.
+
+    Cut, not refused: an export holds a hand-edited long note whole, and that
+    backup must still open.
+    """
+    too_long = sorted(name for name, text in notes.items() if len(text) > NOTE_MAX_CHARS)
+    if too_long:
+        logger.warning(
+            "config import: cut the notes to %d characters for %r", NOTE_MAX_CHARS, too_long
+        )
+    return {name: text[:NOTE_MAX_CHARS] for name, text in notes.items()}
+
+
 def _check_bundle(bundle: ConfigExportBundle, world: WorldState) -> _Bundle:
     """Validate every part before anything is written."""
     # versioning-overrides item 1: the same old forms load_app_config reads.
@@ -145,7 +164,8 @@ def _check_bundle(bundle: ConfigExportBundle, world: WorldState) -> _Bundle:
     path_errs = import_path_errors(new_config, world.config)
     if path_errs:
         raise ConfigError("config import: invalid paths", fields=path_errs)
-    return _Bundle(new_config, new_overrides, new_sessions, dict(bundle.notes), pictures, themes)
+    notes = _capped_notes(bundle.notes)
+    return _Bundle(new_config, new_overrides, new_sessions, notes, pictures, themes)
 
 
 def _write_bundle(world: WorldState, new: _Bundle) -> None:
@@ -187,8 +207,8 @@ async def import_config(
     """FP20-C: async + world_lock-guarded read-merge-write-set_world."""
     async with request.app.state.world_lock:
         world: WorldState = request.app.state.world
-        new = _check_bundle(bundle, world)
-        _write_bundle(world, new)
+        new = await asyncio.to_thread(_check_bundle, bundle, world)
+        # Built before any file is written, so a failure here changes nothing.
         new_world = await asyncio.to_thread(
             replace_world,
             base=world,
@@ -200,4 +220,5 @@ async def import_config(
             themes=new.themes,
             rerun_filter=True,
         )
+        _write_bundle(world, new)
         return await swap_in_and_reply(request, new_world)

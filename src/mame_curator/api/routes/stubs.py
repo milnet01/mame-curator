@@ -6,11 +6,12 @@ The module keeps its old name; nothing in it is a stub.
 from __future__ import annotations
 
 import os
+import threading
 from pathlib import Path
 
 from fastapi import APIRouter, Depends
 
-from mame_curator.api.fs import validate_fs_path
+from mame_curator.api.fs import validate_configured_path
 from mame_curator.api.routes._deps import get_world
 from mame_curator.api.schemas import (
     DatCheck,
@@ -48,6 +49,8 @@ def _probe_path(path: Path, *, kind: str, writable: bool = False) -> SetupPathSt
 # mame-curator-1172: the last probe's answer, keyed by `file_stamp`, so a DAT
 # the world did not load (setup mode) is not re-read on every check either.
 _last_probe: tuple[tuple[str, int, int], bool] | None = None
+# One parse at a time: each holds a whole game list in memory.
+_probe_lock = threading.Lock()
 
 
 def _reset_probe_cache() -> None:
@@ -60,24 +63,26 @@ def _dat_parses(path: Path, world: WorldState) -> bool:
     """Does the DAT at ``path`` parse? Read it only if it changed since last asked.
 
     mame-curator-1172: a full parse per check read the game list twice when
-    the setup wizard finished, and again on every later check.
+    the setup wizard finished, and again on every later check. Checks that
+    arrive together wait for the first one's answer.
     """
     global _last_probe
     stamp = file_stamp(path)
     if stamp is not None and stamp == world.dat_stamp:
         return True
-    if stamp is not None and _last_probe is not None and _last_probe[0] == stamp:
-        return _last_probe[1]
-    try:
-        parse_dat(path)
-        parses = True
-    except ParserError:
-        parses = False
-    except OSError:  # No scratch space to unzip it: may pass next time, so not kept.
-        return False
-    if stamp is not None:
-        _last_probe = (stamp, parses)
-    return parses
+    with _probe_lock:
+        if stamp is not None and _last_probe is not None and _last_probe[0] == stamp:
+            return _last_probe[1]
+        try:
+            parse_dat(path)
+            parses = True
+        except ParserError:
+            parses = False
+        except OSError:  # No scratch space to unzip it: may pass next time, so not kept.
+            return False
+        if stamp is not None:
+            _last_probe = (stamp, parses)
+        return parses
 
 
 def _probe_dat(path: Path, world: WorldState) -> SetupPathStatus:
@@ -129,7 +134,7 @@ def dat_check(path: str, world: WorldState = Depends(get_world)) -> DatCheck:
     Only where the picker may look. Reads up to the first machine, so it is
     quick; a file broken further on is still found by the save.
     """
-    requested = validate_fs_path(path, world.allowed_roots)
+    requested, _ = validate_configured_path(path, world.allowed_roots, world.config)
     if not requested.is_file():
         # mame-curator-1225: a folder or a named pipe is no list, and opening a
         # pipe would block a worker until something writes to it.

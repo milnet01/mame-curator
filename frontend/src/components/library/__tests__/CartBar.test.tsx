@@ -88,4 +88,13 @@ describe("CartBar", () => {
       screen.getByRole("button", { name: /collapse cart/i }),
     ).toBeInTheDocument();
   });
+
+  // mame-curator-1291 (12.5): jsdom has no layout, so this checks the class
+  // that lets the buttons wrap in a 320px window.
+  it("lets its buttons wrap", () => {
+    renderCartBar({ itemCount: 3, bulkAddTotal: 12_345 });
+    expect(
+      screen.getByRole("button", { name: /add all/i }).parentElement,
+    ).toHaveClass("flex-wrap");
+  });
 });

@@ -39,7 +39,11 @@ import { useHelpIndex, useHelpTopic } from "@/hooks/useHelp";
 import { useCart } from "@/hooks/useCart";
 import { useKeyboard } from "@/hooks/useKeyboard";
 import { useSetupCheck } from "@/hooks/useSetupCheck";
-import { apiErrorDetail, apiErrorMessage } from "@/lib/apiErrorToast";
+import {
+  apiErrorDetail,
+  apiErrorMessage,
+  LASTING_TOAST,
+} from "@/lib/apiErrorToast";
 import { isGuideSeen } from "@/lib/guideState";
 import { reloadOnceIfMissing } from "@/lib/lazyPage";
 import { loadFailed } from "@/lib/queryFailure";
@@ -187,7 +191,11 @@ function SessionsRoute() {
         }
         onDelete={(name) => setPendingDelete(name)}
         onCreate={() => {
-          toast.message(strings.sessions.newSessionHint);
+          // One id, so a second press does not stack a second copy.
+          toast.message(strings.sessions.newSessionHint, {
+            ...LASTING_TOAST,
+            id: "new-session-hint",
+          });
           navigate("/");
         }}
       />
@@ -367,8 +375,8 @@ function SettingsRoute() {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-    } catch {
-      setBackupError(strings.settings.backupExportError);
+    } catch (err) {
+      setBackupError(apiErrorDetail(err, strings.settings.backupExportError));
     }
   };
 

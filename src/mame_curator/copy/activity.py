@@ -23,6 +23,10 @@ FP25-B durability + typed errors:
   a short write on a regular file is rare enough on local filesystems
   that the spec's atomic-line claim holds in practice; the loop only
   matters for the single-writer correctness case.
+- On Windows an O_APPEND write is a seek, then a write, so two threads
+  appending at once could overwrite each other's line. A lock lets one
+  thread of this process write at a time. Two processes are not covered
+  there.
 - Every ``OSError`` raised in the open / write path wraps in
   ``ActivityLogError`` (a ``CopyError`` subclass) so the CLI/API
   boundary still catches it per the ``copy/spec.md`` typed-error
@@ -35,6 +39,7 @@ import contextlib
 import json
 import logging
 import os
+import threading
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -51,6 +56,22 @@ from mame_curator.copy.types import (
 )
 
 logger = logging.getLogger(__name__)
+
+# One for the whole process, as the writers (a copy, an update) share no object.
+_APPEND_LOCK = threading.Lock()
+
+
+def _write_all(fd: int, data: bytes, log_path: Path) -> None:
+    while data:
+        try:
+            written = os.write(fd, data)
+        except OSError as exc:
+            raise ActivityLogError("failed to write activity event", path=log_path) from exc
+        if written == 0:
+            # Spec-permitted but kernel-unusual: 0-byte write with no
+            # error is undefined. Bail rather than spin.
+            raise ActivityLogError("activity log write returned 0 bytes", path=log_path)
+        data = data[written:]
 
 
 def append_activity(
@@ -75,17 +96,8 @@ def append_activity(
     except OSError as exc:
         raise ActivityLogError("failed to open activity log for append", path=log_path) from exc
     try:
-        view = line_bytes
-        while view:
-            try:
-                written = os.write(fd, view)
-            except OSError as exc:
-                raise ActivityLogError("failed to write activity event", path=log_path) from exc
-            if written == 0:
-                # Spec-permitted but kernel-unusual: 0-byte write with no
-                # error is undefined. Bail rather than spin.
-                raise ActivityLogError("activity log write returned 0 bytes", path=log_path)
-            view = view[written:]
+        with _APPEND_LOCK:
+            _write_all(fd, line_bytes, log_path)
         # FP25-B: best-effort fsync. Some filesystems (tmpfs, some
         # containers, some networked mounts) reject fsync. Power-cut
         # durability is defense-in-depth — suppress OSError so the

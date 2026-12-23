@@ -112,6 +112,11 @@ export function useConfigPatch({ quiet = false }: { quiet?: boolean } = {}) {
       }),
     onSuccess: async (next, patch) => {
       await storeReply(qc, next);
+      // The configured paths are allowed roots themselves, so a paths save
+      // changes which grants can be removed.
+      if (patch.paths) {
+        void qc.invalidateQueries({ queryKey: ["fs", "allowed-roots"] });
+      }
       // A new sort orders the games again (mame-curator-1249).
       if (patch.filters || patch.ui?.default_sort !== undefined) {
         void reloadFilterResults(qc);

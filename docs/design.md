@@ -200,7 +200,7 @@ Given an approved set of winner short names:
 1. **Resolve dependencies.** For each winner, walk the `romof` chain. The machines on it that MAME flags `isbios="yes"` are the BIOS set required; a non-BIOS parent is not copied, since a non-merged clone zip already holds its ROMs. `<biosset>` names are BIOS options inside one zip, not files.
 2. **Preflight.** Confirm each `.zip` (game + BIOS) exists in the source dir. Confirm destination is writable and has enough free space.
 3. **Detect existing playlist.** If `mame.lpl` already exists at the configured playlist path (`paths.retroarch_playlist`), prompt the user with three options (see "Playlist conflict resolution" below).
-4. **Copy.** Stream each `.zip` from source to destination. Use `shutil.copy2` to preserve mtime. BIOS files are deduped (copied once even if 100 games need `neogeo.zip`).
+4. **Copy.** Copy each `.zip` in chunks to a temporary file beside its destination, keeping its mtime, then rename it into place. BIOS files are deduped (copied once even if 100 games need `neogeo.zip`).
 5. **Write `mame.lpl`.** RetroArch playlist format — JSON; one entry per game with full path, description as label, MAME core path placeholder.
 6. **Write copy report.** `report.json` with: succeeded, skipped (with reason), failed (with reason), overwritten (with old → new), total bytes copied, BIOS files included, CHD-missing games skipped.
 7. **Append to activity log.** A persistent `data/activity.jsonl` (append-only) records every copy session: timestamp, action counts, user-confirmed deletions, etc. Visible in the Activity page (see §8).
@@ -211,30 +211,25 @@ Copy progress is streamed via SSE so the GUI shows a live progress bar with **pa
 
 When `mame.lpl` already exists at the configured playlist path (a previous session was run), the user is asked how to proceed:
 
-- **Append** — add new games to the existing playlist; resolve per-game conflicts as below.
+- **Append** — add new games to the existing playlist, as below.
 - **Overwrite** — discard the entire existing playlist (and optionally the existing `.zip` files in the destination — confirmation required).
 - **Cancel** — abort this run.
 
 For **append**, each new winner is checked against the existing playlist:
 
-| Existing in playlist? | New version differs? | Default action |
+| Existing in playlist? | New version differs? | Action |
 |---|---|---|
 | No | n/a | Add new |
-| Yes | No (same short name) | Skip (already there); count in report |
-| Yes | Yes (different short name, e.g. `sf2` vs `sf2ce`) | **Ask the user, per game**, with both versions' media side-by-side. Options: (a) keep existing, (b) replace with new |
+| Yes | No (same short name) | Keep its entry, core included; copy the file only if it is missing or changed |
+| Yes | Yes (different short name, e.g. `sf2` vs `sf2ce`) | Add it beside the old one; both entries and both files stay |
 
-When the user chooses (b) **replace**:
-
-1. The new game is copied (atomic).
-2. The new playlist entry replaces the old one.
-3. The user is asked a second confirmation: "Also delete the old `.zip` (and any orphaned BIOS) from the destination drive? Default: keep — they take little space and removing them is irreversible." Confirmation must be explicit.
-4. If confirmed, the old file is moved to a `data/recycle/` directory (not immediately deleted — survives accidents) where it remains for 30 days before final cleanup. The activity log records the deletion.
+The app does not work out that two names are versions of one game, so it asks nothing per game. The copy can replace a game when a request names the old one: `src/mame_curator/copy/spec.md` § "Playlist conflict resolution" has the rules. A replaced `.zip` stays, or moves to `data/recycle/` when the request says so; it is never deleted at once.
 
 **No file is deleted from the user's source ROM library — only from the destination.**
 
 #### Idempotency
 
-Re-running the copy with no changes is a no-op (each game is detected as already-copied with matching CRC, skipped, and reported as such). This makes "I forgot whether I already ran this" safe.
+Re-running the copy with no changes is a no-op (each game is detected as already copied by size and mtime, skipped, and reported as such; the playlist is left as it is). This makes "I forgot whether I already ran this" safe.
 
 ### 6.5 `api/` — FastAPI routes
 
@@ -420,7 +415,7 @@ ui:
 updates:
   channel: stable             # stable | dev
   check_on_startup: true
-  ini_check_on_startup: true  # stored and shown in Settings; no startup check reads it yet (§6.7)
+  ini_check_on_startup: true  # stored, not shown in Settings; no startup check reads it (§6.7)
 ```
 
 There is deliberately no `privacy:` section. Telemetry is a hard non-goal (§3) — there are no analytics endpoints in the codebase, and a CI grep gate enforces that none get added. A configurable "opt out of telemetry" toggle would imply telemetry exists; it doesn't.
@@ -590,7 +585,7 @@ and `Enter`, are handled in
 | `uv sync` fails | `run.sh` shows the exact uv error + suggested fix; offers offline-wheel fallback if `wheels/` is present |
 | `overrides.yaml` references unknown short name | Warn in UI but don't crash; rule chain falls back to auto-pick for that group |
 | Existing playlist found at destination | Modal asks: append / overwrite / cancel (per §6.4) |
-| Per-game version conflict on append | Modal asks per-game: keep existing or replace; replace asks about deleting old `.zip` |
+| Another version of a listed game on append | No question; both entries and both files stay (§6.4) |
 | User confirms delete-from-drive | File is moved to `data/recycle/` (not unlinked); 30-day retention; visible in Activity |
 | Self-update fails mid-pull | Previous version remains running; user sees error toast with details; no half-state |
 | INI refresh diff shows large drop | The preview lists the games that would join and leave; nothing applies until the user presses Apply |
@@ -605,7 +600,7 @@ and `Enter`, are handled in
 - **Integration test for copy:** temp `tmp_path` fixtures with fake `.zip` files, run the copy pipeline, assert dest layout, BIOS presence, `.lpl` contents.
 - **API smoke tests** — FastAPI TestClient hitting every route.
 - **Frontend tests** — component tests with Vitest + Testing Library on the grid card, drawer, alternatives view, override flow.
-- **End-to-end** — Playwright script: launch backend with fixture data → open UI → search for "Pac" → open alternatives → set an override → trigger copy → assert report. One smoke E2E is enough.
+- **End-to-end** — Playwright script: launch backend with fixture data → open UI → search for "Pac" → open alternatives → set an override → trigger copy → assert report. Others cover what the simulated browser cannot show, such as focus, layout and text size.
 - **Manual UAT** — run against the user's real 43,579-entry DAT, eyeball ~30 contested picks, refine.
 
 ## 11. Project layout

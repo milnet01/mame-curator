@@ -6,6 +6,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
+import { Button } from "@/components/ui/button";
 import { GameCard } from "./GameCard";
 import { useLibraryGridKeys } from "./useLibraryGridKeys";
 import { strings } from "@/strings";
@@ -50,6 +51,8 @@ interface LibraryGridProps {
   /** Asks for the next page. Called again while one loads; the owner must
    *  ignore those calls. */
   onLoadMore?: () => void;
+  /** Set while filters are on: an empty grid then offers to reset them. */
+  onResetFilters?: () => void;
 }
 
 /** Rows short of the end at which the next page starts to load. */
@@ -100,6 +103,7 @@ export function LibraryGrid({
   onFocusCardTaken,
   hasMore = false,
   onLoadMore,
+  onResetFilters,
 }: LibraryGridProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const columns = resolveColumns(layout, cardsPerRowHint);
@@ -235,6 +239,11 @@ export function LibraryGrid({
         <p className="max-w-md text-sm text-muted-foreground">
           {strings.library.emptyHint}
         </p>
+        {onResetFilters && (
+          <Button variant="outline" onClick={onResetFilters}>
+            {strings.library.resetFilters}
+          </Button>
+        )}
       </div>
     );
   }

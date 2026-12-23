@@ -24,7 +24,6 @@ import { pictureSrc } from "@/lib/pictureSrc";
 
 interface GameCardProps {
   card: GameCardType;
-  focused?: boolean;
   inCart: boolean;
   onOpen: () => void;
   /** The Add button: adds the game, or removes it once it is in the cart. */
@@ -87,7 +86,6 @@ const REVIEW_BADGE_TINT: Record<ReviewBadgeKind, string> = {
 
 export function GameCard({
   card,
-  focused = false,
   inCart,
   onOpen,
   onToggleCart,
@@ -112,146 +110,141 @@ export function GameCard({
   // game must prefix it, or the two headings share an id.
   const titleId = `gamecard-title-${card.short_name}`;
 
-  // FP24-E + Q: outer wrapper is role="button" div, not a native
-  // <button>. The inner +Add is itself a real button and nested
-  // <button> is invalid HTML5 / undefined AT behaviour. Composite
-  // button keyboard semantics (Enter + Space) are restored via
-  // onKeyDown; focus-visible ring lives on the wrapper so it has
-  // visible focus to attach to (FP11 § D4's `className="contents"`
-  // ate the button's CSS box, leaving the ring nowhere to render).
+  // The card is a role="button" div, not a native <button>, because it holds
+  // a heading and a list, which a <button> may not. So it answers Enter and
+  // Space itself.
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    // A key pressed on the Add button is that button's own.
-    if (e.target !== e.currentTarget) return;
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       onOpen();
     }
   };
 
+  // Add is laid over the card as its sibling: a screen reader may hide a
+  // button inside a button.
   return (
-    <div
-      role="button"
-      tabIndex={tabStop ? 0 : -1}
-      onClick={onOpen}
-      onKeyDown={handleKeyDown}
-      aria-labelledby={titleId}
-      // The ring is in rem to grow with the text, and the row leaves it room.
-      className="h-full rounded-xl text-left focus-visible:outline-none focus-visible:ring-[0.25rem] focus-visible:ring-ring"
-    >
-      <Card
-        className={cn(
-          // gap-0 py-0: the base Card's text-card spacing would take ~70px
-          // of the fixed row height away from the flyer.
-          "flex h-full cursor-pointer gap-0 overflow-hidden py-0 transition-shadow hover:shadow-lg",
-          row ? "flex-row" : "flex-col",
-          focused && "ring-2 ring-ring",
-        )}
+    <div className="group relative h-full">
+      <div
+        role="button"
+        tabIndex={tabStop ? 0 : -1}
+        onClick={onOpen}
+        onKeyDown={handleKeyDown}
+        aria-labelledby={titleId}
+        // The ring is in rem to grow with the text, and the row leaves it room.
+        className="h-full rounded-xl text-left focus-visible:outline-none focus-visible:ring-[0.25rem] focus-visible:ring-ring"
       >
-        {/* FP14: image area uses flex-1 + object-contain instead of
+        <Card
+          className={cn(
+            // gap-0 py-0: the base Card's text-card spacing would take ~70px
+            // of the fixed row height away from the flyer.
+            "flex h-full cursor-pointer gap-0 overflow-hidden py-0 transition-shadow group-hover:shadow-lg",
+            row ? "flex-row" : "flex-col",
+          )}
+        >
+          {/* FP14: image area uses flex-1 + object-contain instead of
             aspect-[3/4] + object-cover. Old layout pushed total card
             height above the virtualizer rowHeight (clipping the title
             via overflow-hidden); flex-1 makes the image fill the row
             after CardContent claims its natural size. object-contain
             preserves both portrait boxart and landscape marquee art. */}
-        <div
-          className={cn(
-            "relative bg-muted",
-            row ? "w-32 shrink-0" : "min-h-0 flex-1",
-          )}
-        >
-          <button
-            type="button"
-            tabIndex={tabStop ? 0 : -1}
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleCart(card.short_name);
-            }}
-            aria-label={
-              inCart
-                ? strings.library.cart.removeFromCart(card.description)
-                : strings.library.cart.addToCart(card.description)
-            }
-            className="absolute left-1 top-1 z-10 rounded bg-background/90 px-2 py-1 text-xs font-medium shadow-sm hover:bg-background focus-visible:outline-none focus-visible:ring-[0.25rem] focus-visible:ring-ring"
+          <div
+            className={cn(
+              "relative bg-muted",
+              row ? "w-32 shrink-0" : "min-h-0 flex-1",
+            )}
           >
-            {inCart ? strings.library.cart.added : strings.library.cart.add}
-          </button>
-          {imgFailed ? (
-            <div className="flex h-full items-center justify-center px-3 text-center text-sm font-semibold leading-tight text-muted-foreground">
-              {card.description}
-            </div>
-          ) : (
-            <img
-              src={flyerSrc}
-              // FP20-H: decorative — the <h3> already names the card
-              // via aria-labelledby. A duplicate alt would re-announce
-              // the description to AT users on hover/focus.
-              alt=""
-              data-testid={`gamecard-img-${card.short_name}`}
-              loading="lazy"
-              onError={() => setFailedSrc(flyerSrc)}
-              className="h-full w-full object-contain"
-            />
-          )}
-          {(badges.length > 0 || reviewState !== undefined) && (
-            <ul className="absolute right-1 top-1 flex flex-col gap-1">
-              {badges.map((b) => {
-                const Icon = BADGE_ICONS[b];
-                return (
+            {imgFailed ? (
+              <div className="flex h-full items-center justify-center px-3 text-center text-sm font-semibold leading-tight text-muted-foreground">
+                {card.description}
+              </div>
+            ) : (
+              <img
+                src={flyerSrc}
+                // FP20-H: decorative — the <h3> already names the card
+                // via aria-labelledby. A duplicate alt would re-announce
+                // the description to AT users on hover/focus.
+                alt=""
+                data-testid={`gamecard-img-${card.short_name}`}
+                loading="lazy"
+                onError={() => setFailedSrc(flyerSrc)}
+                className="h-full w-full object-contain"
+              />
+            )}
+            {(badges.length > 0 || reviewState !== undefined) && (
+              <ul className="absolute right-1 top-1 flex flex-col gap-1">
+                {badges.map((b) => {
+                  const Icon = BADGE_ICONS[b];
+                  return (
+                    <li
+                      key={b}
+                      aria-label={BADGE_LABELS[b]}
+                      title={BADGE_LABELS[b]}
+                      className="flex h-6 w-6 items-center justify-center rounded-full bg-background/90 shadow-sm"
+                    >
+                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    </li>
+                  );
+                })}
+                {reviewState !== undefined && (
                   <li
-                    key={b}
-                    aria-label={BADGE_LABELS[b]}
-                    title={BADGE_LABELS[b]}
+                    key={`review-${reviewState}`}
+                    data-testid={`review-badge-${reviewState}`}
+                    aria-label={REVIEW_BADGE_LABELS[reviewState]}
+                    title={REVIEW_BADGE_LABELS[reviewState]}
                     className="flex h-6 w-6 items-center justify-center rounded-full bg-background/90 shadow-sm"
                   >
-                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    {(() => {
+                      const ReviewIcon = REVIEW_BADGE_ICONS[reviewState];
+                      return (
+                        <ReviewIcon
+                          className={cn(
+                            "h-3.5 w-3.5",
+                            REVIEW_BADGE_TINT[reviewState],
+                          )}
+                          aria-hidden="true"
+                        />
+                      );
+                    })()}
                   </li>
-                );
-              })}
-              {reviewState !== undefined && (
-                <li
-                  key={`review-${reviewState}`}
-                  data-testid={`review-badge-${reviewState}`}
-                  aria-label={REVIEW_BADGE_LABELS[reviewState]}
-                  title={REVIEW_BADGE_LABELS[reviewState]}
-                  className="flex h-6 w-6 items-center justify-center rounded-full bg-background/90 shadow-sm"
-                >
-                  {(() => {
-                    const ReviewIcon = REVIEW_BADGE_ICONS[reviewState];
-                    return (
-                      <ReviewIcon
-                        className={cn(
-                          "h-3.5 w-3.5",
-                          REVIEW_BADGE_TINT[reviewState],
-                        )}
-                        aria-hidden="true"
-                      />
-                    );
-                  })()}
-                </li>
-              )}
-            </ul>
-          )}
-        </div>
-        <CardContent
-          className={cn(
-            "flex flex-shrink-0 flex-col gap-0.5 px-3 py-2",
-            row && "min-w-0 flex-1 justify-center",
-          )}
-        >
-          <h3
-            id={titleId}
-            className="line-clamp-2 text-sm font-semibold leading-tight"
+                )}
+              </ul>
+            )}
+          </div>
+          <CardContent
+            className={cn(
+              "flex flex-shrink-0 flex-col gap-0.5 px-3 py-2",
+              row && "min-w-0 flex-1 justify-center",
+            )}
           >
-            {card.description}
-          </h3>
-          <p className="font-mono text-xs text-muted-foreground">
-            {card.short_name}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {[card.year, card.publisher].filter(Boolean).join(" · ") || "—"}
-          </p>
-        </CardContent>
-      </Card>
+            <h3
+              id={titleId}
+              className="line-clamp-2 text-sm font-semibold leading-tight"
+            >
+              {card.description}
+            </h3>
+            <p className="font-mono text-xs text-muted-foreground">
+              {card.short_name}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {[card.year, card.publisher].filter(Boolean).join(" · ") || "—"}
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+      <button
+        type="button"
+        tabIndex={tabStop ? 0 : -1}
+        onClick={() => onToggleCart(card.short_name)}
+        aria-label={
+          inCart
+            ? strings.library.cart.removeFromCart(card.description)
+            : strings.library.cart.addToCart(card.description)
+        }
+        // m-px clears the card's border.
+        className="absolute left-1 top-1 z-10 m-px rounded bg-background/90 px-2 py-1 text-xs font-medium shadow-sm hover:bg-background focus-visible:outline-none focus-visible:ring-[0.25rem] focus-visible:ring-ring"
+      >
+        {inCart ? strings.library.cart.added : strings.library.cart.add}
+      </button>
     </div>
   );
 }

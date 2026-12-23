@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from typing import Any
 
@@ -136,7 +137,8 @@ async def start_copy(
     jobs: JobManager = Depends(get_jobs),
 ) -> JobAccepted:
     plan = _build_plan(body, world)
-    check_playlist_conflict(plan)
+    # Off the event loop: it reads the disk once per game.
+    await asyncio.to_thread(check_playlist_conflict, plan)
     job = await jobs.start(plan, world)
     return JobAccepted(job_id=job.id)
 

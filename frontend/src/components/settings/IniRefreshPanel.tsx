@@ -85,7 +85,12 @@ export function IniRefreshPanel({
           {preview.failed.map(([name, url]) => (
             <p key={name} className="text-sm text-destructive">
               {strings.settings.updates.iniFailed(name)}{" "}
-              <ExternalLink href={url}>{url}</ExternalLink>
+              {/* Only https is made a link, as AboutSection does. */}
+              {url.startsWith("https://") ? (
+                <ExternalLink href={url}>{url}</ExternalLink>
+              ) : (
+                url
+              )}
             </p>
           ))}
           {changed.length > 0 && (

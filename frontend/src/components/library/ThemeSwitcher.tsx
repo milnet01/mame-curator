@@ -40,6 +40,8 @@ export function ThemeSwitcher({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const picked = useRef<SavedTheme | null>(null);
 
+  const themeName = imported ? imported.theme.name : strings.themes[value];
+
   const pick = (next: string) => {
     const theme = themes.find((t) => t.id === next);
     if (theme) picked.current = theme;
@@ -49,9 +51,14 @@ export function ThemeSwitcher({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button ref={triggerRef} variant="outline" size="sm">
+        <Button
+          ref={triggerRef}
+          variant="outline"
+          size="sm"
+          aria-label={strings.a11y.themeSwitcher(themeName)}
+        >
           <Palette className="mr-2 h-4 w-4" aria-hidden="true" />
-          {imported ? imported.theme.name : strings.themes[value]}
+          {themeName}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent

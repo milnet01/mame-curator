@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { AbortCopyDialog } from "@/components/library/AbortCopyDialog";
+import { CopyEndWarnings } from "@/components/library/CopyEndWarnings";
 import {
   Dialog,
   DialogContent,
@@ -11,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { copyProblemHasActivity, copyView } from "@/lib/copyOutcome";
 import { strings } from "@/strings";
+import type { JobEndWarnings } from "@/api/jobEndWarnings";
 import type { JobState } from "@/api/types";
 
 export interface CopyModalState {
@@ -30,6 +32,8 @@ export interface CopyModalState {
   gamesMissing?: number;
   /** job_aborted's reason, once it has arrived. Only CANCELLED is the user's. */
   abortReason?: string;
+  /** What the copy reported at its end, apart from `warnings`. */
+  endWarnings?: JobEndWarnings;
   /** Set only while the status stream is down. */
   connection?: "reconnecting" | "lost";
   /** Why the last pause, resume or abort failed, in the user's words. */
@@ -126,6 +130,12 @@ export function CopyModal({
               })}
             </ul>
           )}
+
+          <CopyEndWarnings
+            ended={state.endWarnings}
+            scrolls
+            className="text-sm"
+          />
 
           {/* FP11 § D8: state-machine action row. Settled states get a single
               Done button so the user isn't stranded with a stale Cancel.

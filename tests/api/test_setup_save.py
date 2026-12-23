@@ -320,7 +320,7 @@ def test_config_already_holding_a_nul_path_still_starts(
 
 def test_granted_root_holding_a_nul_is_skipped(config_file: Path, fake_home: Path) -> None:
     world = build_world(config_file)
-    fs = world.config.fs.model_copy(update={"granted_roots": ("/a\u0000b",)})
+    fs = world.config.fs.model_copy(update={"granted_roots": (Path("/a\u0000b"),)})
     assert compose_allowlist(world.config.model_copy(update={"fs": fs}))
 
 

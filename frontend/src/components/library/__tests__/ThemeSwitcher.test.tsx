@@ -42,4 +42,12 @@ describe("ThemeSwitcher", () => {
     );
     expect(onChange).toHaveBeenCalledWith("pacman");
   });
+
+  // mame-curator-1291 (12.7)
+  it("says what the button is for, as well as the theme in use", () => {
+    render(<ThemeSwitcher value="pacman" onChange={() => {}} />);
+    expect(
+      screen.getByRole("button", { name: "Theme: Pac-Man" }),
+    ).toBeInTheDocument();
+  });
 });

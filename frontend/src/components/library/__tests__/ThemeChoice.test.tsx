@@ -40,7 +40,7 @@ async function openMenu() {
     { wrapper },
   );
   const user = userEvent.setup();
-  await user.click(await screen.findByRole("button", { name: "Neon" }));
+  await user.click(await screen.findByRole("button", { name: "Theme: Neon" }));
   return user;
 }
 
@@ -69,7 +69,7 @@ describe("ThemeChoice", () => {
     await waitFor(() => expect(goBack).toHaveFocus());
     expect(patches).toEqual([]);
     await user.click(goBack);
-    expect(screen.getByRole("button", { name: "Neon" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Theme: Neon" })).toHaveFocus();
   });
 
   it("applies a built-in at once and drops the imported theme", async () => {
@@ -80,7 +80,9 @@ describe("ThemeChoice", () => {
     await waitFor(() =>
       expect(patches).toEqual([{ ui: { custom_theme: null, theme: "light" } }]),
     );
-    expect(await screen.findByRole("button", { name: "Light" })).toBeVisible();
+    expect(
+      await screen.findByRole("button", { name: "Theme: Light" }),
+    ).toBeVisible();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

@@ -19,14 +19,20 @@ const pictureUrl = (shortName: string) =>
 /**
  * mame-curator-1146: every picture the sources hold for ``shortName``.
  * ``further`` also asks the rate-limited sources. Never stale: the guide
- * shows what the server finds now.
+ * shows what the server finds now. Not re-read when the window regains
+ * focus or the network returns: that would spend the sources' limits.
  */
 export function usePictureCandidates(shortName: string, further: boolean) {
   return useApiQuery<PictureCandidates>(
     ["picture-candidates", shortName, further],
     `${pictureUrl(shortName)}/candidates?further=${further}`,
     PictureCandidatesSchema,
-    { staleTime: 0, gcTime: 0 },
+    {
+      staleTime: 0,
+      gcTime: 0,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
+    },
   );
 }
 

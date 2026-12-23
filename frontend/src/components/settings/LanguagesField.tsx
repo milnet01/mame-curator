@@ -1,7 +1,11 @@
 /**
  * mame-curator-1217 — the Filters tab's languages to keep: one toggle per
- * language languages.ini names, most games first. None pressed keeps all.
+ * language languages.ini names, most games first, then any saved language it
+ * does not name, so that one can be switched off. None pressed keeps all.
  */
+import { useRef } from "react";
+
+import { focusNeighbour } from "@/components/settings/focusNeighbour";
 import { Button } from "@/components/ui/button";
 import { useLanguages } from "@/hooks/useLanguages";
 import { apiErrorMessage } from "@/lib/apiErrorToast";
@@ -18,8 +22,13 @@ export function LanguagesField({ value, onChange }: LanguagesFieldProps) {
     onChange(
       value.includes(name) ? value.filter((n) => n !== name) : [...value, name],
     );
+  const listed = languages.data?.languages.map(({ name }) => name) ?? [];
+  const unlisted = value.filter((name) => !listed.includes(name));
+  const groupRef = useRef<HTMLDivElement>(null);
   return (
     <div
+      ref={groupRef}
+      tabIndex={-1}
       role="group"
       aria-labelledby="filters-keep-languages-label"
       aria-describedby="filters-keep-languages-help"
@@ -35,14 +44,20 @@ export function LanguagesField({ value, onChange }: LanguagesFieldProps) {
         {strings.settings.keepLanguages.help}
       </p>
       <div className="flex flex-wrap gap-2">
-        {languages.data?.languages.map(({ name }) => (
+        {[...listed, ...unlisted].map((name) => (
           <Button
             key={name}
             type="button"
             size="sm"
             variant={value.includes(name) ? "default" : "outline"}
             aria-pressed={value.includes(name)}
-            onClick={() => toggle(name)}
+            onClick={(e) => {
+              // Switched off, an unlisted language's button goes.
+              if (unlisted.includes(name)) {
+                focusNeighbour(e.currentTarget, groupRef.current)?.focus();
+              }
+              toggle(name);
+            }}
           >
             {name}
           </Button>

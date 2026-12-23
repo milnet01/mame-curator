@@ -45,6 +45,19 @@ def test_missing_stack_prints_the_sentinel_not_a_traceback(
     assert _run_cli(capsys) == (1, "MAME_CURATOR_SELFTEST_FAIL: websockets\n")
 
 
+def test_the_failures_cause_is_logged(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """mame-curator-1291 07.11: the token says what is missing, the log says why."""
+    monkeypatch.setitem(sys.modules, "websockets", None)
+    assert _run_cli(capsys) == (1, "MAME_CURATOR_SELFTEST_FAIL: websockets\n")
+    (record,) = caplog.records
+    assert "websockets" in record.getMessage()
+    assert record.exc_info is not None and record.exc_info[0] is ModuleNotFoundError
+
+
 def test_uvloop_is_not_required_on_windows(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -1,4 +1,7 @@
-"""The two recycle passes that end a copy run: OVERWRITE's clear-out and a cancel's undo."""
+"""The recycle passes that end a copy run.
+
+OVERWRITE's clear-out, REPLACE_AND_RECYCLE's old games and a cancel's undo.
+"""
 
 from __future__ import annotations
 
@@ -8,9 +11,10 @@ import shutil
 from pathlib import Path
 
 from mame_curator.copy.errors import CopyError
+from mame_curator.copy.paths import file_id, is_safe_short_name, zip_path
 from mame_curator.copy.recyclebin import recycle_file
 from mame_curator.copy.run_state import RunState
-from mame_curator.copy.types import CopyOutcome, CopyPlan, RecycleRecord
+from mame_curator.copy.types import AppendDecisionKind, CopyOutcome, CopyPlan, RecycleRecord
 
 logger = logging.getLogger(__name__)
 
@@ -46,12 +50,12 @@ def recycle_unwritten_zips(plan: CopyPlan, state: RunState, *, data_dir: Path) -
     # under the old entry's spelling (`Pacman.zip` for `pacman.zip`), so a
     # file is also ours when it is the same file. Folding case instead would
     # spare an old file on a drive that keeps case.
-    wrote_ids = {_file_id(o.dst) for o in ours} - {None}
+    wrote_ids = {file_id(o.dst) for o in ours} - {None}
     # Any case: `PACMAN.ZIP` is a zip on every platform (mame-curator-1275).
     old = [
         existing
         for existing in plan.dest_dir.glob("*.zip", case_sensitive=False)
-        if existing.name not in wrote and _file_id(existing) not in wrote_ids
+        if existing.name not in wrote and file_id(existing) not in wrote_ids
     ]
     if old and not _recycle_bin_has_room(plan.dest_dir, data_dir, old):
         state.warnings.append(
@@ -60,6 +64,33 @@ def recycle_unwritten_zips(plan: CopyPlan, state: RunState, *, data_dir: Path) -
         return
     for existing in old:
         recycle_and_record(existing, "OVERWRITE_DELETE_EXISTING", state, data_dir=data_dir)
+
+
+def recycle_replaced_zips(plan: CopyPlan, state: RunState, *, data_dir: Path) -> None:
+    """REPLACE_AND_RECYCLE: move each replaced game's old zip, after the playlist is written."""
+    old: list[Path] = []
+    for record in state.overwritten:
+        decision = plan.append_decisions.get(record.new_short)
+        if decision is None or decision.kind is not AppendDecisionKind.REPLACE_AND_RECYCLE:
+            continue
+        if not is_safe_short_name(record.old_short):
+            continue  # warned when the replacement was recorded
+        old_zip = zip_path(plan.dest_dir, record.old_short)
+        try:
+            old_zip.stat()
+        except (FileNotFoundError, NotADirectoryError):
+            continue  # listed in the playlist, but not on the drive
+        except OSError:
+            pass  # there but unreadable: the move fails and its warning says why
+        if old_zip not in old:
+            old.append(old_zip)
+    if old and not _recycle_bin_has_room(plan.dest_dir, data_dir, old):
+        state.warnings.append(
+            "replaced games left in place: not enough free space for them in the recycle bin"
+        )
+        return
+    for old_zip in old:
+        recycle_and_record(old_zip, "REPLACE_AND_RECYCLE", state, data_dir=data_dir)
 
 
 def _drive_of(path: Path) -> int | None:
@@ -77,7 +108,7 @@ def _recycle_bin_has_room(dest_dir: Path, data_dir: Path, files: list[Path]) -> 
 
     A move within one drive is a rename and needs no room. Across drives it
     is a copy, and a full data drive breaks the activity log and config
-    saves, so the whole clear-out is skipped instead (mame-curator-1275).
+    saves, so the caller moves none of them instead (mame-curator-1275).
     """
     dest_drive, data_drive = _drive_of(dest_dir), _drive_of(data_dir)
     if dest_drive is not None and dest_drive == data_drive:
@@ -96,27 +127,21 @@ def _recycle_bin_has_room(dest_dir: Path, data_dir: Path, files: list[Path]) -> 
     return needed < free
 
 
-def _file_id(path: Path) -> tuple[int, int] | None:
-    """The file's device and inode, or None when they cannot tell it apart.
-
-    None when the file cannot be read, or when the filesystem gives no
-    inode (0), which would make every file look alike.
-    """
-    try:
-        st = path.stat()
-    except OSError:
-        return None
-    return (st.st_dev, st.st_ino) if st.st_ino else None
-
-
 def recycle_partial_copy(state: RunState, *, data_dir: Path) -> None:
     """Undo a cancelled run: recycle every file it copied, winners and BIOS alike.
 
     copy/spec.md § Pause / resume / cancel. A file that could not be recycled
     is still at the destination, so it stays in ``succeeded`` (mame-curator-1230).
     So does one that overwrote a file already there: that file is gone, and
-    the old playlist may name it (mame-curator-1285).
+    the old playlist may name it (mame-curator-1285). With too little room in
+    the recycle bin for them all, every file stays.
     """
+    undo = [o.dst for o in state.succeeded if o.dst not in state.replaced_at_dst]
+    if undo and not _recycle_bin_has_room(undo[0].parent, data_dir, undo):
+        state.warnings.append(
+            "copied files left in place: not enough free space for them in the recycle bin"
+        )
+        return
     stayed: list[CopyOutcome] = []
     for outcome in tuple(state.succeeded):
         if outcome.dst in state.replaced_at_dst:

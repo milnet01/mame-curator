@@ -130,7 +130,9 @@ async function chooseJunior(cart: UseCartResult = makeFakeCart()) {
   );
   await user.click(await screen.findByText("Puck Fast"));
   await user.click(
-    await screen.findByRole("button", { name: "Use Puck Junior" }),
+    await screen.findByRole("button", {
+      name: "Use this version: Puck Junior",
+    }),
   );
 }
 
@@ -280,6 +282,28 @@ describe("choosing a version from a clone", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
     expect(setVariant).toHaveBeenCalledExactlyOnceWith("puckj", undefined);
   });
+});
+
+// mame-curator-1291 (13.3): two entries of one family would send the chosen
+// version twice.
+it("keeps one copy-list entry for a family that has two", async () => {
+  vi.clearAllMocks();
+  serve(() => accepted());
+  const setVariant = vi.fn();
+  const removeAll = vi.fn();
+  await chooseJunior({
+    ...makeFakeCart(),
+    items: [
+      { shortName: "puck" },
+      { shortName: "solo" },
+      { shortName: "puckf" },
+    ],
+    setVariant,
+    removeAll,
+  });
+  await waitFor(() => expect(toast.success).toHaveBeenCalled());
+  expect(setVariant).toHaveBeenCalledExactlyOnceWith("puck", "puckj");
+  expect(removeAll).toHaveBeenCalledExactlyOnceWith(["puckf"]);
 });
 
 describe("coming back from the version guide (mame-curator-1196)", () => {

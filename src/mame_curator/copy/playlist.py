@@ -18,10 +18,10 @@ from mame_curator.copy.types import PlaylistEntry
 
 def _build_payload(
     entries: Iterable[PlaylistEntry],
-    kept: Iterable[Mapping[str, Any]],
+    kept: Iterable[Any],
     base: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
-    items: list[Mapping[str, Any]] = []
+    items: list[Any] = []
     for e in entries:
         items.append(
             {
@@ -33,7 +33,7 @@ def _build_payload(
                 "db_name": "MAME.lpl",
             }
         )
-    # An APPEND copy keeps each old entry, and the playlist's own settings,
+    # The copy keeps each old entry, and the playlist's own settings,
     # exactly as RetroArch or the user left them (mame-curator-1230).
     items.extend(kept)
     # Top-level keys in canonical RetroArch order.
@@ -56,7 +56,7 @@ def write_lpl(
     playlist_path: Path,
     entries: Iterable[PlaylistEntry],
     *,
-    kept: Iterable[Mapping[str, Any]] = (),
+    kept: Iterable[Any] = (),
     base: Mapping[str, Any] | None = None,
 ) -> None:
     """Atomically write a RetroArch v6+ JSON playlist to `playlist_path`.
@@ -139,23 +139,29 @@ def _decode_rzip(data: bytes) -> bytes:
 
 
 def read_lpl(playlist_path: Path) -> list[dict[str, str]]:
-    """Parse an existing `.lpl` and return the items list."""
-    items: list[dict[str, str]] = read_lpl_document(playlist_path)["items"]
-    return items
+    """Parse an existing `.lpl` and return the entries a caller can use.
+
+    Callers read entries with `.get` and build a Path from `path`, so an
+    entry that is not an object, or whose `path` is not a string, is left out.
+    """
+    items = read_lpl_document(playlist_path)["items"]
+    return [it for it in items if isinstance(it, dict) and isinstance(it.get("path", ""), str)]
 
 
 def read_lpl_document(playlist_path: Path) -> dict[str, Any]:
-    """Parse an existing `.lpl`: its top-level settings and its ``items``.
+    """Parse an existing `.lpl`: its top-level settings and its ``items``, as they are.
 
-    Reads plain JSON and RetroArch's compressed RZIP form.
+    An item may be any JSON value: a caller writing the playlist back needs
+    the ones it does not understand too. Reads plain JSON and RetroArch's
+    compressed RZIP form.
     """
-    if not playlist_path.exists():
-        raise PlaylistError("playlist does not exist", path=playlist_path)
     try:
         data = playlist_path.read_bytes()
         if data.startswith(_RZIP_MAGIC):
             data = _decode_rzip(data)
         parsed = json.loads(data.decode("utf-8"))
+    except FileNotFoundError as exc:
+        raise PlaylistError("playlist does not exist", path=playlist_path) from exc
     except (OSError, ValueError) as exc:
         # ValueError covers JSONDecodeError, UnicodeDecodeError and RZIP errors.
         raise PlaylistError(f"failed to parse playlist: {exc}", path=playlist_path) from exc
@@ -164,7 +170,4 @@ def read_lpl_document(playlist_path: Path) -> dict[str, Any]:
     items = parsed.get("items", [])
     if not isinstance(items, list):
         raise PlaylistError("playlist 'items' is not a list", path=playlist_path)
-    # Callers read entries with `.get` and build a Path from `path`; drop
-    # anything that is not an object, or whose `path` is not a string.
-    kept = [it for it in items if isinstance(it, dict) and isinstance(it.get("path", ""), str)]
-    return {**parsed, "items": kept}
+    return {**parsed, "items": items}

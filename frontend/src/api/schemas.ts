@@ -22,12 +22,14 @@ import { z } from "zod";
  * these for tz-aware datetimes when the deployer configures a non-UTC
  * timezone); `local: true` accepts naive datetimes (no offset, no Z)
  * so a single missed `tz=UTC` on the backend doesn't blow up the
- * whole frontend. The default `z.iso.datetime()` rejects both forms
- * — too strict for a contract that aims to be drift-tolerant
- * (FP11 § G2).
+ * whole frontend. The server's times are UTC, so a naive one is read as
+ * UTC, where `Date` alone would read it as the browser's local time. The
+ * default `z.iso.datetime()` rejects both forms — too strict for a
+ * contract that aims to be drift-tolerant (FP11 § G2).
  */
 const zDateTime = z.iso
   .datetime({ offset: true, local: true })
+  .transform((text) => (/(Z|[+-]\d{2}:\d{2})$/.test(text) ? text : `${text}Z`))
   .pipe(z.coerce.date());
 
 // === Error envelope (api/errors.py) ========================================
@@ -572,10 +574,11 @@ export const ConfigExportBundleSchema = z
     overrides: z.record(z.string(), z.unknown()),
     sessions: z.record(z.string(), z.unknown()),
     notes: z.record(z.string(), z.string()),
-    // mame-curator-1146: absent when the user has chosen no picture.
-    pictures: z.record(z.string(), z.unknown()).optional(),
+    // mame-curator-1146: absent when the user has chosen no picture. The server
+    // takes null for either too, so a file holding it is not refused here.
+    pictures: z.record(z.string(), z.unknown()).nullish(),
     // mame-curator-1292: absent when the user has imported no theme.
-    themes: z.record(z.string(), z.unknown()).optional(),
+    themes: z.record(z.string(), z.unknown()).nullish(),
   })
   .strict();
 
@@ -711,6 +714,7 @@ export const FsListingSchema = z
     path: z.string(),
     entries: z.array(FsEntrySchema),
     parent: z.string().nullable(),
+    truncated: z.boolean().optional(),
   })
   .strict();
 

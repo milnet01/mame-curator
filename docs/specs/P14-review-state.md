@@ -450,7 +450,7 @@ if (e.key === 'r' || e.key === 's' || e.key === '?') {
 
 **Drawer behaviour.** `AlternativesDrawer` is implemented with the shadcn `Sheet` primitive (`@/components/ui/sheet`), which wraps Radix `Dialog` internally and inherits the focus-trap. Inside the drawer:
 
-- `↑` / `↓` move a `highlightedRowIndex` between the alternatives (parent + clones presented as rows). Highlight uses an existing-style outline (mirror the `focused?` prop visual on `GameCard`).
+- `↑` / `↓` move a `highlightedRowIndex` between the alternatives (parent + clones presented as rows). The highlighted row has a ring.
 - `r` / `s` / `?` from inside the drawer call the same mutations on the highlighted row's `short_name` — drawer registers its own `useKeyboard` bindings scoped to its mount lifetime, with the `if (editing) continue` guard inside `useKeyboard.ts` (line 78) automatically suppressing bindings while focus sits in a text input.
 - `Esc` (Sheet default) closes the drawer; the grid's roving-tabindex restores focus to the originating card automatically.
 
@@ -558,7 +558,7 @@ State writes do **not** call `snapshot_files()`. Justification:
 
 `overrides.yaml` and `sessions.yaml` keep their existing per-write snapshot policy — those are low-frequency user-editorial mutations and snapshotting them is cheap.
 
-**Snapshot UI caveat.** `GET /api/snapshots` lists files in `data/snapshots/`; since `state.yaml` is not snapshotted, the snapshot-listing UI will not show review-state changes and the user cannot roll back state via the snapshots view. Recovery is `activity.jsonl` replay only. The Settings → Snapshots page copy should note this (one-line caption, added to `strings.ts` as `settings.snapshots.stateExclusionNote`).
+**Snapshot UI caveat.** A state write takes no snapshot, so only the snapshots made before a restore or an update hold review marks (`persist.user_files`). Restoring any other snapshot leaves the marks as they are. The Settings → Snapshots page says so (`settings.snapshotsStateExclusionNote`).
 
 **Activity-log path invariant.** P14's emitter passes `log_path=world.data_dir / "activity.jsonl"` explicitly — it does not rely on `append_activity`'s default `Path("data/activity.jsonl")` (relative-to-CWD). Other emitters in `copy/runner.py` use the default; the two paths resolve to the same file only because the API process's CWD == config-parent (the `build_world` startup default in `api/state.py` — anchor by symbol, line numbers drift). If a future caller invokes the activity helpers from a different CWD, divergence is a silent loss. The invariant: **all emitters must funnel through `world.data_dir`** going forward; existing default-path emitters should migrate in a follow-up phase.
 
@@ -681,7 +681,7 @@ These are the choices baked into this spec; flag any to revise before sign-off.
 6. **Auto-advance on by default, header toggle to disable** (over always-on or always-off).
 7. **No "Currently: A / 1980s" sub-chip in v1.** Deferred to a phase that adds a sort selector to `LibraryPage` — there is no sort state to read against today.
 8. **Optimistic UI on mutations** (over pessimistic wait; rollback on backend rejection is the rare path). Cache key `['reviewState']` matches the project's existing key-namespace convention.
-9. **No per-change snapshot of `state.yaml`** (recovery via `activity.jsonl` replay; explicit deviation from the overrides/sessions snapshot policy because state writes are keypress-frequency).
+9. **No per-change snapshot of `state.yaml`** (explicit deviation from the overrides/sessions snapshot policy because state writes are keypress-frequency).
 10. **Per-clone state in the alternatives drawer** (over "drawer R/S/? marks the parent"). Each clone is its own state entry; reviewing `sf2ce` does not mark `sf2t`. INV-7 codifies this.
 11. **`?` claimed for needs-decision** (per ROADMAP). No help-overlay collision today; FP27 removed the only prior advertisement of `?` (the chord-shortcut list was unwired). A future help overlay must pick a different key.
 12. **Walkthrough loads the next page.** The Library loads its games a page at a time as the user scrolls (mame-curator-1234, CR-09-5). `findNextPending(startIndex)` walks the loaded games and returns `null` when they hold no pending card. If more pages exist, the grid loads the next one and walks again; the "All caught up" toast shows only once every page is loaded.
@@ -877,7 +877,7 @@ If any gate is short, the gap-fill commit precedes chunk 16; it is not a separat
 | `library.stateUpdateFailed` | "Couldn't update review state — try again." |
 | `activity.reviewStateCaption(short_name, label)` | `"{short_name}: {label}"` — `label` is the display string from `library.reviewState.option*` (e.g. "Needs decision"), not the kebab-cased enum value. The activity renderer maps `event.details.state` → display label via the same translation table the sidebar uses. |
 | `activity.reviewStateCleared(short_name)` | `"{short_name}: cleared"` |
-| `settings.snapshots.stateExclusionNote` | "Review state is not snapshotted — to roll back, use Activity to undo individual changes." |
+| `settings.snapshotsStateExclusionNote` | "Your review marks are saved only in the snapshots made before an update or a restore. Restoring any other snapshot leaves your marks as they are." |
 
 (All keys placed in their existing namespaces — `library.*` for grid surfaces, `activity.*` for the activity-feed renderer, `settings.*` for Settings copy.)
 

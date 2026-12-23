@@ -2,8 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import { toast } from "sonner";
 import { NotesEditor } from "../NotesEditor";
+import { _resetApiErrorToastDedupForTests } from "@/lib/apiErrorToast";
 import { strings } from "@/strings";
+
+vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 
 describe("NotesEditor", () => {
   it("hydrates the textarea from the initial note", () => {
@@ -93,5 +97,47 @@ describe("NotesEditor", () => {
 
     // Let the retry resolve so the test cleans up cleanly.
     await act(async () => retry.resolve?.());
+  });
+});
+
+describe("NotesEditor closed before it lost focus", () => {
+  it("saves the typed notes when it unmounts", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const { unmount } = render(<NotesEditor initial="" onSave={onSave} />);
+    await userEvent.type(screen.getByRole("textbox"), "typed then Esc");
+    unmount();
+    expect(onSave).toHaveBeenCalledExactlyOnceWith("typed then Esc");
+  });
+
+  it("does not save twice after a blur, nor an unchanged note", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const first = render(<NotesEditor initial="" onSave={onSave} />);
+    await userEvent.type(screen.getByRole("textbox"), "once");
+    act(() => screen.getByRole("textbox").blur());
+    first.unmount();
+    render(<NotesEditor initial="same" onSave={onSave} />).unmount();
+    expect(onSave).toHaveBeenCalledExactlyOnceWith("once");
+  });
+});
+
+describe("NotesEditor gone before its save failed", () => {
+  it("says so in a toast", async () => {
+    // An earlier test's failed save may have toasted the same words just now.
+    _resetApiErrorToastDedupForTests();
+    vi.mocked(toast.error).mockClear();
+    let fail!: () => void;
+    const onSave = vi.fn(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          fail = () => reject(new Error("boom"));
+        }),
+    );
+    const { unmount } = render(<NotesEditor initial="" onSave={onSave} />);
+    await userEvent.type(screen.getByRole("textbox"), "left the box");
+    act(() => screen.getByRole("textbox").blur());
+    unmount();
+    expect(toast.error).not.toHaveBeenCalled();
+    await act(async () => fail());
+    await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
   });
 });

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/api/client";
-import { apiErrorMessage } from "@/lib/apiErrorToast";
+import { JobEndWarningsSchema } from "@/api/jobEndWarnings";
+import { apiErrorMessage, toastError } from "@/lib/apiErrorToast";
 import { strings } from "@/strings";
 import {
   JobAcceptedSchema,
@@ -18,6 +19,14 @@ interface JobEventMsg {
   payload: Record<string, unknown>;
   ts: string;
 }
+
+/** The warnings an end event carries; none if it has no such list. */
+function endWarnings(payload: Record<string, unknown>) {
+  return JobEndWarningsSchema.safeParse(payload).data;
+}
+
+/** How long after a failed check for a running copy the next one is made. */
+export const RETAKE_RETRY_MS = 5_000;
 
 /**
  * P15 § 4.3.3 — drives CopyModal's state from /api/copy/start +
@@ -37,6 +46,9 @@ export function useCopySession() {
   // FP24-J: unmounted flag so onSuccess returning AFTER an unmount
   // doesn't open an orphan stream we can't close.
   const cancelledRef = useRef(false);
+  // The copy this page started last, so `retake` knows it for its own.
+  const startedJob = useRef<string | null>(null);
+  const retryTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const closeStream = useCallback(() => {
     esRef.current?.close();
@@ -49,6 +61,7 @@ export function useCopySession() {
     cancelledRef.current = false;
     return () => {
       cancelledRef.current = true;
+      clearTimeout(retryTimer.current);
       closeStream();
     };
   }, [closeStream]);
@@ -139,6 +152,7 @@ export function useCopySession() {
               finishedStatus: msg.payload.status as string | undefined,
               biosMissing: msg.payload.bios_missing as number | undefined,
               gamesMissing: msg.payload.games_missing as number | undefined,
+              endWarnings: endWarnings(msg.payload),
             };
           case "job_aborted":
             closeStream();
@@ -146,6 +160,7 @@ export function useCopySession() {
               ...prev,
               state: "aborted",
               abortReason: msg.payload.reason as string | undefined,
+              endWarnings: endWarnings(msg.payload),
             };
           case "file_finished":
             // mame-curator-1103: the server's job-wide count, not a local
@@ -181,33 +196,42 @@ export function useCopySession() {
   // mame-curator-1158: a copy left running or paused, by the top menu or
   // Back, is still on the server. Take it up again, so its Pause, Resume and
   // Stop are back; a copy started meanwhile keeps its own state.
+  // A failed check is made again until it is answered, or a copy still running
+  // would be left with no controls.
   const retake = useCallback(() => {
-    apiRequest<JobStatus | null>(
-      "/api/copy/current",
-      JobStatusSchema.nullable(),
-    )
-      .then((job) => {
-        if (cancelledRef.current || !job || esRef.current) return;
-        if (job.state === "finished" || job.state === "aborted") return;
-        setState(
-          (prev) =>
-            prev ?? {
-              jobId: job.job_id,
-              state: job.state,
-              filesDone: job.files_done,
-              filesTotal: job.files_total,
-              bytesDone: job.bytes_done,
-              bytesTotal: job.bytes_total,
-              currentFile: "",
-              warnings: [],
-              reattached: true,
-            },
-        );
-        openStream();
-      })
-      .catch((err: unknown) => {
-        console.warn("useCopySession: could not ask for a running copy", err);
-      });
+    const ask = (repeat: boolean) => {
+      apiRequest<JobStatus | null>(
+        "/api/copy/current",
+        JobStatusSchema.nullable(),
+      )
+        .then((job) => {
+          if (cancelledRef.current || !job || esRef.current) return;
+          if (job.state === "finished" || job.state === "aborted") return;
+          setState(
+            (prev) =>
+              prev ?? {
+                jobId: job.job_id,
+                state: job.state,
+                filesDone: job.files_done,
+                filesTotal: job.files_total,
+                bytesDone: job.bytes_done,
+                bytesTotal: job.bytes_total,
+                currentFile: "",
+                warnings: [],
+                reattached: job.job_id !== startedJob.current,
+              },
+          );
+          openStream();
+        })
+        .catch((err: unknown) => {
+          console.warn("useCopySession: could not ask for a running copy", err);
+          if (cancelledRef.current || esRef.current) return;
+          if (!repeat) toastError(strings.copy.checkFailed);
+          clearTimeout(retryTimer.current);
+          retryTimer.current = setTimeout(() => ask(true), RETAKE_RETRY_MS);
+        });
+    };
+    ask(false);
   }, [openStream]);
   useEffect(retake, [retake]);
 
@@ -237,6 +261,7 @@ export function useCopySession() {
       // must close the orphan stream so it doesn't keep dispatching
       // events into a hook whose state has moved on.
       closeStream();
+      startedJob.current = data.job_id;
       setState({
         jobId: data.job_id,
         state: "running",

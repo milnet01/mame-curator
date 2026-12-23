@@ -52,12 +52,10 @@ export function FeaturedTilesRow({
             <button
               key={tile.id}
               type="button"
-              // FP24-P: explicit aria-label — the implicit accessible
-              // name was the concatenated text of the inner <p>s, which
-              // produced strings like "Capcom ClassicsCapcom CPS-1...
-              // 38 games" with no separators. The title alone is the
-              // useful identifier for AT users.
+              // The title alone names the tile. Unlabelled, the name would be
+              // all its text run together; the rest is its description.
               aria-label={tile.title}
+              aria-describedby={`tile-${tile.id}-about tile-${tile.id}-count`}
               aria-pressed={isActive}
               onClick={() => onTileSelect(tile.id)}
               className="shrink-0 text-left"
@@ -71,11 +69,17 @@ export function FeaturedTilesRow({
                 <p className="text-sm font-semibold leading-tight">
                   {tile.title}
                 </p>
-                <p className="text-xs text-muted-foreground">
+                <p
+                  id={`tile-${tile.id}-about`}
+                  className="text-xs text-muted-foreground"
+                >
                   {tile.description}
                 </p>
                 {count !== undefined && (
-                  <p className="mt-auto text-xs tabular-nums text-muted-foreground">
+                  <p
+                    id={`tile-${tile.id}-count`}
+                    className="mt-auto text-xs tabular-nums text-muted-foreground"
+                  >
                     {strings.library.featured.countLabel(count)}
                   </p>
                 )}

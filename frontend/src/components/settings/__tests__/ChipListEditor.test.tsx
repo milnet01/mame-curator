@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -195,5 +196,48 @@ describe("ChipListEditor", () => {
 
     const list = screen.getByRole("list", { name: "Drop genres" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+  });
+});
+
+function Stateful({ initial }: { initial: string[] }) {
+  const [value, setValue] = useState(initial);
+  return (
+    <ChipListEditor
+      ariaLabel="Drop genres"
+      value={value}
+      onChange={setValue}
+      addPlaceholder="Add genre…"
+    />
+  );
+}
+
+describe("ChipListEditor keyboard focus and announcements", () => {
+  const remove = (item: string) =>
+    screen.getByRole("button", { name: `Remove ${item} from Drop genres` });
+
+  it("moves focus to the next chip after removing one", async () => {
+    const user = userEvent.setup();
+    render(<Stateful initial={["shooter", "puzzle", "racing"]} />);
+    await user.click(remove("puzzle"));
+    expect(remove("racing")).toHaveFocus();
+    await user.click(remove("racing"));
+    expect(remove("shooter")).toHaveFocus();
+  });
+
+  it("moves focus to the input when no chip is left", async () => {
+    const user = userEvent.setup();
+    render(<Stateful initial={["shooter"]} />);
+    await user.click(remove("shooter"));
+    expect(screen.getByPlaceholderText("Add genre…")).toHaveFocus();
+  });
+
+  it("announces a chip removed with Backspace", async () => {
+    const user = userEvent.setup();
+    render(<Stateful initial={["shooter", "puzzle"]} />);
+    screen.getByPlaceholderText("Add genre…").focus();
+    await user.keyboard("{Backspace}");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Removed puzzle from Drop genres.",
+    );
   });
 });

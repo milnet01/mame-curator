@@ -169,11 +169,13 @@ progettoSnaps INI files ship under section headers `[FOLDER_SETTINGS]` and `[ROO
 
 ## Encoding policy (all five INI parsers)
 
+A file over 64 MiB raises `INIError`.
+
 INI files are read as UTF-8. Files containing bytes that aren't valid UTF-8 trigger a `logger.warning("invalid UTF-8 in <path>; falling back to latin-1")` and are then re-decoded as latin-1, which accepts every byte. The parser never silently substitutes U+FFFD without surfacing the warning, and never refuses to load a real-world progettoSnaps file just because some character was mojibake.
 
 ## Errors
 
-- `ParserError(Exception)` — raised on malformed input. Sub-classes: `DATError`, `INIError`, `ListxmlError`. All carry the source path and a one-sentence cause. The source path is the file the caller passed: for a `.zip`, the zip, never the temp file it was unpacked to (mame-curator-1236).
+- `ParserError(Exception)` — raised on malformed input. Sub-classes: `DATError`, `INIError`, `ListxmlError`. All carry the source path and a one-sentence cause. A machine or ROM name taken from the DAT is quoted with `repr()`, so it cannot split the message. The source path is the file the caller passed: for a `.zip`, the zip, never the temp file it was unpacked to (mame-curator-1236).
 
 ## Edge cases handled
 

@@ -13,19 +13,21 @@ file is that list. Owner decisions of 2026-09-28 (mame-curator-1119).
 A change that stops any of these working for an existing user is a MAJOR
 bump, unless the release migrates the old form for them.
 
-1. **`config.yaml`.** `AppConfig` in `src/mame_curator/api/schemas.py` sets
-   `extra="forbid"`, so renaming or removing a key makes an existing file fail
-   to load. Changing what a key means counts too. **Rule: a key rename or
+1. **`config.yaml`.** `load_app_config` in `src/mame_curator/api/state.py`
+   drops a key it does not know, with a warning, so renaming or removing a key
+   silently loses the user's setting. Changing what a key means counts too. **Rule: a key rename or
    removal either keeps reading the old form (a migration) or ships as a
-   MAJOR.** A migration covers both readers: `load_app_config` in
-   `src/mame_curator/api/state.py`, and `/api/config/import`, whose backup
+   MAJOR.** A migration covers both readers: `load_app_config`
+   and `/api/config/import`, whose backup
    files carry every key. Adding an optional key is not breaking. Where the
    file is found counts too: `resolve_config_path` in
    `src/mame_curator/config_location.py` (`--config`, then `./config.yaml`,
    then the per-user folder). Saved files sit beside it, so moving it strands
    them as well.
 2. **Files the app saves and reads back later.** A release must still read
-   what an earlier release wrote. The candidates are every path found by
+   what an earlier release wrote. Going back to an
+   older release may refuse a `sessions.yaml` a newer one wrote, and the file is
+   left unchanged. The candidates are every path found by
    `grep -rnE 'data_dir / "|config_path\.parent / "' src/mame_curator`. The
    Settings → Backup export file counts too: `/api/config/import` reads a
    `ConfigExportBundle` a user may have kept. So does a theme file, which

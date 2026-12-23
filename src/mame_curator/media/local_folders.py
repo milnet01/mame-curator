@@ -21,6 +21,7 @@ from typing import ClassVar
 
 import httpx
 
+from mame_curator.media.cache import MediaFetchError
 from mame_curator.media.sources import Kind
 from mame_curator.media.urls import escape_libretro
 from mame_curator.parser.models import Machine
@@ -62,15 +63,25 @@ class _LocalFolderSource:
         raise NotImplementedError
 
     def url_for(self, machine: Machine, kind: Kind) -> str | None:
-        """``file://`` URL of the first image on disk for ``(machine, kind)``."""
+        """``file://`` URL of the first image on disk for ``(machine, kind)``.
+
+        Raises ``MediaFetchError`` when nothing is found and a candidate could
+        not be read, so the miss is not remembered.
+        """
         if self._root is None or kind not in self._FOLDERS:
             return None
         folder = self._root / self._FOLDERS[kind]
+        unread: OSError | None = None
         for stem in self._stems(machine):
             for ext in _EXTENSIONS:
-                candidate = (folder / f"{stem}{ext}").resolve()
-                if candidate.is_relative_to(self._root) and candidate.is_file():
-                    return candidate.as_uri()
+                try:
+                    candidate = (folder / f"{stem}{ext}").resolve()
+                    if candidate.is_relative_to(self._root) and candidate.is_file():
+                        return candidate.as_uri()
+                except OSError as exc:  # EACCES, EIO, a stale network share
+                    unread = exc
+        if unread is not None:
+            raise MediaFetchError(f"{self.name} picture could not be read: {unread}") from unread
         return None
 
 

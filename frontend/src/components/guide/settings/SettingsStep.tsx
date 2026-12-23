@@ -3,7 +3,9 @@
  * `ChoiceLabel` is shared wider: the setup wizard and `LanguagePicker` use it too.
  */
 import type { ComponentProps } from "react";
+import { useIsMutating } from "@tanstack/react-query";
 import { GuideStep } from "../GuideStep";
+import { useTellFailureIfLeft } from "../useTellFailureIfLeft";
 import type { AppConfigResponse } from "@/api/types";
 import type { ConfigPatch } from "@/hooks/useConfig";
 import { strings } from "@/strings";
@@ -24,10 +26,17 @@ export interface TopicProps {
   onBack: () => void;
 }
 
+/** Is a settings save under way? By the scope `useConfigPatch` gives each. */
+const useSavingSettings = () =>
+  useIsMutating({
+    predicate: ({ options }) => options.scope?.id === "config-patch",
+  }) > 0;
+
 /** A guide screen whose way out leads back to Settings. */
 export function SettingsStep(
   props: Omit<ComponentProps<typeof GuideStep>, "exitLabel" | "exitTo">,
 ) {
+  useTellFailureIfLeft(useSavingSettings());
   return (
     <GuideStep
       {...props}

@@ -58,6 +58,18 @@ async def test_refresh_snaps_discovery_picks_highest_mame_version() -> None:
     assert url == "https://www.progettosnaps.net/snapshots/packs/full_sets/pS_snap_fullset_287.zip"
 
 
+async def test_discovery_never_returns_a_plain_http_address() -> None:
+    """mame-curator-1291 07.10: the pack has no checksum, so HTTPS is its only guard."""
+    from mame_curator.updates.snaps import INDEX_URL, discover_snap_pack_url
+
+    path = "www.progettosnaps.net/snapshots/packs/full_sets/pS_snap_fullset_290.zip"
+    with respx.mock(assert_all_called=True) as mock:
+        body = f'<a href="http://{path}">0.290</a>'
+        mock.get(INDEX_URL).mock(return_value=httpx.Response(200, text=body))
+        async with httpx.AsyncClient() as client:
+            assert await discover_snap_pack_url(client=client) == f"https://{path}"
+
+
 async def test_refresh_snaps_downloads_pack_via_downloads_primitive(
     tmp_path: Path,
 ) -> None:

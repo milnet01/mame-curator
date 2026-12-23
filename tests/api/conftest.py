@@ -22,10 +22,12 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def _reset_setup_probe_cache() -> None:
-    """Each test starts with no remembered DAT probe (``routes/stubs.py``)."""
+    """Each test starts with no remembered DAT probe or running folder check."""
+    from mame_curator.api import disk_check
     from mame_curator.api.routes import stubs
 
     stubs._reset_probe_cache()
+    disk_check._reset_running_checks()
 
 
 @pytest.fixture

@@ -85,6 +85,13 @@ class FsPathInvalidError(ApiException):
     status_code = 400
 
 
+class FsTooWideError(ApiException):
+    """403 — a grant for the whole disk or a system folder."""
+
+    code = "fs_too_wide"
+    status_code = 403
+
+
 class FsNotFoundError(ApiException):
     """404 — path does not exist on disk."""
 
@@ -124,6 +131,13 @@ class CopyReportCorruptError(ApiException):
     """502 — copy-history report exists but cannot be parsed as CopyReport."""
 
     code = "copy_report_corrupt"
+    status_code = 502
+
+
+class ActivityUnreadableError(ApiException):
+    """502 — ``activity.jsonl`` is there but cannot be opened or read."""
+
+    code = "activity_unreadable"
     status_code = 502
 
 

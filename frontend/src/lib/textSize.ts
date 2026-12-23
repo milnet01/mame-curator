@@ -32,6 +32,14 @@ export function applyTextSize(size: TextSize = readTextSize()): void {
   document.documentElement.style.fontSize = TEXT_SIZES[size];
 }
 
+/** The size the page is shown at. Not `readTextSize`, because a size chosen
+ *  while storage is blocked is applied but not stored. */
+export function shownTextSize(): TextSize {
+  const applied = document.documentElement.style.fontSize;
+  const sizes = Object.keys(TEXT_SIZES) as TextSize[];
+  return sizes.find((size) => TEXT_SIZES[size] === applied) ?? readTextSize();
+}
+
 export function setTextSize(size: TextSize): void {
   try {
     localStorage.setItem(TEXT_SIZE_KEY, size);

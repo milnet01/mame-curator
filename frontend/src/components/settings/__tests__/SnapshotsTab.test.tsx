@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { SnapshotsTab } from "../SnapshotsTab";
+import { strings } from "@/strings";
 import type { Snapshot } from "@/api/types";
 
 // DS04 T3.1: removed redundant `afterEach(() => cleanup())` — vitest
@@ -49,14 +50,14 @@ describe("SnapshotsTab (FP12 § I)", () => {
   it("surfaces the review-state exclusion caveat in the empty state", () => {
     render(<SnapshotsTab snapshots={[]} onRestore={() => {}} />);
     expect(
-      screen.getByText(/review state is not snapshotted/i),
+      screen.getByText(strings.settings.snapshotsStateExclusionNote),
     ).toBeInTheDocument();
   });
 
   it("surfaces the review-state exclusion caveat in the populated list", () => {
     render(<SnapshotsTab snapshots={sample} onRestore={() => {}} />);
     expect(
-      screen.getByText(/review state is not snapshotted/i),
+      screen.getByText(strings.settings.snapshotsStateExclusionNote),
     ).toBeInTheDocument();
   });
 

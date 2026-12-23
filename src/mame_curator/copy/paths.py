@@ -36,3 +36,22 @@ def zip_path(folder: Path, short: str) -> Path:
     if not is_safe_short_name(short):
         raise UnsafeShortNameError(f"not a plain game name, so not used: {short!r}")
     return folder / f"{short}.zip"
+
+
+def file_id(path: Path) -> tuple[int, int] | None:
+    """The file's device and inode, or None when they cannot tell it apart.
+
+    None when the file cannot be read, or when the filesystem gives no
+    inode (0), which would make every file look alike.
+    """
+    try:
+        st = path.stat()
+    except (OSError, ValueError):  # ValueError: a NUL in a path read from a playlist
+        return None
+    return (st.st_dev, st.st_ino) if st.st_ino else None
+
+
+def is_same_file(a: Path, b: Path) -> bool:
+    """Do both paths lead to one file? False when that cannot be told."""
+    first = file_id(a)
+    return first is not None and first == file_id(b)

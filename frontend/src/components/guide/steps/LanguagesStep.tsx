@@ -5,6 +5,7 @@
  */
 import { useState } from "react";
 import { GuideStep } from "../GuideStep";
+import { useTellFailureIfLeft } from "../useTellFailureIfLeft";
 import { LanguagePicker } from "../LanguagePicker";
 import { MissingFileNote } from "../MissingFileNote";
 import { useConfig, useConfigPatch } from "@/hooks/useConfig";
@@ -29,6 +30,7 @@ export function LanguagesStep({
   const config = useConfig();
   // quiet: the step moves on or says what went wrong, so no toast repeats it.
   const patch = useConfigPatch({ quiet: true });
+  useTellFailureIfLeft(patch.isPending);
   const [error, setError] = useState<string | null>(null);
   const missing = useMissingFiles();
   const filters = config.data?.filters;

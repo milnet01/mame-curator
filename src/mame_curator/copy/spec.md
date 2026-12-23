@@ -8,8 +8,8 @@ Given a Phase-2 `FilterResult` (winner short names), a source ROM directory, and
 2. **Pre-flights** the plan (source-side existence, destination writability, free-space estimate, existing-playlist detection).
 3. **Atomically copies** every winner's `.zip` plus the deduplicated BIOS-set `.zip`s from source to destination. Already-copied files (size + mtime match) are skipped (idempotency).
 4. Writes a **RetroArch v6+ JSON `mame.lpl` playlist** with one entry per winner, at `plan.playlist_file` (§ CopyPlan; mame-curator-1104).
-5. Resolves **playlist conflicts** (append vs overwrite vs cancel; per-game version replace; project-internal recycle-bin retention).
-6. Emits a **frozen `CopyReport`** Pydantic model and **appends one or more `ActivityEvent` lines** to `<data_dir>/activity.jsonl`, where `data_dir` is `run_copy`'s keyword argument (default `data/`). The API passes the config's data dir, `config_path.parent / "data"`, and the same `data_dir` roots the recycle bin (mame-curator-1105). (In-memory only; persistence to disk is Phase 4 scope.)
+5. Resolves **playlist conflicts** (append vs overwrite vs cancel; a per-game version replace when the caller asks for one; project-internal recycle-bin retention).
+6. Emits a **frozen `CopyReport`** Pydantic model and **appends one or more `ActivityEvent` lines** to `<data_dir>/activity.jsonl`, where `data_dir` is `run_copy`'s keyword argument (default `data/`). The API passes the config's data dir, `config_path.parent / "data"`, and the same `data_dir` roots the recycle bin (mame-curator-1105). A dry run appends none.
 7. Streams progress via callback at file boundaries; supports **pause / resume / cancel** between files. Every planned file ends with one tick where `bytes_done == bytes_total` — a skipped or failed file reports `(short, 0, 0)` — so a consumer counting those ticks reaches the plan's total (mame-curator-1103).
 
 The CLI surface is `mame-curator copy --dry-run` (preview, no writes) and `mame-curator copy --apply` (execute).
@@ -86,15 +86,17 @@ Algorithm:
 
 1. If `dst.exists()` and `dst.stat().st_size == src.stat().st_size` and the two modification times differ by at most 2 seconds, or by an hour give or take 2 seconds: return `CopyOutcome(status=SKIPPED_IDEMPOTENT, src=src, dst=dst, bytes=0)`. (Idempotency contract — design § 6.4 "re-running with no changes is a no-op".) FAT and exFAT keep times in 2-second steps, and a daylight-saving change moves a FAT time by an hour; a tighter test re-copied every game on such a drive each run (mame-curator-1230). `preflight` uses this same test.
 2. Create a uniquely named tmp, `<dst name>.<random>.tmp`, so two runs into one folder never share one (mame-curator-1230). Tmp file lives **in the same directory** as the destination so `os.replace` is atomic on the same filesystem (per the Python atomic-write idiom; cross-FS replaces are not atomic).
-3. `shutil.copy2(src, tmp)` — preserves mtime + permissions.
+3. Copy `src` to the tmp in 1 MiB chunks, then `shutil.copystat` — preserves mtime + permissions.
 4. `os.replace(tmp, dst)` — atomic rename. The destination is either the old file or the new file; never a half-written file.
-5. On any exception during steps 3–4: `tmp.unlink(missing_ok=True)`; re-raise as `CopyError(message, src=src, dst=dst)` with the underlying OSError chained (`raise CopyError(...) from exc`).
-6. On `KeyboardInterrupt` mid-copy: same cleanup, re-raise the `KeyboardInterrupt` (do not swallow signals).
+5. On any exception during steps 3–4: `tmp.unlink(missing_ok=True)`. An `OSError` becomes a `CopyExecutionError` with the `OSError` chained; its `path` is `src` when opening or reading the source failed, and `dst` for any other failure.
+6. Any other exception, `KeyboardInterrupt` included: same cleanup, then it propagates unchanged.
 7. Return `CopyOutcome(status=SUCCEEDED, src=src, dst=dst, bytes=src.stat().st_size)`.
 
 The tmp file's bytes are fsynced before the rename. A filesystem that does not support fsync (`EINVAL`, `ENOTSUP`) is not an error; any other fsync error fails the copy (mame-curator-1230).
 
-`progress` callback is invoked once per ~1 MiB chunk via a chunked copy (not `shutil.copyfileobj`'s default block; tune for large `.zip` files). If `None`, no callback. Callback signature: `(bytes_done: int, bytes_total: int) -> None`.
+`progress` callback is invoked once per ~1 MiB chunk via a chunked copy (not `shutil.copyfileobj`'s default block; tune for large `.zip` files). If `None`, no callback. Callback signature: `(bytes_done: int, bytes_total: int) -> None`. Exactly one call has `bytes_done == bytes_total`; an empty file, or one whose size changed after it was measured, gets it as a last call.
+
+**A killed run leaves its tmp behind.** Before copying, `run_copy` deletes each file in `dest_dir` named as step 2 names one and untouched for a day, by the later of its modification and change times, so another run's copy in progress stays. A dry run deletes none. A failure here is logged and the copy goes on.
 
 **No CRC verification** — design § 6.4's "matching CRC" wording is shorthand for "matching size + mtime"; CRCing 50 GB on every re-run is unaffordable. Users can opt into CRC verification post-v1 (out of scope here).
 
@@ -115,7 +117,9 @@ Checks (all non-fatal — accumulate into `PreflightResult`; the caller decides 
 | `plan.playlist_file` exists | `existing_playlist: bool` |
 | Each existing dest zip's size+mtime matches source (idempotency hit count) | `already_copied: tuple[str, ...]` |
 
-A preflight finding is **not** an error — the CLI may proceed with `--dry-run` regardless and `--apply` proceeds unless `missing_source` is non-empty AND `--strict` is set.
+A preflight finding is **not** an error, and stops neither `--dry-run` nor `--apply`. `run_copy` uses `existing_playlist` and `already_copied` to settle a `CANCEL` (§ Playlist conflict resolution) and ignores the rest; the API's dry run shows them all.
+
+**A source file that cannot be read** (an I/O error, no permission) fails on its own in `run_copy`, naming the file, and the run goes on. A source that is not there is `SKIPPED_MISSING_SOURCE`.
 
 ## RetroArch `.lpl` writer
 
@@ -124,7 +128,7 @@ def write_lpl(
     playlist_path: Path,
     entries: Iterable[PlaylistEntry],
     *,
-    kept: Iterable[Mapping[str, Any]] = (),
+    kept: Iterable[Any] = (),
     base: Mapping[str, Any] | None = None,
 ) -> None:
     """Write a RetroArch v6+ JSON playlist atomically."""
@@ -179,13 +183,17 @@ The writer routes through **`_atomic.atomic_write_text`** (FP20-B): unique tmp n
 | `SKIPPED_MISSING_SOURCE` | No | Source `.zip` was missing; nothing copied; `dst` does not exist. |
 | `FAILED` | No | Copy raised; `dst` does not exist. |
 
-**What APPEND keeps.** Each entry of the existing playlist is written back exactly as read, its core, CRC and other fields included, and so are the playlist's own top-level settings. An old entry is dropped only when a winner with its file name is present, or a replacement for it arrived (`CopyReport.overwritten`). A winner that failed or was skipped leaves the old entry in place (mame-curator-1230).
+**What APPEND and CANCEL keep.** Each entry of the existing playlist is written back exactly as read, its core, CRC and other fields included, and so are the playlist's own top-level settings. An entry that names no file, or is not an object, is kept too. A winner already listed keeps its old entry, and only a winner with none gets a new one. An old entry is dropped only when an APPEND replacement for it arrived (`CopyReport.overwritten`; mame-curator-1230).
+
+**Which entry names a game.** The one whose `path` leads to the copied file. A name differing only in case matches when both are the same file, as on a drive that ignores case. An entry with the game's file name in another folder is kept as it is while that file exists, since it may be another set opened with another core, and the winner gets an entry of its own. When that file is gone, as after the ROM folder moved, and no entry leads to the copied file, the first such entry has its `path` pointed at the copied file and keeps its other fields. A path that cannot be checked (unreadable, or relative) counts as existing.
+
+**When the playlist is read.** APPEND reads it before the copy starts, to refuse one it cannot read. APPEND and CANCEL read it again just before the write, so a change made during a long copy is kept; one that can no longer be read raises `PlaylistError` and keeps its bytes. If it is gone by then, APPEND rebuilds it from the first read. When the file is still there and nothing would change, it is not written.
 
 (Pre-FP02, `SKIPPED_MISSING_SOURCE` outcomes were included by accident — their `dst` was the would-be path, never created. Filtering to the two "present at dst" statuses is the v1 contract.)
 
 ### `read_lpl` input scope
 
-`read_lpl(playlist_path) -> list[dict[str, str]]` reads existing playlists during `APPEND` conflict resolution. **Only RetroArch v1.5+ JSON-format playlists are supported, plain or in RetroArch's compressed RZIP form** (version 2 zstd, version 1 zlib; mame-curator-1174). A malformed RZIP file raises `PlaylistError("failed to parse playlist")`; so does one declaring more than 256 MiB or a chunk size of 0, or a chunk inflating past the header's chunk size (mame-curator-1225, mame-curator-1273). `write_lpl` always writes plain JSON, which RetroArch reads either way. The legacy 6-line format (deprecated since RetroArch 1.7.5; see libretro/RetroArch#7959 / #8439) is **out of scope for v1** — a pre-1.7.5 playlist at the destination raises `PlaylistError("failed to parse playlist")`. `run_copy` lets it propagate before writing anything, the activity log included, so the playlist keeps its bytes (mame-curator-1152). `OVERWRITE` never reads the playlist; `CANCEL` reads it only to decide whether a re-run is a no-op, and an unreadable one is not. Users on legacy installs should run RetroArch's built-in conversion (Settings → Playlists → Refresh Playlist) before using this tool. (Post-v1: a legacy-format reader could ship as a feature flag.)
+`read_lpl(playlist_path) -> list[dict[str, str]]` reads an existing playlist's entries, leaving out any that is not an object or whose `path` is not a string. `read_lpl_document` returns the whole playlist, every entry as it is; the copy uses it to write a playlist back. **Only RetroArch v1.5+ JSON-format playlists are supported, plain or in RetroArch's compressed RZIP form** (version 2 zstd, version 1 zlib; mame-curator-1174). A malformed RZIP file raises `PlaylistError("failed to parse playlist")`; so does one declaring more than 256 MiB or a chunk size of 0, or a chunk inflating past the header's chunk size (mame-curator-1225, mame-curator-1273). `write_lpl` always writes plain JSON, which RetroArch reads either way. The legacy 6-line format (deprecated since RetroArch 1.7.5; see libretro/RetroArch#7959 / #8439) is **out of scope for v1** — a pre-1.7.5 playlist at the destination raises `PlaylistError("failed to parse playlist")`. `run_copy` lets it propagate before writing anything, the activity log included, so the playlist keeps its bytes (mame-curator-1152). `OVERWRITE` never reads the playlist; `CANCEL` first reads it to decide whether a re-run is a no-op, and an unreadable one is not. Users on legacy installs should run RetroArch's built-in conversion (Settings → Playlists → Refresh Playlist) before using this tool. (Post-v1: a legacy-format reader could ship as a feature flag.)
 
 ## Playlist conflict resolution
 
@@ -193,17 +201,17 @@ When `plan.playlist_file` exists at preflight time, the caller (CLI or API) choo
 
 | Strategy | Behaviour |
 |---|---|
-| `APPEND` | Merge new entries into existing playlist; per-entry conflicts (below) resolved per `plan.append_decisions: dict[str, AppendDecision]` |
+| `APPEND` | Add entries for the winners the existing playlist lacks; per-entry conflicts (below) resolved per `plan.append_decisions: dict[str, AppendDecision]` |
 | `OVERWRITE` | Discard existing playlist entirely; if `plan.delete_existing_zips=True`, every existing dest `.zip` (`.zip` in any case) the plan does not name is moved to the recycle bin once the new playlist is written. When the recycle bin is on another drive with too little free space for them all, none is moved and the report warns (mame-curator-1275). A planned file that failed or had no source keeps its old copy, which may be a BIOS the copied games need (mame-curator-1274). One that cannot be moved stays and becomes a report warning. A file counts as planned by name or by being the same file, since a FAT or exFAT drive may list it under an old entry's spelling (mame-curator-1137); new entries written |
-| `CANCEL` | `run_copy` returns `CopyReport.status = CANCELLED_PLAYLIST_CONFLICT`; no writes; no recycling. The exception is a no-op re-run, which goes ahead: every winner is already at dest (`already_copied`) and every entry of the existing playlist names a winner. A re-run with fewer winners is not a no-op, since the rewrite would drop the others (mame-curator-1230). The API's `check_playlist_conflict` applies the same test before the worker starts. |
+| `CANCEL` | `run_copy` returns `CopyReport.status = CANCELLED_PLAYLIST_CONFLICT`; no writes; no recycling. The exception is a no-op re-run, which goes ahead: every winner is already at dest (`already_copied`) and every entry of the existing playlist names a winner; an entry that names no file does not. It drops nothing from the playlist (§ What APPEND and CANCEL keep). A re-run with fewer winners is not a no-op (mame-curator-1230). The API's `check_playlist_conflict` applies the same test before the worker starts. |
 
 For `APPEND`, each new winner is checked against the existing entries (matched by `path` basename, i.e. short-name + `.zip`):
 
 | Existing? | Same short-name? | Default action |
 |---|---|---|
 | No | n/a | Add new entry |
-| Yes | Yes (e.g. `sf2.zip` already present, winner is `sf2.zip`) | Skip (idempotent — `copy_one` returns `SKIPPED_IDEMPOTENT`); count in report `already_present` |
-| Yes | No (existing is `sf2.zip`, winner is `sf2ce.zip` — different short-name within same parent group) | Look up `plan.append_decisions[winner_short]`. The decision carries a `kind` (`KEEP_EXISTING` / `REPLACE` / `REPLACE_AND_RECYCLE`) and, for the two replace kinds, the short-name being replaced. |
+| Yes | Yes (e.g. `sf2.zip` already present, winner is `sf2.zip`) | Skip when already current (`copy_one` returns `SKIPPED_IDEMPOTENT`; listed in the report's `skipped`), else copy over it. The old playlist entry stays |
+| Yes | No (existing is `sf2.zip`, winner is `sf2ce.zip` — different short-name within same parent group) | Look up `plan.append_decisions[winner_short]`; with no decision, both entries stay. The decision carries a `kind` (`KEEP_EXISTING` / `REPLACE` / `REPLACE_AND_RECYCLE`) and, for the two replace kinds, the short-name being replaced. |
 
 `AppendDecision` shape (FP02 widened from a `StrEnum` to a Pydantic model so the caller specifies *which* existing entry is replaced — the prior heuristic broke on multi-conflict sessions):
 
@@ -221,17 +229,15 @@ class AppendDecision(BaseModel):
 
 Semantics:
 
-- `KEEP_EXISTING` — winner is recorded in `CopyReport.skipped_existing_version`; not copied; existing playlist entry untouched. `replaces` is ignored.
+- `KEEP_EXISTING` — winner is recorded in `CopyReport.skipped` with status `SKIPPED_EXISTING_VERSION`; not copied; existing playlist entry untouched. `replaces` is ignored.
 - `REPLACE` — winner is copied (atomic); old playlist entry (matched by `replaces`) is replaced with new; **old `.zip` stays on disk untouched** (per design § 6.4 — explicit confirmation is required to delete). `replaces` is required.
-- `REPLACE_AND_RECYCLE` — winner is copied (atomic); **only once it is at dst** (copied, or already current) is the old playlist entry (matched by `replaces`) replaced and the old `.zip` (`<replaces>.zip`) moved; a failed copy leaves both (mame-curator-1230). The move waits until the new playlist is written, and a cancelled run makes none (mame-curator-1274). The old `.zip` is moved to `data/recycle/<session_id>/<old-short>.zip`; recycled file recorded in `CopyReport.recycled` and one `file_recycled` activity event is emitted. `replaces` is required. An old `.zip` that cannot be moved, for any reason including a refused recycle lock, stays where it is and becomes a report warning; the winner is still copied (mame-curator-1192).
+- `REPLACE_AND_RECYCLE` — winner is copied (atomic); **only once it is at dst** (copied, or already current) is the old playlist entry (matched by `replaces`) replaced and the old `.zip` (`<replaces>.zip`) moved; a failed copy leaves both (mame-curator-1230). The move waits until the new playlist is written, and a cancelled run makes none (mame-curator-1274). The old `.zip` is moved to `data/recycle/<session_id>/<old-short>.zip`; recycled file recorded in `CopyReport.recycled` and one `file_recycled` activity event is emitted. `replaces` is required. An old `.zip` that cannot be moved, for any reason including a refused recycle lock, stays where it is and becomes a report warning; the winner is still copied (mame-curator-1192). When the recycle bin is on another drive with too little free space for all the replaced games, none is moved and the report warns.
 
-**Caller responsibility for conflict detection.** Same-parent-group cross-version conflict detection requires the cloneof map (P02 produces it; the runner does not carry it). The CLI / API caller is responsible for:
+A `replaces` naming a winner or BIOS of the same plan replaces nothing: that file and its entry stay, and the report warns.
 
-1. Reading the existing playlist and the cloneof map.
-2. For each new winner, looking up whether any existing entry is a same-parent-group sibling.
-3. Adding one entry to `plan.append_decisions` per conflict — `AppendDecision(kind=..., replaces=<existing_short>)` — typically via user prompt or via a CLI flag like `--auto-keep`.
+**No caller detects same-game conflicts.** Knowing that `sf2ce` is a version of a listed `sf2` needs the cloneof map, which the runner does not carry, and neither the CLI nor the app works it out. So an `APPEND` of `sf2ce` to a playlist holding `sf2` keeps both entries. `append_decisions` stays as the runner's input: the CLI passes none, and the API passes on what a request holds.
 
-The runner trusts presence-in-`append_decisions` as the conflict signal: when `short` is a key in the map, the runner applies the chosen decision (using `replaces` to identify the old entry; no heuristic search). When `short` is absent, the runner treats the winner as non-conflicting and adds it alongside existing entries. (Pre-FP01 wording mandated `PlaylistError` on a missing decision; that imposed an invariant the runner can't verify without cloneof_map. See `docs/journal/FP01.md` for the design fix.)
+The runner trusts presence in `append_decisions` as the conflict signal: when `short` is a key in the map, the runner applies the chosen decision (using `replaces` to identify the old entry; no heuristic search). When `short` is absent, the runner adds the winner alongside existing entries.
 
 ## Recycle bin
 
@@ -284,7 +290,7 @@ The accompanying `<basename>.manifest.json` write is routed through `_atomic.ato
 
 `purge_recycle` decides eligibility from the latest `recycled_at` across the dir's manifests (FP21-F); legacy single-`manifest.json` layouts are also read so a recycle tree written before the FP21-D upgrade purges correctly. Falls back to directory mtime when no readable manifest is present. A `recycled_at` with no time zone is read as UTC (mame-curator-1230).
 
-`purge_recycle` runs only on explicit user opt-in (CLI `mame-curator copy --purge-recycle` or API `POST /api/copy/recycle/purge`). It is NOT automatic — the design's 30-day retention is a *minimum*; users can keep recycle indefinitely.
+`purge_recycle` runs only on explicit user opt-in, with the CLI's `mame-curator copy --purge-recycle`; the API has no route for it. It is NOT automatic — the design's 30-day retention is a *minimum*; users can keep recycle indefinitely.
 
 Each `recycle_file` call appends one `file_recycled` event to `data/activity.jsonl`; each `purge_recycle` call appends one `recycle_purged` event.
 
@@ -317,7 +323,7 @@ Contract (testable per `test_pause_holds_at_file_boundary`, `test_cancel_with_ke
 - **Resume continues from the next file.** No state is rebuilt; `run_copy` simply un-blocks on the threading.Event and proceeds to the next entry in its iteration order.
 - **Cancel transitions to `CANCELLING`** which `run_copy` checks via `controller.should_cancel()` after each `copy_one` (and inside `wait_if_paused`). On cancel:
   - `recycle_partial=False` (default): copies completed so far stay; `run_copy` returns `CopyReport.status = CANCELLED`; no recycling.
-  - `recycle_partial=True`: every successfully-copied file from the current session is moved to recycle (via `recycle_file(reason="CANCELLED_RECYCLE_PARTIAL")`); report records the recycled set; one `copy_aborted` activity event with `details.recycled_count = N`. A file that cannot be moved stays at the destination, stays in `succeeded`, and becomes a report warning (mame-curator-1230). So does a file whose copy overwrote a file of the same name already at the destination (one not skipped as current): that file is already gone, and the old playlist may name it (mame-curator-1285).
+  - `recycle_partial=True`: every successfully-copied file from the current session is moved to recycle (via `recycle_file(reason="CANCELLED_RECYCLE_PARTIAL")`); report records the recycled set; one `copy_aborted` activity event with `details.recycled_count = N`. A file that cannot be moved stays at the destination, stays in `succeeded`, and becomes a report warning (mame-curator-1230). So does a file whose copy overwrote a file of the same name already at the destination (one not skipped as current): that file is already gone, and the old playlist may name it (mame-curator-1285). When the recycle bin is on another drive with too little free space for all of them, none is moved and the report warns.
 - **How the run ends is decided once, by reading the cancel after the last file** (mame-curator-1274). A cancel after that point does not stop the run. A run not cancelled writes its playlist first and recycles old files after, so a failed write leaves the old playlist naming files still there. A cancelled run writes no playlist and moves no old file, so its report's `overwritten` is empty.
 - **No mid-file cancellation** — design constraint. A `KeyboardInterrupt` mid-`copy_one` is the only way to stop in-flight; the `.tmp` is cleaned up but the rest of the session is left in whatever state it reached.
 - **Threading discipline** — `CopyController` is thread-safe via the `threading.Event`. Concurrent `pause()` and `resume()` calls collapse to "last call wins" by design. `cancel()` is sticky — it cannot be undone (a sticky `_cancel_flag: bool` set once and never cleared). So is its recycle request: a later `cancel()` without `recycle_partial` does not turn it off (mame-curator-1274).
@@ -340,7 +346,7 @@ class ActivityEvent(BaseModel):
 
 | Variant | When emitted | `details` shape |
 |---|---|---|
-| `copy_started` | `run_copy` enters | `CopyStartedDetails(plan_summary: PlanSummary, conflict_strategy: ConflictStrategy)` |
+| `copy_started` | `run_copy` enters; a dry run logs neither its start nor its end | `CopyStartedDetails(plan_summary: PlanSummary, conflict_strategy: ConflictStrategy)` |
 | `copy_finished` | `run_copy` returns successfully | `CopyFinishedDetails(report_summary: ReportSummary)` |
 | `copy_aborted` | `run_copy` cancelled or failed, or an unexpected exception stopped it (`reason="ERROR"`, summary `copy stopped because of an error: <first line>`) | `CopyAbortedDetails(reason: str, recycled_count: int)` |
 | `override_set` | `filter/` Phase C applies an override (emitted by Phase 2; included here so the schema is unified) | `OverrideSetDetails(parent: str, winner: str)` |
@@ -360,7 +366,7 @@ def append_activity(event: ActivityEvent, log_path: Path = Path("data/activity.j
     """Append one event line. Atomic at the per-line level via O_APPEND + single os.write."""
 ```
 
-Implementation (FP20-B + FP25-B): bypass Python's `BufferedWriter` (8 KiB default buffer would split logical writes > 4 KiB into multiple syscalls and break the POSIX claim for large events). Use `os.open(log_path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)` + an `os.write(fd, line_bytes)` loop that retries on short writes. POSIX guarantees a single `write()` syscall on an `O_APPEND` fd is atomic regardless of size on local filesystems, so concurrent appenders never interleave bytes — even when a `copy_started` event with a long `plan_summary` exceeds the legacy `PIPE_BUF` (4 KiB Linux) limit. Local kernels under CPython virtually never short-write a regular file (CPython auto-retries on EINTR and the page cache absorbs the full buffer in one go); the loop is defensive against the spec-permitted edge case so a user edit never lands as a truncated, unparsable JSON line. **Atomicity + best-effort durability:** after the write loop completes, an `os.fsync` is issued and any resulting `OSError` is suppressed because tmpfs and some networked/container filesystems reject fsync. Power-cut durability is defense-in-depth, not a hard contract — a power loss between the page-cache write and the disk flush may still lose the most recent record(s). **Typed errors:** `os.open`, `os.write`, and parent-`mkdir` failures wrap in `ActivityLogError` (a `CopyError` subclass) so the CLI/API boundary still catches them — see § Errors below for the full enumeration.
+Implementation (FP20-B + FP25-B): bypass Python's `BufferedWriter` (8 KiB default buffer would split logical writes > 4 KiB into multiple syscalls and break the POSIX claim for large events). Use `os.open(log_path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)` + an `os.write(fd, line_bytes)` loop that retries on short writes. POSIX guarantees a single `write()` syscall on an `O_APPEND` fd is atomic regardless of size on local filesystems, so concurrent appenders never interleave bytes — even when a `copy_started` event with a long `plan_summary` exceeds the legacy `PIPE_BUF` (4 KiB Linux) limit. Local kernels under CPython virtually never short-write a regular file (CPython auto-retries on EINTR and the page cache absorbs the full buffer in one go); the loop is defensive against the spec-permitted edge case so a user edit never lands as a truncated, unparsable JSON line. Windows appends by a seek and then a write, so a process-wide lock lets one thread write at a time; two processes appending at once are not covered there. **Atomicity + best-effort durability:** after the write loop completes, an `os.fsync` is issued and any resulting `OSError` is suppressed because tmpfs and some networked/container filesystems reject fsync. Power-cut durability is defense-in-depth, not a hard contract — a power loss between the page-cache write and the disk flush may still lose the most recent record(s). **Typed errors:** `os.open`, `os.write`, and parent-`mkdir` failures wrap in `ActivityLogError` (a `CopyError` subclass) so the CLI/API boundary still catches them — see § Errors below for the full enumeration.
 
 Reader (for the future Activity API in Phase 4):
 
@@ -371,7 +377,7 @@ def read_activity(log_path: Path = Path("data/activity.jsonl")) -> Iterator[Acti
 
 ## CopyReport
 
-Returned from `run_copy(plan, controller=None) -> CopyReport`; in-memory only (persistence is Phase 4 scope — the API will own session-history endpoints).
+Returned from `run_copy`. This module keeps no copy of it on disk; the API stores finished reports (`api/spec.md`).
 
 ```python
 class CopyOutcomeStatus(StrEnum):
@@ -413,7 +419,7 @@ class CopyReport(BaseModel):
     bios_included: tuple[str, ...]                    # transitive BIOS set (sorted)
     chd_missing: tuple[str, ...]                      # winners flagged CHD-required by parser; copied but unplayable
     bytes_copied: int
-    warnings: tuple[str, ...]                         # BIOSResolutionWarnings + preflight non-fatals + override warnings
+    warnings: tuple[str, ...]                         # BIOS names the listxml lacks, files that could not be recycled or replaced, an unwritten activity entry
 ```
 
 **Completeness invariant** (testable per `test_copy_report_completeness`): every entry of `plan.winners | bios_set` appears in exactly one of `succeeded`, `skipped`, or `failed`. The lists are disjoint and their union covers the plan. Two exceptions: an `ERROR` report lists only the files finished before the crash, and a cancelled report (`CANCELLED`, `CANCELLED_PLAYLIST_CONFLICT`) only the files reached, less those a `recycle_partial` cancel moved, which are in `recycled`.
@@ -446,7 +452,7 @@ class CopyPlan(BaseModel):
 
 **A short name is one plain file name.** Empty, `.`, `..`, or one holding `/`, `\`, `:` or NUL could reach outside `source_dir` or `dest_dir`, so `copy/paths.py` refuses it where a zip path is built. It also refuses `*?"<>|` and the Windows device names (`con`, `prn`, `aux`, `nul`, `conin$`, `conout$`, `com0`–`com9`, `lpt0`–`lpt9` and `com`/`lpt` with a superscript 1 to 3, in any case, and also with an extension or trailing spaces, such as `con.x`), which Windows cannot hold as file names; no MAME 0.287 machine has one (mame-curator-1225). `run_copy` reports such a winner or BIOS as `FAILED`, naming the folders rather than a path, and goes on. A `replaces` that fails the check recycles nothing and adds a warning. `preflight` counts such a winner as `missing_source` and leaves it out of the size total. The names come from a DAT, a listxml or a saved filter report, so this holds for the CLI and the API alike.
 
-**Multiple winners targeting the same `replaces` is undefined.** The runner records one `OverwriteRecord` per decision (so duplicates surface in the report), but only the first `recycle_file` call moves the file; subsequent calls find the source missing. The caller-responsibility contract (§ "Playlist conflict resolution") requires each `replaces` short to be unique within `append_decisions`.
+**Multiple winners targeting the same `replaces` is undefined.** The runner records one `OverwriteRecord` per decision (so duplicates surface in the report), and the old file is moved once. A caller must keep each `replaces` unique within `append_decisions`.
 
 A `CopyPlan` is constructed by the CLI from parsed config + a `FilterResult`, or by the API from a request body. `run_copy` validates the plan via `preflight()` before doing any work.
 
@@ -454,9 +460,9 @@ A `CopyPlan` is constructed by the CLI from parsed config + a `FilterResult`, or
 
 `CopyError(Exception)` base. Subclasses:
 
-- `PlaylistError` — `append_decisions` missing for a conflicting winner; existing playlist file is corrupt JSON; write failure.
+- `PlaylistError` — the existing playlist is missing, unreadable or not a playlist; write failure.
 - `RecycleError` — recycle move failed (filesystem readonly, permission denied), or the manifest write failed and the rollback was attempted (FP25-C).
-- `CopyExecutionError` — wrapped `OSError` from `copy_one` that escaped retry (currently no retry; surfaces directly).
+- `CopyExecutionError` — an `OSError` from `copy_one`, naming the file that failed (§ Atomic copy primitive, step 5).
 - `UnsafeShortNameError` — a name that is not one plain file name (§ CopyPlan). `run_copy` turns it into a `FAILED` outcome or a warning.
 - `ActivityLogError` — `os.open` / `os.write` / parent-`mkdir` failure inside `append_activity` (FP25-B + FP26-B). Wraps the originating `OSError` via `__cause__`.
 
@@ -480,9 +486,9 @@ The CLI catches `CopyError` at the boundary and exits 1 with `error: ...` to std
 
 | Flag | Semantics |
 |---|---|
-| `--dry-run` | Run preflight + BIOS resolution + conflict detection. Print a copy plan summary. **No writes.** |
+| `--dry-run` | Run preflight + BIOS resolution. Print a copy plan summary. **No writes**, the activity log included. |
 | `--apply` | Run the full copy. |
-| `--purge-recycle` | Delete recycle entries older than 30 days (`purge_recycle`'s defaults), print what was freed, and exit 0 without copying; 1 when the purge raised `OSError`. It takes none of the flags below. Being its own mode, it cannot be combined with `--dry-run`, which would otherwise read as a preview and still delete (mame-curator-1227). |
+| `--purge-recycle` | Delete recycle entries older than 30 days from the data folder, `./data` or that of `--config` (`cli/spec.md`), print that folder and what was freed, and exit 0 without copying; 1 when the purge raised `OSError` or `--config` names no file. It takes none of the flags below but `--config`. Being its own mode, it cannot be combined with `--dry-run`, which would otherwise read as a preview and still delete (mame-curator-1227). |
 
 Exit codes (`--dry-run` and `--apply`): 0 on `OK`, 130 on `CANCELLED`, 3 on `CANCELLED_PLAYLIST_CONFLICT`, 1 otherwise.
 
@@ -520,7 +526,7 @@ Dispatch via `set_defaults(func=_cmd_copy)` per `cli/spec.md`.
 - HTTP API exposure (Phase 4).
 - Media URL fetching (Phase 5).
 - CRC verification of source vs dest (post-v1 enhancement; size+mtime is sufficient for v1's idempotency contract).
-- Cross-filesystem optimisations (e.g. reflink/CoW). Stays as `shutil.copy2` everywhere; users on btrfs / APFS already benefit from copy-on-write at the syscall level.
+- Cross-filesystem optimisations (e.g. reflink/CoW). Every copy reads and writes the bytes.
 - Software-list routing (per-system folder splitting). Post-v1 — see design § 13.
 - Multi-user concurrency. Single-user local tool (design § 3 non-goal).
 - OS recycle bin integration (`send2trash`). Project-internal `data/recycle/` is the v1 surface; `send2trash` adds a cross-platform wheel without buying anything the design § 6.4 retention rule needs.

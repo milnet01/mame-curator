@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import os
 import sys
+import time
 from pathlib import Path
 
 import httpx
@@ -52,6 +54,37 @@ def test_verified_download_lands_executable(tmp_path: Path) -> None:
     if sys.platform != "win32":  # Windows has no execute bit; an AppImage runs on Linux
         assert dest.stat().st_mode & 0o111
     assert sorted(p.name for p in tmp_path.iterdir()) == [NAME]
+
+
+def test_a_digest_in_capitals_is_the_same_digest(tmp_path: Path) -> None:
+    """mame-curator-1291 07.6 — as `download()` compares one."""
+    release = _release(hashlib.sha256(BODY).hexdigest().upper())
+    assert _run(release, tmp_path) == tmp_path / NAME
+
+
+def test_another_versions_killed_download_is_removed_a_day_later(tmp_path: Path) -> None:
+    """mame-curator-1291 07.1 — each release has another name, so none reuses a leftover."""
+    leftover = "MAME_Curator-1.3.0-x86_64.AppImage.partial.0123456789abcdef.tmp"
+    old = [
+        leftover,
+        "MAME_Curator-1.3.0-x86_64.AppImage",
+        "MAME_Curator-1.3.0-x86_64.AppImage.partial.notes.tmp",
+        "Other-1.3.0.partial.0123456789abcdef.tmp",
+    ]
+    in_use = "MAME_Curator-1.3.0-x86_64.AppImage.partial.fedcba9876543210.tmp"
+    folder = "MAME_Curator-1.2.0-x86_64.AppImage.partial.0123456789abcdef.tmp"
+    (tmp_path / folder).mkdir()
+    for name in [*old, in_use]:
+        (tmp_path / name).write_bytes(b"half")
+    two_days_ago = time.time() - 48 * 3600
+    for name in [*old, folder]:
+        os.utime(tmp_path / name, (two_days_ago, two_days_ago))
+
+    _run(_release(hashlib.sha256(BODY).hexdigest()), tmp_path)
+
+    kept = [*old, in_use, folder, NAME]
+    kept.remove(leftover)
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(kept)
 
 
 @pytest.mark.parametrize(

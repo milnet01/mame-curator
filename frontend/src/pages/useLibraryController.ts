@@ -19,7 +19,6 @@ import {
 import { useConfig, useConfigPatch } from "@/hooks/useConfig";
 import { useSessions, useSessionUpsert } from "@/hooks/useSessions";
 import { useSetupCheck } from "@/hooks/useSetupCheck";
-import { toastApiError } from "@/lib/apiErrorToast";
 import { sessionYearRange } from "@/lib/yearRange";
 import { strings } from "@/strings";
 import type { GameCard, LayoutName, Session } from "@/api/types";
@@ -139,20 +138,16 @@ export function useLibraryController(cart: UseCartResult) {
   // mame-curator-1156: a session saves what is on screen now. A session holds
   // years, genres, publishers and developers only, so a search, a letter and
   // the "only" switches are not saved.
-  const handleSaveSession = (name: string) => {
+  // Rejects when the save fails, and the dialog says why.
+  const handleSaveSession = async (name: string) => {
     const session: Session = {
       include_year_range: sessionYearRange(filters.yearRange),
       include_genres: filters.genre ? [filters.genre] : [],
       include_publishers: filters.publisher ? [filters.publisher] : [],
       include_developers: filters.developer ? [filters.developer] : [],
     };
-    upsertSession.mutate(
-      { name, session },
-      {
-        onSuccess: () => toast.success(strings.library.sessionSaved(name)),
-        onError: toastApiError,
-      },
-    );
+    await upsertSession.mutateAsync({ name, session });
+    toast.success(strings.library.sessionSaved(name));
   };
 
   return {
@@ -177,6 +172,7 @@ export function useLibraryController(cart: UseCartResult) {
     launch,
     setupCheck,
     layout,
+    query,
     cards,
     total,
     hasMore,

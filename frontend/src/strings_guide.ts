@@ -16,7 +16,10 @@ export const guideStrings = {
   loadFailed: "That could not be loaded.",
   size: (bytes: number) =>
     bytes >= 1024 ** 3
-      ? `${(bytes / 1024 ** 3).toFixed(1)} GB`
+      ? `${(bytes / 1024 ** 3).toLocaleString(undefined, {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1,
+        })} GB`
       : `${Math.ceil(bytes / 1024 ** 2).toLocaleString()} MB`,
   setup: {
     games: {

@@ -1,20 +1,15 @@
-import { useState } from "react";
 import { useSearchParams } from "react-router";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ConfirmationDialog } from "@/components/ConfirmationDialog";
 import { GuideAction } from "@/components/guide/GuideAction";
 import { AboutTab } from "@/components/settings/AboutTab";
 import { BackupTab } from "@/components/settings/BackupTab";
 import { FiltersTab } from "@/components/settings/FiltersTab";
 import { MediaTab } from "@/components/settings/MediaTab";
-import { PathField } from "@/components/settings/PathField";
-import { AllowedRootsList } from "@/components/settings/AllowedRootsList";
+import { PathsTab } from "@/components/settings/PathsTab";
 import { PickerTab } from "@/components/settings/PickerTab";
-import { PrefSelect } from "@/components/settings/PrefSelect";
-import { PrefSwitch } from "@/components/settings/PrefSwitch";
 import { SnapshotsTab } from "@/components/settings/SnapshotsTab";
-import { ThemeSection } from "@/components/settings/ThemeSection";
+import { UiTab } from "@/components/settings/UiTab";
 import {
   UpdatesTab,
   type UpdateActions,
@@ -28,24 +23,11 @@ import type {
   SetupCheck,
   Snapshot,
 } from "@/api/types";
-import {
-  CardsPerRowHintSchema,
-  CartClearOnCopySchema,
-  SortKeySchema,
-} from "@/api/types";
 import { YEAR_MAX, YEAR_MIN } from "@/lib/yearRange";
 
 type FilterCfg = AppConfigResponse["filters"];
 type UiCfg = AppConfigResponse["ui"];
 type UpdatesCfg = AppConfigResponse["updates"];
-type CardsPerRowHint = UiCfg["cards_per_row_hint"];
-type CardsPerRowKey = keyof typeof strings.settings.cardsPerRowOptions;
-
-// mame-curator-1251 (RR-09-9): each list is its schema's own.
-const DEFAULT_SORT_VALUES = SortKeySchema.options;
-const CARDS_PER_ROW_VALUES = CardsPerRowHintSchema.options.map((o) => o.value);
-const CART_CLEAR_VALUES = CartClearOnCopySchema.options;
-
 const SECTION_KEYS = [
   "paths",
   "filters",
@@ -166,10 +148,6 @@ export function SettingsPage({
     setSearchParams(params, { replace: false });
   };
 
-  // FP12 § H — DAT swap is destructive (replaces the whole library);
-  // hold the pending value here until the user confirms.
-  const [pendingDat, setPendingDat] = useState<string | null>(null);
-
   return (
     <section className="flex flex-col gap-4 p-4">
       <h1 className="text-2xl font-semibold">{strings.settings.pageTitle}</h1>
@@ -251,79 +229,11 @@ export function SettingsPage({
         </TabsList>
 
         <TabsContent value="paths" className="flex flex-col gap-3">
-          <PathField
-            id="paths-source-roms"
-            label={strings.settings.pathRowLabels.sourceRoms}
-            value={config.paths.source_roms}
-            onCommit={(next) => updatePaths("source_roms", next)}
+          <PathsTab
+            paths={config.paths}
+            onChange={updatePaths}
+            listxmlBuild={setupInfo?.listxml_build}
           />
-          <PathField
-            id="paths-dest-roms"
-            label={strings.settings.pathRowLabels.destination}
-            value={config.paths.dest_roms}
-            onCommit={(next) => updatePaths("dest_roms", next)}
-          />
-          <PathField
-            id="paths-source-dat"
-            label={strings.settings.pathRowLabels.dat}
-            value={config.paths.source_dat}
-            mode="file"
-            onCommit={setPendingDat}
-          />
-          <PathField
-            id="paths-retroarch-playlist"
-            label={strings.settings.pathRowLabels.retroarchPlaylist}
-            value={config.paths.retroarch_playlist}
-            mode="file"
-            onCommit={(next) => updatePaths("retroarch_playlist", next)}
-          />
-          {/* FP29 — Launch-button gate (FP22-B) reads
-              ``retroarch_configured = retroarch && retroarch_core``;
-              both fields are nullable on the backend, so blank input
-              round-trips to ``null`` rather than ``""``. */}
-          <PathField
-            id="paths-retroarch"
-            label={strings.settings.pathRowLabels.retroarchExecutable}
-            value={config.paths.retroarch}
-            mode="file"
-            optional
-            onCommit={(next) => updatePaths("retroarch", next)}
-          />
-          <PathField
-            id="paths-retroarch-core"
-            label={strings.settings.pathRowLabels.retroarchCore}
-            value={config.paths.retroarch_core}
-            mode="file"
-            optional
-            onCommit={(next) => updatePaths("retroarch_core", next)}
-          />
-          <PathField
-            id="paths-listxml"
-            label={strings.settings.pathRowLabels.listxml}
-            value={config.paths.listxml}
-            mode="file"
-            optional
-            onCommit={(next) => updatePaths("listxml", next)}
-          />
-          {setupInfo?.listxml_build && (
-            <p className="text-sm text-muted-foreground">
-              {strings.settings.listxmlBuild(setupInfo.listxml_build)}
-            </p>
-          )}
-          {pendingDat !== null && (
-            <ConfirmationDialog
-              open
-              onOpenChange={(o) => {
-                if (!o) setPendingDat(null);
-              }}
-              title={strings.settings.datSwapConfirmTitle}
-              description={strings.settings.datSwapConfirm}
-              actionLabel={strings.settings.datSwapActionLabel(pendingDat)}
-              destructive
-              onConfirm={() => updatePaths("source_dat", pendingDat)}
-            />
-          )}
-          <AllowedRootsList />
         </TabsContent>
 
         <TabsContent value="filters" className="flex flex-col gap-2">
@@ -340,51 +250,7 @@ export function SettingsPage({
         </TabsContent>
 
         <TabsContent value="ui" className="flex flex-col gap-2">
-          <ThemeSection />
-          <PrefSwitch
-            id="ui-show-alternatives"
-            label={strings.settings.uiLabels.show_alternatives_indicator}
-            checked={config.ui.show_alternatives_indicator}
-            onChange={(v) => updateUi("show_alternatives_indicator", v)}
-          />
-          <PrefSelect
-            id="ui-default-sort"
-            label={strings.settings.uiLabels.default_sort}
-            value={config.ui.default_sort}
-            options={DEFAULT_SORT_VALUES.map((v) => ({
-              value: v,
-              label: strings.settings.defaultSortOptions[v],
-            }))}
-            onChange={(v) => updateUi("default_sort", v)}
-          />
-          <PrefSelect
-            id="ui-cart-clear-on-copy"
-            label={strings.settings.uiLabels.cart_clear_on_copy}
-            value={config.ui.cart_clear_on_copy}
-            options={CART_CLEAR_VALUES.map((v) => ({
-              value: v,
-              label: strings.settings.uiLabels.cart_clear_on_copy_options[v],
-            }))}
-            onChange={(v) => updateUi("cart_clear_on_copy", v)}
-          />
-          <PrefSelect
-            id="ui-cards-per-row"
-            label={strings.settings.uiLabels.cards_per_row_hint}
-            value={String(config.ui.cards_per_row_hint) as CardsPerRowKey}
-            options={CARDS_PER_ROW_VALUES.map((v) => ({
-              value: String(v) as CardsPerRowKey,
-              label:
-                strings.settings.cardsPerRowOptions[
-                  String(v) as CardsPerRowKey
-                ],
-            }))}
-            onChange={(v) =>
-              updateUi(
-                "cards_per_row_hint",
-                v === "auto" ? "auto" : (Number(v) as CardsPerRowHint),
-              )
-            }
-          />
+          <UiTab ui={config.ui} onChange={updateUi} />
         </TabsContent>
 
         <TabsContent value="updates" className="flex flex-col gap-2">

@@ -86,7 +86,8 @@ smaller. The app remembers your choice in this browser.
 
 On the Library page, press `Tab` until a game has a coloured ring. Then:
 
-- Arrow keys — move between games. `Home` and `End` jump to the first and last.
+- Arrow keys — move between games. `Home` and `End` jump to the first and last,
+  with or without `Ctrl`.
 - `Enter` — open the game, to see its versions.
 - `R`, `S` or `?` — mark the game reviewed, skipped or needs decision. The same
   key again clears the mark.

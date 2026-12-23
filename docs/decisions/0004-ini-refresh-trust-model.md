@@ -86,15 +86,13 @@ convenience that the user explicitly opts into.
 **Negative:**
 
 - A compromised AntoPISA repo or a TLS-cert mis-issuance could
-  serve tampered INIs to a refresh-running user. Mitigation:
-  the user retains the wizard-installed baseline at
-  `data/inis/<sha256>.ini` (FP27 introduced per-file
-  immutability via content-addressed paths) until they
-  explicitly accept the refresh — a malicious update doesn't
-  silently overwrite the wizard's baseline.
+  serve tampered INIs to a refresh-running user, and nothing
+  detects it. The refresh in the app shows the changes before
+  it replaces a file, and keeps the replaced file in
+  `data/ini-snapshots/`. `mame-curator refresh-inis` replaces
+  the file in place and keeps no copy.
 - The split is non-obvious to a reader of `updates/ini.py`
-  alone; the missing `updates/spec.md` (called out as a
-  follow-up in FP28 § E1) makes it worse.
+  alone, and `updates/spec.md` does not state it.
 
 **Neutral:**
 
@@ -108,8 +106,8 @@ convenience that the user explicitly opts into.
 When the wizard package ships (post-v1.0.0, scheduled under
 P12 or a dedicated INI-trust feature pass):
 
-1. Author the missing `updates/spec.md` so the runtime contract
-   is documented next to its code.
+1. State the trust model in `updates/spec.md`, which already
+   documents the runtime contract next to its code.
 2. Publish a per-version sha256 manifest at a project-controlled
    location (matches design § 6.6's "pinned in the wizard for
    the targeted MAME version" wording).

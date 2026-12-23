@@ -62,4 +62,22 @@ describe("FeaturedTilesRow", () => {
     const active = screen.getByRole("button", { name: "Beat 'em Ups" });
     expect(active).toHaveAttribute("aria-pressed", "true");
   });
+
+  // mame-curator-1291 (12.8)
+  it("describes a tile by its description and count, once known", () => {
+    const row = (counts: Record<string, number>) => (
+      <FeaturedTilesRow
+        counts={counts}
+        activeTileId={null}
+        onTileSelect={() => {}}
+      />
+    );
+    const { rerender } = render(row({}));
+    const tile = screen.getByRole("button", { name: "Best of 1992" });
+    expect(tile).toHaveAccessibleDescription("Arcade titles released in 1992");
+    rerender(row({ "best-of-1992": 51 }));
+    expect(tile).toHaveAccessibleDescription(
+      "Arcade titles released in 1992 51 games",
+    );
+  });
 });

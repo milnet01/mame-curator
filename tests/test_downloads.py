@@ -174,6 +174,7 @@ async def test_download_checksum_mismatch_falls_through_to_mirror(
         "data:text/plain,hello",
         "javascript:alert(1)",
         "gopher://example.com/",
+        "http://[not-an-address/foo.ini",
     ],
 )
 async def test_download_rejects_non_http_scheme(tmp_path: Path, bad_url: str) -> None:

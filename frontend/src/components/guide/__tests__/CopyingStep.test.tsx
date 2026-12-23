@@ -74,6 +74,16 @@ describe("CopyingStep outcome", () => {
     expect(link(g.copying.seeWhich)).toBeVisible();
   });
 
+  it("lists what a finished copy reported, and how many more there are", () => {
+    renderStep({
+      state: "finished",
+      finishedStatus: "OK",
+      endWarnings: { warnings: ["not replacing 'sf2'"], warnings_total: 3 },
+    });
+    expect(screen.getByText("not replacing 'sf2'")).toBeVisible();
+    expect(screen.getByText(strings.copy.endWarningsMore(2))).toBeVisible();
+  });
+
   it("says so on a partial finish too", () => {
     renderStep({
       state: "finished",

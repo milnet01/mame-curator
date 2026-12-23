@@ -17,6 +17,68 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-23 Fixed — Copying is safer (mame-curator-1291)
+
+- **Copying again no longer resets your RetroArch playlist.** The core you chose for each game, the playlist's settings, and changes you make while a long copy runs are all kept, and so are entries the app does not understand. If your ROM folder has moved, an entry follows its game.
+
+- **One unreadable game file no longer stops the whole copy.** It is reported as failed and the rest are copied.
+
+- **Warnings from a copy are now shown** when it finishes or stops, in the Library and in the step-by-step guide.
+
+- **Undoing a copy or replacing a game no longer fills the app's own drive.** If the files do not fit in the recycle folder, they stay where they are and the app says so. A game that is part of the same copy is never recycled.
+
+- **Files left half-copied by a crash are removed** by a later copy, once they are a day old.
+
+- **If the page loses touch with a running copy, Pause and Stop come back by themselves,** and the cart is emptied when that copy succeeds.
+
+- Progress counts skipped and empty files, a slow browser no longer shows the wrong paused state, and a failed copy names the file that caused it.
+
+### 2026-12-23 Fixed — Settings, folders and backups (mame-curator-1291)
+
+- **If saving a setting, a choice or a backup fails part-way, your files stay as they were.** Two saves at the same moment each keep their own snapshot.
+
+- **A network drive that stops answering no longer freezes the app.** A drive that is slow to wake no longer locks you out of your own games folder.
+
+- **On Bazzite and similar systems the folder picker now lists your game drives,** and folders under `/srv`, `/opt` and `/usr/local` can be used.
+
+- **The folder picker refuses the whole disk and the system's own folders,** and an imported backup cannot open them either. It says when a folder is too big to show in full.
+
+- **Choosing a version no longer puts the same game in the cart twice.** Notes are saved when you close the panel with Esc, and a session's window stays open if saving it fails.
+
+- **A guide choice that could not be saved after you left the guide now tells you.**
+
+- A saved language that is no longer in the language list can be switched off. The "Check for INI updates on startup" switch is gone, because nothing used it.
+
+### 2026-12-23 Fixed — Easier with a keyboard, a screen reader or large text (mame-curator-1291)
+
+- **Keyboard focus stays where you were** after you remove or reorder something in Settings, and the picture list stays in place while it is read again.
+
+- **Long names on the Stats page are shown in full,** and the cart's buttons wrap instead of running off the screen.
+
+- **The update message and the "New session" hint stay until you close them.**
+
+- An empty Library offers Reset filters. The "handled" count covers every game your filters match. Ctrl+Home and Ctrl+End jump to the first and last game.
+
+- Screen readers now hear what the year handles, the Layout and Theme buttons, the featured tiles and each card's Add button are for.
+
+### 2026-12-23 Fixed — Pictures, downloads and starting up (mame-curator-1291, mame-curator-1295)
+
+- **Opening MAME Curator twice while it is still starting now waits until it is ready,** instead of showing "unable to connect". If the app has stopped, opening a page shows the app's own message, not the browser's error page.
+
+- **An artwork folder that cannot be read no longer breaks game cards,** and games are looked up again after you correct a rejected MobyGames key.
+
+- **A full disk stops a download at once.** What a stopped download leaves behind is cleaned up by a later one. An update that fails because git is too old names the version it needs.
+
+- `run.sh` explains what to do when Python does not run or uv cannot be downloaded, and accepts a `PORT` with leading zeros. `run.bat` works when your Windows folder name holds a `!`.
+
+- The Linux download is built with a fixed, checked version of its start-up program.
+
+- **On the command line:** `copy --config` uses the app's own recycle folder and activity log, and `copy` says which data folder it uses. `copy --dry-run` writes nothing to the log. `refresh-inis` and `setup --force` leave the settings alone while the app runs. `setup` saves full paths. Damaged input files give one clear line.
+
+### 2026-12-23 Changed — Damaged or unusual files are refused (mame-curator-1291)
+
+- **An `overrides.yaml`, `sessions.yaml` or `state.yaml` that uses YAML aliases (`*name`) is refused,** as is an INI file over 64 MiB. The app never writes either; this matters only if you edited a file by hand.
+
 ### 2026-12-23 Changed — The app starts when another program uses its address (mame-curator-1293)
 
 - **MAME Curator now opens even when another program, such as qBittorrent, already uses port 8080.** It takes the next free port, opens your browser there and says which address it uses. A port you name yourself is still used or refused, never swapped.

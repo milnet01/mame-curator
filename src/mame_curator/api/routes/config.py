@@ -3,15 +3,13 @@
 from __future__ import annotations
 
 import asyncio
-import os
-import shutil
-import sys
 from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import ValidationError
 
+from mame_curator.api.disk_check import check_paths
 from mame_curator.api.errors import (
     ConfigError,
     FieldError,
@@ -147,10 +145,8 @@ def _same_folder(config: AppConfig, previous: AppConfig) -> bool:
     new, old = config.paths, previous.paths
     if new.source_roms == old.source_roms and new.dest_roms == old.dest_roms:
         return False
-    try:
-        return new.source_roms.resolve() == new.dest_roms.resolve()
-    except OSError:
-        return False
+    source, dest = check_paths((new.source_roms, new.dest_roms))
+    return source is not None and dest is not None and source.path == dest.path
 
 
 def import_path_errors(config: AppConfig, previous: AppConfig) -> tuple[FieldError, ...]:
@@ -181,63 +177,36 @@ def _validate_paths(
     nul_errs = _nul_path_errors(config)
     if nul_errs:
         return nul_errs
-    errs: list[FieldError] = []
     p = config.paths
-    if not p.source_roms.exists():
-        errs.append(
-            FieldError(loc="paths.source_roms", msg="path does not exist", type="path_not_found")
-        )
-    if not setup_required and not p.source_dat.exists():
-        errs.append(
-            FieldError(loc="paths.source_dat", msg="path does not exist", type="path_not_found")
-        )
-    if not p.dest_roms.exists():
-        errs.append(
-            FieldError(loc="paths.dest_roms", msg="path does not exist", type="path_not_found")
-        )
-    if not p.retroarch_playlist.parent.exists():
-        errs.append(
-            FieldError(
-                loc="paths.retroarch_playlist",
-                msg="parent directory does not exist",
-                type="path_not_found",
-            )
-        )
+    gone = "path does not exist"
+    # (field, path, message, type); each must be there, and retroarch must run.
+    wanted: list[tuple[str, Path, str, str]] = [
+        ("source_roms", p.source_roms, gone, "path_not_found"),
+        ("dest_roms", p.dest_roms, gone, "path_not_found"),
+        (
+            "retroarch_playlist",
+            p.retroarch_playlist.parent,
+            "parent directory does not exist",
+            "path_not_found",
+        ),
+    ]
+    if not setup_required:
+        wanted.insert(1, ("source_dat", p.source_dat, gone, "path_not_found"))
     # FP28 C1: gates the launch-RetroArch path in games.launch_game — any PATCH
     # that lands a non-executable retroarch path here would otherwise hit
     # subprocess.run with a bad arg. retroarch_core is a shared library
     # (.so / .dll / .dylib) loaded via dlopen / LoadLibrary, so only
     # existence is checked.
     if p.retroarch is not None:
-        if sys.platform == "win32":
-            # Windows: os.X_OK semantics differ (.exe / .bat / .cmd are
-            # marked executable by extension, not POSIX mode bits).
-            # shutil.which performs the Windows-correct extension check.
-            if shutil.which(str(p.retroarch)) is None:
-                errs.append(
-                    FieldError(
-                        loc="paths.retroarch",
-                        msg="path is not an executable file",
-                        type="path_invalid",
-                    )
-                )
-        elif not (p.retroarch.is_file() and os.access(p.retroarch, os.X_OK)):
-            # is_file, not exists: a folder carries the execute bit too.
-            errs.append(
-                FieldError(
-                    loc="paths.retroarch",
-                    msg="path is not an executable file",
-                    type="path_invalid",
-                )
-            )
-    if p.retroarch_core is not None and not p.retroarch_core.exists():
-        errs.append(
-            FieldError(
-                loc="paths.retroarch_core",
-                msg="path does not exist",
-                type="path_invalid",
-            )
-        )
+        wanted.append(("retroarch", p.retroarch, "path is not an executable file", "path_invalid"))
+    if p.retroarch_core is not None:
+        wanted.append(("retroarch_core", p.retroarch_core, gone, "path_invalid"))
+    checks = check_paths(path for _name, path, _msg, _type in wanted)
+    errs = [
+        FieldError(loc=f"paths.{name}", msg=msg, type=error_type)
+        for (name, _path, msg, error_type), found in zip(wanted, checks, strict=True)
+        if found is None or not (found.is_program if name == "retroarch" else found.exists)
+    ]
     if not errs and _same_folder(config, previous):
         errs.append(FieldError(loc="paths.dest_roms", msg=_SAME_FOLDER_WORDS, type="same_folder"))
     return tuple(errs)
@@ -285,7 +254,9 @@ async def patch_config(
             # mame-curator-1225: folder access changes only through the folder
             # picker's grant and revoke, never a settings save.
             raise ConfigError("config validation failed", fields=(_GRANTS_NOT_PATCHABLE,))
-        path_errs = _validate_paths(new_config, world.config, setup_required=world.setup_required)
+        path_errs = await asyncio.to_thread(
+            _validate_paths, new_config, world.config, setup_required=world.setup_required
+        )
         if path_errs:
             raise ConfigError("config validation failed", fields=path_errs)
 
@@ -297,12 +268,12 @@ async def patch_config(
         if new_config == world.config and not world.setup_required:
             return _to_response(world.config, restart_required=_restart_required(request))
 
-        save_config(world, new_config)
-
+        # Built before the file is written, so a failure here changes nothing.
         rerun = filter_relevant_changed(world.config, new_config)
         new_world = await asyncio.to_thread(
             replace_world, base=world, config=new_config, rerun_filter=rerun
         )
+        save_config(world, new_config)
         # mame-curator-1145 §4.1: in setup mode ANY save retries the DAT,
         # deliberately not just a `source_dat` change: the likeliest recovery
         # leaves the path string unchanged (mame-curator-1095 § 4.2b).
@@ -349,18 +320,24 @@ async def restore_config_snapshot(
             # the answer to a snapshot from an older schema (mame-curator-1132).
             restore_snapshot(snapshots_dir, undo_id, targets)
             raise SnapshotUnusableError(f"snapshot {snap_id!r} not restored: {exc!r}") from exc
-        new_world = await asyncio.to_thread(
-            replace_world,
-            base=world,
-            config=new_config,
-            overrides=new_overrides,
-            sessions=new_sessions,
-            notes=new_notes,
-            review_state=new_review_state,
-            pictures=new_pictures,
-            themes=new_themes,
-            rerun_filter=True,
-        )
+        try:
+            new_world = await asyncio.to_thread(
+                replace_world,
+                base=world,
+                config=new_config,
+                overrides=new_overrides,
+                sessions=new_sessions,
+                notes=new_notes,
+                review_state=new_review_state,
+                pictures=new_pictures,
+                themes=new_themes,
+                rerun_filter=True,
+            )
+        except BaseException:
+            # The world is read from the restored files, so they come first;
+            # with no world, the files go back to what the running one holds.
+            restore_snapshot(snapshots_dir, undo_id, targets)
+            raise
         return await swap_in_and_reply(request, new_world)
 
 

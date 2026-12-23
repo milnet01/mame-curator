@@ -5,13 +5,18 @@ from __future__ import annotations
 import json
 import re
 from collections import deque
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query
 
-from mame_curator.api.errors import CopyReportCorruptError, JobNotFoundError
+from mame_curator.api.errors import (
+    ActivityUnreadableError,
+    CopyReportCorruptError,
+    JobNotFoundError,
+)
 from mame_curator.api.routes._deps import get_world
 from mame_curator.api.schemas import ActivityPage
 from mame_curator.api.schemas_copy import CopyName, CopyNames
@@ -37,39 +42,21 @@ def get_activity(
     log_path = world.data_dir / "activity.jsonl"
     since = _as_utc(since)
     until = _as_utc(until)
-    if not log_path.exists():
-        return ActivityPage(items=(), page=page, page_size=page_size, total=0)
 
     # FP27 B5: stream the file line by line and keep only the newest
     # `page * page_size` matches in a bounded deque, so a request's memory
     # is bounded by `page * page_size`, never by the size of the log.
     window = deque[dict[str, Any]](maxlen=page * page_size)
     total = 0
-    # errors="replace": one bad byte spoils its own line, not the whole page.
-    with log_path.open("r", encoding="utf-8", errors="replace") as fh:
-        for line in fh:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                obj = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if not isinstance(obj, dict):
-                continue
-            if event_type and obj.get("event_type") != event_type:
-                continue
-            if since is not None or until is not None:
-                ts_raw = obj.get("timestamp")
-                ts = _parse_ts(ts_raw)
-                if ts is None:
-                    continue
-                if since is not None and ts < since:
-                    continue
-                if until is not None and ts > until:
-                    continue
-            total += 1
-            window.append(obj)
+    try:
+        for entry in _entries(log_path):
+            if _wanted(entry, event_type, since, until):
+                total += 1
+                window.append(entry)
+    except FileNotFoundError:
+        pass  # Nothing has been logged yet: an empty page.
+    except OSError as exc:
+        raise ActivityUnreadableError(f"The activity log could not be read: {exc!r}") from exc
 
     # `window` holds the newest `page * page_size` matches in file order
     # (chronological). Reverse for newest-first, then slice to page N.
@@ -82,6 +69,32 @@ def get_activity(
         page_size=page_size,
         total=total,
     )
+
+
+def _entries(log_path: Path) -> Iterator[dict[str, Any]]:
+    """Each entry in the log, oldest first; a line that is not one is skipped."""
+    # errors="replace": one bad byte spoils its own line, not the whole page.
+    with log_path.open("r", encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            try:
+                obj = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(obj, dict):
+                yield obj
+
+
+def _wanted(
+    entry: dict[str, Any], event_type: str | None, since: datetime | None, until: datetime | None
+) -> bool:
+    if event_type and entry.get("event_type") != event_type:
+        return False
+    if since is None and until is None:
+        return True
+    ts = _parse_ts(entry.get("timestamp"))
+    if ts is None:
+        return False
+    return (since is None or ts >= since) and (until is None or ts <= until)
 
 
 def _as_utc(dt: datetime | None) -> datetime | None:

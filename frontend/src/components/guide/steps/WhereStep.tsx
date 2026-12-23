@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { GuideAction } from "../GuideAction";
 import { GuideStep } from "../GuideStep";
+import { useTellFailureIfLeft } from "../useTellFailureIfLeft";
 import { FsBrowser } from "@/components/settings/FsBrowser";
 import { useConfig, useConfigPatch } from "@/hooks/useConfig";
 import { apiErrorMessage } from "@/lib/apiErrorToast";
@@ -24,6 +25,7 @@ export function WhereStep({
   const config = useConfig();
   // quiet: this step says the outcome itself, so no toast repeats it.
   const patch = useConfigPatch({ quiet: true });
+  useTellFailureIfLeft(patch.isPending);
   const queryClient = useQueryClient();
   const [browseOpen, setBrowseOpen] = useState(false);
   const [focusKey, setFocusKey] = useState(0);

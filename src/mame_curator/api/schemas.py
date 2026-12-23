@@ -100,11 +100,12 @@ class MediaConfig(BaseModel):
     # the public service has no documented hard cap but is a hobby site,
     # so we cap ourselves at a courteous rate. Configurable so ops can
     # tune without a spec rev if upstream policy changes.
-    arcadedb_rate_limit_per_min: int = 30
+    # At least 1: `TokenBucket` refuses 0, and it is built at the next start.
+    arcadedb_rate_limit_per_min: int = Field(default=30, ge=1)
     # P10 chunk 6 — MobyGames lookup rate-limit knob. MobyGames documents
     # 360 req/hr for free accounts; 5 req/min (= 300/hr) leaves a 60%
     # margin. Configurable for users on a higher-tier key.
-    mobygames_rate_limit_per_min: int = 5
+    mobygames_rate_limit_per_min: int = Field(default=5, ge=1)
     # P10 chunk 7 — the fallback source order. First tried first; a source
     # not listed is disabled (no chain entry); an unknown name logs a
     # one-time WARNING and is skipped. Users reorder to change priority.
