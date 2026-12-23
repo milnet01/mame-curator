@@ -629,7 +629,11 @@ does unless its caller asks otherwise:
   bundle newly naming one folder for games and destination is `same_folder`
   (mame-curator-1177). The bundle's `fs` is ignored and the grants in force are
 kept: a restore never grants folder access (mame-curator-1225, user decision
-2026-11-11). A path that does not exist is not refused: a kept backup
+2026-11-11). The bundle's `paths.retroarch` and `paths.retroarch_core` are
+  ignored the same way and the ones in use are kept, unset included: the launch
+  route runs them, so a file never sets them (mame-curator-1297). The reply's
+  `paths` shows what is in force. Restoring a snapshot, the user's own earlier
+  file, does restore both. A path that does not exist is not refused: a kept backup
   may come from another machine, and setup mode or a later save reports it. If
   writing the files fails, the ones already written are put back from the
   snapshot taken first, and the error is raised.

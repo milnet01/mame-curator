@@ -65,6 +65,19 @@ Next it asks **Which languages can you read?** Choose one or more, then
 languages are left out. Games with no language listed are kept. You can
 change this under **Settings → Filters** too.
 
+## Backups
+
+**Settings → Backup** saves your settings and choices to one file, and reads
+such a file back. Reading one in replaces your settings, with two exceptions:
+
+- **The RetroArch program and core stay as they are.** The app runs them when
+  you launch a game, so a file never chooses them. On a new computer, set them
+  in **Settings → Paths**.
+- **Folder access stays as it is.** Allow a folder again in the folder picker.
+
+Restoring a snapshot is different: it is your own earlier settings, so it
+brings the RetroArch program and core back too.
+
 ## Text size
 
 The **Text size** box at the top of every page makes text larger or
