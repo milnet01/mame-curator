@@ -369,7 +369,7 @@ paths:
   retroarch_playlist: /mnt/Games/ROMS/mame/mame.lpl
 
 server:
-  port: 8080                # a busy port stops `serve`; it tries no other port
+  port: 8080                # if another program uses it, the next free one is used
   open_browser_on_start: true
 
 filters:
@@ -586,7 +586,7 @@ and `Enter`, are handled in
 | Copy paused mid-run | Holds at next file boundary; resume continues; cancel asks about partial keep/remove |
 | Copy aborted mid-run | Finish current file (atomic), stop cleanly, surface partial-run report |
 | Reference `.ini` download fails after retries | Wizard pauses; offers manual-download link with "I dropped it in `data/`" button |
-| Configured port 8080 in use | Auto-scan up to 8090 for a free port; if all busy, prompt user to specify or kill the offender |
+| Configured port 8080 in use | Use the first free port up to 8090 and say which; if all are busy, stop and say so. A port named with `--port` or `$PORT` is never swapped |
 | `uv sync` fails | `run.sh` shows the exact uv error + suggested fix; offers offline-wheel fallback if `wheels/` is present |
 | `overrides.yaml` references unknown short name | Warn in UI but don't crash; rule chain falls back to auto-pick for that group |
 | Existing playlist found at destination | Modal asks: append / overwrite / cancel (per §6.4) |

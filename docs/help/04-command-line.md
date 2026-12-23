@@ -33,5 +33,11 @@ can change it; the first one present wins:
 2. the `PORT` environment variable;
 3. `server.port` in `config.yaml`.
 
+When another program already uses the port from `config.yaml`, or 8080,
+the app takes the next free one, opens there and prints the address. It
+does not do this for a port you name with `--port` or `PORT`: it stops
+with a message instead. The text size is kept separately for each port, so
+you may have to choose it again.
+
 `PORT` must be a number from 1024 to 65535. An invalid value stops the
 app with a message saying so.

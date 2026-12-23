@@ -118,7 +118,8 @@ cd mame-curator
 ```
 
 The script installs what else it needs, then opens the app at
-<http://127.0.0.1:8080>. Run it again whenever you want the app.
+<http://127.0.0.1:8080>, or at the next free port if another program uses
+that one. Run it again whenever you want the app.
 
 A fresh copy may hold newer code than the latest release.
 [Command-line use](docs/help/04-command-line.md) covers the other commands.

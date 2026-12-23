@@ -297,6 +297,15 @@ A `$PORT` that is non-empty and does not satisfy (2) MUST exit **1** with `error
 
 A port that passes resolution but lies outside the OS socket range (`--port 99999`, `--port -1`, or a `server.port` of either) raises `OverflowError` from `socket.bind`, which is **not** an `OSError` subclass. `_cmd_serve` MUST catch it alongside `OSError` and report exit 1 (both catches live in its `_run_server` helper); letting it escape is the traceback § "Errors the CLI catches" forbids.
 
+**A taken port.** When the port came from (3) or (4) and another program holds it, `serve` uses the first free one of the next ten, and prints one line to stdout naming the taken port and the address it will open. When none of them is free it keeps the first port, so the bind fails and is reported as before.
+
+- **A `--port` or `$PORT` is never swapped:** the user named it. Nor is any port under `LWSM_MANAGED=1`, because LocalWebServerManager's Open button points at the port it knows.
+- **The check comes before the one-copy claim, the line after it.** A second launch finds the first copy's port taken, and still hands over silently (§ One copy per data folder), since the first copy's address is in `data/instance.url`.
+- **The check binds and lets go.** Another program can still take the port before uvicorn binds; that is the bind failure of exit-`1` path 8.
+- Only "in use" and "not permitted" count as taken. Any other failure, such as an unknown host, is left for the bind to report.
+
+**Test surface** (`tests/cli/test_mame_curator_1293_free_port.py`): each rule above against a real listening socket. `tests/cli/conftest.py` makes every other test in the folder see every port as free, so they pass on a machine where 8080 is taken.
+
 ### Host
 
 1. **`--host <addr>`**, else 2. **`server.host`**, else 3. **`127.0.0.1`** (`ServerConfig.host`'s default). **`--host` counts as present only when non-empty** — `--host ""` is treated as absent and falls through to (2), matching the current `args.host or "127.0.0.1"`. An empty bind host therefore reaches uvicorn only from `server.host: ""`, which is the one route by which § Browser's empty-string wildcard case arises. There is deliberately no `$HOST` layer: `$PORT` has an environment layer because process supervisors and PaaS runtimes set it by convention, and nothing sets `$HOST` the same way.

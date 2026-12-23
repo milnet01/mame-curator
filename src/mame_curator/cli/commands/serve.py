@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 from rich.console import Console
 from rich.markup import escape
 
+from mame_curator.cli.commands._free_port import free_port
 from mame_curator.cli.commands._single_instance import InstanceLock, running_url
 from mame_curator.cli.commands._text import shown_path
 from mame_curator.config_location import (
@@ -390,18 +391,27 @@ def _cmd_serve(args: argparse.Namespace) -> int:
         err_console.print(f"[red]error:[/red] {escape(str(exc))}")
         return 1
 
-    port = server.port if use_config_port else port_from_flag_or_env
+    wanted_port = server.port if use_config_port else port_from_flag_or_env
     host = args.host or server.host
+    managed = os.environ.get("LWSM_MANAGED") == "1"
+    # A port the user named, or one LocalWebServerManager's own Open button
+    # points at, is used or refused, never swapped.
+    port = free_port(host, wanted_port) if use_config_port and not managed else wanted_port
     skip_reason = _browser_skip_reason(
         enabled=server.open_browser_on_start,
         suppressed=args.no_open_browser,
-        managed=os.environ.get("LWSM_MANAGED") == "1",
+        managed=managed,
     )
 
     data_dir = data_dir_for(config_path)
     lock = InstanceLock(data_dir)
     if not lock.claim("" if port == 0 else _browser_address(host, port)[1]):
         return _hand_over(data_dir, config_path, skip_reason, err_console)
+    if port != wanted_port:
+        Console(soft_wrap=True).print(
+            f"Another program is using port {wanted_port}, so MAME Curator will open at "
+            f"{escape(_browser_address(host, port)[1])}"
+        )
     try:
         return _start(args, config_path, host, port, server, err_console)
     finally:

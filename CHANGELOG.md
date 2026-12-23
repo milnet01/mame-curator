@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-23 Changed — The app starts when another program uses its address (mame-curator-1293)
+
+- **MAME Curator now opens even when another program, such as qBittorrent, already uses port 8080.** It takes the next free port, opens your browser there and says which address it uses. A port you name yourself is still used or refused, never swapped.
+
 ### 2026-12-23 Added — Make, import and share your own themes (mame-curator-1292)
 
 - **You can now make your own colour theme, or import one somebody shared.** Under Settings → Interface, save a starter file, change its colours in a text editor and import it. You try the theme on first, and your earlier colours come back after 60 seconds unless you keep it. The app warns you about words that would be hard to read. Help → "Themes and your own colours" explains each step and each colour.
