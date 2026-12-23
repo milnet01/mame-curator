@@ -17,6 +17,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-23
+
+**Theme:** Guided from start to finish.
+
+### 2026-12-23 Fixed — 1.5.0 reaches you as 1.5.1
+
+The v1.5.0 tag was pushed but its release was never published: the
+Linux AppImage build stopped because a packaging tool, appimagetool,
+changed upstream. The build now uses a numbered release of that tool.
+This release carries every change listed under 1.5.0 in
+[CHANGELOG.md](https://github.com/milnet01/mame-curator/blob/main/CHANGELOG.md#150---2026-12-23):
+first-time setup in your browser, a step-by-step guide to a finished
+copy, larger text, a simpler Library, and packages updated to close
+known security holes.
+
 ## [1.5.0] - 2026-12-23
 
 **Theme:** Guided from start to finish.
