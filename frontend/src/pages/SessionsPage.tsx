@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { shownGenres } from "@/lib/gameTypes";
 import { strings } from "@/strings";
 import type { Session } from "@/api/types";
 
@@ -19,7 +20,7 @@ function metaLine(session: Session): string {
     : null;
   return [
     session.include_genres.length
-      ? `${labels.genres}: ${session.include_genres.join(", ")}`
+      ? `${labels.genres}: ${shownGenres(session.include_genres).join(", ")}`
       : null,
     session.include_publishers.length
       ? `${labels.publishers}: ${session.include_publishers.join(", ")}`

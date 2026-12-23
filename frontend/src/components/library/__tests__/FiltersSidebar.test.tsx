@@ -13,6 +13,28 @@ import { strings } from "@/strings";
 // the same time.
 
 describe("FiltersSidebar", () => {
+  // mame-curator-1294: the guide's main types are not in the facet list.
+  it("shows a genre that is not one of the listed ones", () => {
+    render(
+      <FiltersSidebar
+        value={{ ...baseFiltersValue, genre: "Shooter" }}
+        onChange={() => {}}
+        onSaveSession={() => {}}
+        facets={{
+          genres: ["Shooter / Gun"],
+          publishers: [],
+          developers: [],
+          letters: [],
+        }}
+      />,
+    );
+    expect(
+      screen.getByRole("combobox", {
+        name: strings.library.filters.genreLabel,
+      }),
+    ).toHaveTextContent("Shooter");
+  });
+
   it("renders Switch (not Checkbox) for every binary preference", () => {
     render(
       <FiltersSidebar

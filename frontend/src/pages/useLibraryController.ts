@@ -19,6 +19,7 @@ import {
 import { useConfig, useConfigPatch } from "@/hooks/useConfig";
 import { useSessions, useSessionUpsert } from "@/hooks/useSessions";
 import { useSetupCheck } from "@/hooks/useSetupCheck";
+import { sessionGenres } from "@/lib/gameTypes";
 import { sessionYearRange } from "@/lib/yearRange";
 import { strings } from "@/strings";
 import type { GameCard, LayoutName, Session } from "@/api/types";
@@ -142,7 +143,7 @@ export function useLibraryController(cart: UseCartResult) {
   const handleSaveSession = async (name: string) => {
     const session: Session = {
       include_year_range: sessionYearRange(filters.yearRange),
-      include_genres: filters.genre ? [filters.genre] : [],
+      include_genres: sessionGenres(filters.genre),
       include_publishers: filters.publisher ? [filters.publisher] : [],
       include_developers: filters.developer ? [filters.developer] : [],
     };

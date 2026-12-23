@@ -41,6 +41,15 @@ describe("ListxmlBanner", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  // mame-curator-1294: moved after start-up, so its data is still in use.
+  it("does not render when the file is gone but its data is loaded", () => {
+    const { container } = renderBanner({
+      exists: false,
+      cloneofMapSize: 27604,
+    });
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("renders empty-parse body when exists=true and cloneofMapSize=0", () => {
     renderBanner({ exists: true, cloneofMapSize: 0 });
     expect(

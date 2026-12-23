@@ -186,10 +186,12 @@ export function LibraryPage({
             />
           </>
         )}
-        <ListxmlBanner
-          exists={setupCheck.data?.reference_files.listxml.exists}
-          cloneofMapSize={setupCheck.data?.cloneof_map_size}
-        />
+        {!setupCheck.data?.setup_required && (
+          <ListxmlBanner
+            exists={setupCheck.data?.reference_files.listxml.exists}
+            cloneofMapSize={setupCheck.data?.cloneof_map_size}
+          />
+        )}
         <ErrorBoundary>
           <LibraryGamesState games={games}>
             <LibraryGrid
@@ -206,6 +208,7 @@ export function LibraryPage({
               onLoadMore={loadMore}
               // Simple view's bar has its own Clear filters.
               onResetFilters={filtersOn && !simple ? resetFilters : undefined}
+              setupRequired={setupCheck.data?.setup_required}
               reviewState={reviewState.data}
               // mame-curator-1156: simple view hides the walkthrough
               // switch, so it does not leave walkthrough on behind it.

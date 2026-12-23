@@ -158,7 +158,7 @@ def list_games(
             and q_lower not in short.lower()
         ):
             return False
-        if genre is not None and world.ctx.category.get(short, "") != genre:
+        if genre is not None and not _is_genre(world.ctx.category.get(short, ""), genre):
             return False
         if publisher is not None and (m.publisher or "") != publisher:
             return False
@@ -215,6 +215,11 @@ def list_games(
         total=total,
         total_bytes=total_bytes,
     )
+
+
+def _is_genre(category: str, genre: str) -> bool:
+    """``category`` is ``genre``, or a kind of it: "Shooter" has "Shooter / Gun"."""
+    return category == genre or category.startswith(f"{genre} / ")
 
 
 @router.get("/api/library/facets", response_model=LibraryFacets)

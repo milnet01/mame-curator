@@ -71,12 +71,12 @@ export const setupCheckFixture = {
     },
   },
   reference_files: {
-    catver: { path: "", exists: false },
-    languages: { path: "", exists: false },
-    bestgames: { path: "", exists: false },
-    mature: { path: "", exists: false },
-    series: { path: "", exists: false },
-    listxml: { path: "", exists: false },
+    catver: { path: "", exists: false, loaded: false },
+    languages: { path: "", exists: false, loaded: false },
+    bestgames: { path: "", exists: false, loaded: false },
+    mature: { path: "", exists: false, loaded: false },
+    series: { path: "", exists: false, loaded: false },
+    listxml: { path: "", exists: false, loaded: false },
   },
   cloneof_map_size: 0,
   listxml_build: null,
@@ -144,9 +144,9 @@ export function hangingGet(url: string) {
 
 export function renderLibraryPageTree(
   ui: ReactElement,
-  options?: RenderOptions & { initialPath?: string },
+  options?: RenderOptions & { initialPath?: string; initialState?: unknown },
 ) {
-  const { initialPath = "/", ...rtlOptions } = options ?? {};
+  const { initialPath = "/", initialState, ...rtlOptions } = options ?? {};
   // mame-curator-1144: simple is the default view; these tests are of today's
   // full page unless a test has chosen a view itself.
   if (localStorage.getItem(LIBRARY_VIEW_KEY) === null) {
@@ -155,7 +155,11 @@ export function renderLibraryPageTree(
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return rtlRender(
     <QueryClientProvider client={qc}>
-      <MemoryRouter initialEntries={[initialPath]}>{ui}</MemoryRouter>
+      <MemoryRouter
+        initialEntries={[{ pathname: initialPath, state: initialState }]}
+      >
+        {ui}
+      </MemoryRouter>
     </QueryClientProvider>,
     rtlOptions,
   );

@@ -45,6 +45,7 @@ import {
   makeGameCard,
   makeGamesPage,
   renderLibraryPageTree,
+  setupCheckFixture,
 } from "./_libraryPageFixtures";
 
 // jsdom returns 0 for layout sizes; LibraryGrid's virtualizer needs a
@@ -198,6 +199,27 @@ describe("LibraryPage — pending-query empty states", () => {
       screen.queryByText(strings.library.emptyTitle),
       "empty-state title rendered while /api/games is still pending — cards defaulted to [] before the query settled",
     ).not.toBeInTheDocument();
+  });
+
+  it("mame-curator-1294: says setup is not finished, not that filters hide the games", async () => {
+    server.use(
+      http.get("/api/setup/check", () =>
+        HttpResponse.json({ ...setupCheckFixture, setup_required: true }),
+      ),
+      http.get("/api/games", () => HttpResponse.json(makeGamesPage([]))),
+      ...libraryPageBaseHandlers(),
+    );
+    renderPage();
+
+    expect(
+      await screen.findByText(strings.library.setupTitle),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: strings.library.finishSetup }),
+    ).toHaveAttribute("href", "/start");
+    expect(screen.queryByText(strings.library.emptyTitle)).toBeNull();
+    // One thing to do at a time: the listxml comes after the game list.
+    expect(screen.queryByText(strings.library.listxmlMissing.title)).toBeNull();
   });
 
   it('mame-curator-1100: does not show "0 versions in this family" while the alternatives query is pending', async () => {

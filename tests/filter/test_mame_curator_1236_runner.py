@@ -41,6 +41,12 @@ def test_session_genre_matches_the_whole_category() -> None:
     assert _visible("Shooter*") == ("xevious",)
 
 
+def test_the_pattern_the_library_saves_beside_a_main_type_finds_its_kinds() -> None:
+    """mame-curator-1294: "Shooter" is saved as "Shooter" and "Shooter / *"."""
+    assert _visible("Shooter / *") == ("xevious",)
+    assert _visible("Shooter") == ()
+
+
 def test_session_genre_does_not_match_the_short_genre_alone() -> None:
     assert _visible("Flying Vertical") == ()
 

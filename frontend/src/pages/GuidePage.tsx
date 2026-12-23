@@ -7,10 +7,8 @@ import { useEffect, useMemo, useState } from "react";
 import { GuideStep } from "@/components/guide/GuideStep";
 import { CheckStep } from "@/components/guide/steps/CheckStep";
 import { CompilationsStep } from "@/components/guide/steps/CompilationsStep";
-import {
-  ChooseGroupStep,
-  ChooseTypeStep,
-} from "@/components/guide/steps/ChooseGroupStep";
+import { ChooseGroupStep } from "@/components/guide/steps/ChooseGroupStep";
+import { ChooseTypeStep } from "@/components/guide/steps/ChooseTypeStep";
 import { CopyingStep } from "@/components/guide/steps/CopyingStep";
 import { LanguagesStep } from "@/components/guide/steps/LanguagesStep";
 import { SetupWizard } from "@/components/guide/steps/SetupWizard";

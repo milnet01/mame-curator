@@ -6,8 +6,8 @@ import {
   useSyncExternalStore,
 } from "react";
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
-import { Button } from "@/components/ui/button";
 import { GameCard } from "./GameCard";
+import { LibraryEmpty } from "./LibraryEmpty";
 import { useLibraryGridKeys } from "./useLibraryGridKeys";
 import { strings } from "@/strings";
 import { cn } from "@/lib/utils";
@@ -53,6 +53,8 @@ interface LibraryGridProps {
   onLoadMore?: () => void;
   /** Set while filters are on: an empty grid then offers to reset them. */
   onResetFilters?: () => void;
+  /** No game list has loaded, so an empty grid points to setup instead. */
+  setupRequired?: boolean;
 }
 
 /** Rows short of the end at which the next page starts to load. */
@@ -104,6 +106,7 @@ export function LibraryGrid({
   hasMore = false,
   onLoadMore,
   onResetFilters,
+  setupRequired,
 }: LibraryGridProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const columns = resolveColumns(layout, cardsPerRowHint);
@@ -233,17 +236,11 @@ export function LibraryGrid({
         data-layout={layout}
         className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center"
       >
-        <p ref={emptyRef} tabIndex={-1} className="text-lg font-medium">
-          {strings.library.emptyTitle}
-        </p>
-        <p className="max-w-md text-sm text-muted-foreground">
-          {strings.library.emptyHint}
-        </p>
-        {onResetFilters && (
-          <Button variant="outline" onClick={onResetFilters}>
-            {strings.library.resetFilters}
-          </Button>
-        )}
+        <LibraryEmpty
+          titleRef={emptyRef}
+          setupRequired={setupRequired}
+          onResetFilters={onResetFilters}
+        />
       </div>
     );
   }

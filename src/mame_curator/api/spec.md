@@ -82,7 +82,10 @@ readable at startup.
   exception still propagates — the catch names classes for that reason
   (mame-curator-1095 § 4.2, INV-7 / INV-8). `GET /api/setup/check` reports
   the flag as `SetupCheck.setup_required`, the page's signal that an empty
-  library is setup rather than a filter result.
+  library is setup rather than a filter result. Each of its `reference_files`
+  has `exists` and `loaded`. `loaded` says whether the app holds the file's
+  data, so it is false for a file that could not be read, and true for one
+  moved after it was read (mame-curator-1294).
   A `paths.listxml` that raises `ListxmlError` (missing or will not parse) is
   **skipped** with a WARNING naming the path: the world builds with empty
   `cloneof_map`, `bios_chain` and `chd_required`, as if none were set, so a
@@ -291,6 +294,11 @@ Routers are aggregated in `routes/__init__.py` and mounted by `create_app`.
 | GET | `/api/media/sources` | `SourceReadiness` | |
 | PUT | `/api/media/sources/{name}/secret` | `204 No Content` | |
 
+`GET /api/games?genre=` takes a whole catver category (`Shooter / Gun`), or a
+main type alone (`Shooter`), which also finds every kind of it. The Library
+saves a main type to a session as two patterns, `Shooter` and `Shooter / *`,
+so the session keeps the same games (mame-curator-1294).
+
 A note is saved only up to `NOTE_MAX_CHARS` (`api/schemas_games.py`). One
 hand-edited past it is returned cut to that length, with a WARNING, and the
 file keeps the whole note until the user saves that game's note
@@ -402,7 +410,10 @@ later choice replies with no warnings.
 - **`job_finished` and `job_aborted` carry the report's warnings**:
   `warnings`, the first 20 as sentences, and `warnings_total`, how many there
   are. A game missing from the listxml is in neither, because the stream has
-  already sent its `bios_warning`.
+  already sent a `bios_warning` for it.
+- **One `bios_warning` for each kind of problem** (mame-curator-1294):
+  `{name, kind, count}`, the first game's name and how many games have it.
+  With no listxml that is every game copied. The saved report names them all.
 - **`GET /api/copy/current`** answers the in-flight job's `JobStatus`, its
   `state` the controller's as in a `pause` reply, or `null` when no copy is in
   flight (mame-curator-1158). The Library and the guide read it on opening to

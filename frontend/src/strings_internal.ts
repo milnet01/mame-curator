@@ -123,6 +123,11 @@ export const strings = {
     emptyHint:
       "Try a different search, or clear your filters to see your full library.",
     resetFilters: "Reset filters",
+    /** mame-curator-1294 — the empty Library while no game list has loaded. */
+    setupTitle: "Setup is not finished",
+    setupHint:
+      "MAME Curator has not read a game list yet, so there are no games to show.",
+    finishSetup: "Finish setup",
     /** FP20-I — inline error panel when the games query fails. */
     loadFailedTitle: "Could not load the game library",
     loadFailedHint:
@@ -704,8 +709,8 @@ export const strings = {
         missing: readonly string[],
       ) =>
         missing.length === 0
-          ? `Reference INIs: ${present} / ${required} present.`
-          : `Reference INIs: ${present} / ${required} present. Missing: ${missing.join(", ")}. Run \`uv run mame-curator refresh-inis --dest data/ini\` to download.`,
+          ? `Reference files: ${present} of ${required} ready.`
+          : `Reference files: ${present} of ${required} ready. Missing or could not be read: ${missing.join(", ")}. Get them on the Updates tab.`,
       /** FP22-C — RetroArch readiness line under the setup banner. */
       retroarchConfigured: "RetroArch: configured.",
       retroarchNotConfigured:
@@ -860,6 +865,9 @@ export const strings = {
       kind === "missing_from_listxml"
         ? `${name}: not in MAME's records, so its BIOS can't be worked out`
         : `${name}: ${kind}`,
+    /** mame-curator-1294 — the same for many games, as one line. */
+    biosUnknownFor: (n: number) =>
+      `${n.toLocaleString()} games are not in MAME's records, so the BIOS files they need can't be worked out.`,
     /** job_finished's bios_missing: skipped, so the job can still end OK. */
     biosMissing: (n: number) =>
       `${n.toLocaleString()} BIOS file${n === 1 ? " these games need was" : "s these games need were"} not in your ROM folder, so some games may not run.`,

@@ -13,7 +13,7 @@ const sessions: Record<string, Session> = {
     include_year_range: [1990, 1999],
   },
   shooters: {
-    include_genres: ["Shooter"],
+    include_genres: ["Shooter", "Shooter / *"],
     include_publishers: [],
     include_developers: [],
     include_year_range: null,
@@ -34,6 +34,8 @@ describe("SessionsPage", () => {
     );
     expect(screen.getByText("fighters")).toBeInTheDocument();
     expect(screen.getByText("shooters")).toBeInTheDocument();
+    // mame-curator-1294: the pattern a main type saves is not shown.
+    expect(screen.queryByText(/Shooter \/ \*/)).toBeNull();
     // FP31: pin the active-badge count at exactly 1 — `toBeGreaterThan(0)`
     // would have passed a regression that mistakenly badged every session.
     expect(screen.getAllByText(/active/i)).toHaveLength(1);

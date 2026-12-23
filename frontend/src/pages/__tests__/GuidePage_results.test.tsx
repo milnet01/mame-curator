@@ -66,7 +66,7 @@ function useHandlers(report: Report = {}) {
         ...setupCheckFixture,
         reference_files: {
           ...setupCheckFixture.reference_files,
-          listxml: { path: "/ref/mame.xml", exists: true },
+          listxml: { path: "/ref/mame.xml", exists: true, loaded: true },
         },
         cloneof_map_size: 1,
       }),

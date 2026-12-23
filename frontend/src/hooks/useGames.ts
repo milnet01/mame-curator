@@ -15,7 +15,8 @@ export interface GamesQuery {
   yearTo?: number;
   /** FP17: backend `letter` param. ``'#'`` selects digit-prefixed games. */
   letter?: string;
-  /** FP17: backend `genre` / `publisher` / `developer` exact-match filters. */
+  /** FP17: backend `genre` / `publisher` / `developer` filters. All match
+   *  exactly, but a main type ("Shooter") also finds every kind of it. */
   genre?: string;
   publisher?: string;
   developer?: string;

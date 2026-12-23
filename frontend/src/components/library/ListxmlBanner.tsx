@@ -12,7 +12,9 @@ interface ListxmlBannerProps {
 }
 
 export function ListxmlBanner({ exists, cloneofMapSize }: ListxmlBannerProps) {
-  const fileMissing = exists === false;
+  // mame-curator-1294: moved or deleted after start-up, but still in use.
+  const loaded = cloneofMapSize !== undefined && cloneofMapSize > 0;
+  const fileMissing = exists === false && !loaded;
   const parsedEmpty = exists === true && cloneofMapSize === 0;
   if (!fileMissing && !parsedEmpty) return null;
 

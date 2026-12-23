@@ -6,7 +6,9 @@
 import { useState } from "react";
 import { GuideAction } from "../GuideAction";
 import { LanguagePicker } from "../LanguagePicker";
+import { MissingFileNote } from "../MissingFileNote";
 import { ChoiceLabel, SettingsStep, type TopicProps } from "./SettingsStep";
+import { useMissingFiles } from "@/hooks/useMissingFiles";
 import { sameLanguages } from "@/lib/languages";
 import { strings } from "@/strings";
 
@@ -16,6 +18,7 @@ const KINDS = Object.keys(strings.guide.settings.leaveOut.kinds) as Kind[];
 
 export function LeaveOutTopic({ config, onChoose, onBack }: TopicProps) {
   const [kind, setKind] = useState<Kind | "languages" | null>(null);
+  const missing = useMissingFiles();
   const filters = config.filters;
 
   if (kind === null) {
@@ -58,6 +61,7 @@ export function LeaveOutTopic({ config, onChoose, onBack }: TopicProps) {
         heading={strings.guide.languages.heading}
         onBack={() => setKind(null)}
       >
+        {missing.languages && <MissingFileNote file="languages" />}
         <LanguagePicker
           current={filters.keep_languages}
           onSave={(next) =>

@@ -176,11 +176,11 @@ export function SettingsPage({
             // hosts it at catver.ini/mature.ini).
             const ref = setupInfo.reference_files;
             const required = [
-              { name: "catver.ini", present: ref.catver.exists },
-              { name: "languages.ini", present: ref.languages.exists },
-              { name: "bestgames.ini", present: ref.bestgames.exists },
-              { name: "series.ini", present: ref.series.exists },
-              { name: "mature.ini", present: ref.mature.exists },
+              { name: "catver.ini", present: ref.catver.loaded },
+              { name: "languages.ini", present: ref.languages.loaded },
+              { name: "bestgames.ini", present: ref.bestgames.loaded },
+              { name: "series.ini", present: ref.series.loaded },
+              { name: "mature.ini", present: ref.mature.loaded },
             ];
             const missing = required.filter((r) => !r.present);
             const presentCount = required.length - missing.length;

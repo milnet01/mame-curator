@@ -61,6 +61,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Screen readers now hear what the year handles, the Layout and Theme buttons, the featured tiles and each card's Add button are for.
 
+### 2026-12-23 Changed — Setup and the step-by-step guide are easier to follow (mame-curator-1294)
+
+- **"Which type?" is a short list now.** It asks for the main type, such as Shooter, and then offers every kind of it or just one. Machines that are not arcade games, such as calculators, come last.
+
+- **An empty Library says when setup is not finished,** and takes you back to it. It no longer blames your filters.
+
+- **The guide says when a reference file could not be read,** not only when it is missing. It no longer calls the MAME listxml missing when you moved it while the app was running.
+
+- **"Stop the copy?" is in large text,** like the guide around it.
+
+- **A copy made without the MAME listxml shows one line about BIOS files,** not one for every game.
+
 ### 2026-12-23 Fixed — Pictures, downloads and starting up (mame-curator-1291, mame-curator-1295)
 
 - **Opening MAME Curator twice while it is still starting now waits until it is ready,** instead of showing "unable to connect". If the app has stopped, opening a page shows the app's own message, not the browser's error page.

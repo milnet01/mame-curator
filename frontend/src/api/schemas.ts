@@ -766,7 +766,7 @@ export const SetupPathsSchema = z
   .strict();
 
 export const SetupReferenceStatusSchema = z
-  .object({ path: z.string(), exists: z.boolean() })
+  .object({ path: z.string(), exists: z.boolean(), loaded: z.boolean() })
   .strict();
 
 export const SetupReferenceFilesSchema = z

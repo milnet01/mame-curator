@@ -7,20 +7,20 @@ import { useSetupCheck } from "./useSetupCheck";
 export function useMissingFiles() {
   const check = useSetupCheck().data;
   const files = check?.reference_files;
-  const catver = files?.catver.exists === false;
-  const languages = files?.languages.exists === false;
+  // mame-curator-1294: loaded, not exists. A file that could not be read gives
+  // the guide nothing, and one moved after start-up is still in use.
+  const catver = files?.catver.loaded === false;
+  const languages = files?.languages.loaded === false;
   return {
     // A listxml with no clone data groups nothing, the same as none at all.
-    listxml:
-      check !== undefined &&
-      (!check.reference_files.listxml.exists || check.cloneof_map_size === 0),
+    listxml: check?.cloneof_map_size === 0,
     catver,
     languages,
     // series.ini is left out: it changes nothing the guide offers.
     anyReferenceFile:
       catver ||
       languages ||
-      files?.bestgames.exists === false ||
-      files?.mature.exists === false,
+      files?.bestgames.loaded === false ||
+      files?.mature.loaded === false,
   };
 }

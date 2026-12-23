@@ -15,6 +15,7 @@ import { strings } from "@/strings";
 import { http, HttpResponse, server } from "@/test/handlers";
 import { SettingsGuidePage } from "../SettingsGuidePage";
 import { config as baseConfig } from "./_settingsPageFixtures";
+import { setupCheckFixture } from "./_libraryPageFixtures";
 
 vi.mock("sonner", async (original) => ({
   ...(await original<typeof import("sonner")>()),
@@ -170,6 +171,25 @@ describe("the Settings guide", () => {
     await press(user, starting(t.leaveOut.yes));
     await heading(t.leaveOut.leftOut(compilations.name));
     expect(patches).toEqual([{ filters: { drop_multigame: true } }]);
+  });
+
+  // mame-curator-1294
+  it("says when the file that lists the languages is missing, and how to get it", async () => {
+    serve();
+    server.use(
+      http.get("/api/setup/check", () => HttpResponse.json(setupCheckFixture)),
+      http.get("/api/languages", () => HttpResponse.json({ languages: [] })),
+    );
+    const user = userEvent.setup();
+    renderGuide();
+    await press(user, t.topics.leaveOut);
+    await press(user, starting(t.leaveOut.languages.name));
+    expect(
+      await screen.findByText(strings.guide.missing.languages),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: strings.guide.missing.getLists }),
+    ).toHaveAttribute("href", "/settings?tab=updates");
   });
 
   it("keeps only the languages ticked (mame-curator-1217)", async () => {

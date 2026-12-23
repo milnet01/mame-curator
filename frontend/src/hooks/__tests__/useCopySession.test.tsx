@@ -243,7 +243,7 @@ describe("useCopySession", () => {
     });
   });
 
-  // mame-curator-1110: the server sends bios_warning as {name, kind}
+  // mame-curator-1110: the server sends bios_warning as {name, kind, count}
   // (api/jobs.py JobManager.start). Pre-fix the hook read payload.message,
   // which never exists, so every warning rendered as a bare "BIOS warning".
   it("bios_warning names the machine and the reason (mame-curator-1110)", async () => {
@@ -618,6 +618,19 @@ describe("mame-curator-1144 — copy honesty", () => {
     send("paused");
     send("job_started", { files_total: 2, bytes_total: 2048 });
     expect(result.current.state?.state).toBe("paused");
+  });
+
+  // mame-curator-1294: with no listxml that is every game copied.
+  it("many games with no known BIOS are one line that counts them", async () => {
+    const { result, send } = await startedSession();
+    send("bios_warning", {
+      name: "pacman",
+      kind: "missing_from_listxml",
+      count: 5000,
+    });
+    expect(result.current.state?.warnings).toEqual([
+      strings.copy.biosUnknownFor(5000),
+    ]);
   });
 
   it("a replay does not repeat the warnings", async () => {

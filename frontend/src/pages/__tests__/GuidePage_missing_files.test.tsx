@@ -19,8 +19,9 @@ import {
 
 const g = strings.guide;
 const m = g.missing;
-const present = { path: "/ref/file", exists: true };
-const absent = { path: "", exists: false };
+const present = { path: "/ref/file", exists: true, loaded: true };
+const absent = { path: "", exists: false, loaded: false };
+const unreadable = { path: "/ref/file", exists: true, loaded: false };
 type Files = typeof setupCheckFixture.reference_files;
 
 const ALL_PRESENT: Files = {
@@ -160,6 +161,20 @@ describe("the guide with helper files missing", () => {
       expect(screen.queryByText(m.listxml)).toBeNull();
     },
   );
+
+  it("counts a file that is there but could not be read as missing", async () => {
+    useHandlers({ missing: { catver: unreadable } });
+    renderGuide();
+    await heading(g.which.heading);
+    expect(screen.getByText(m.lists)).toBeInTheDocument();
+  });
+
+  it("says nothing about a listxml moved after its data was read", async () => {
+    useHandlers({ missing: { listxml: absent }, cloneofMapSize: 100 });
+    renderGuide();
+    await heading(g.which.heading);
+    expect(screen.queryByText(m.listxml)).toBeNull();
+  });
 
   it("counts a listxml that gave no clone data as missing", async () => {
     useHandlers({ cloneofMapSize: 0 });

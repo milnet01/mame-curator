@@ -647,6 +647,8 @@ export interface SetupPaths {
 export interface SetupReferenceStatus {
   path: string;
   exists: boolean;
+  /** The app holds the file's data, though the file may have moved since. */
+  loaded: boolean;
 }
 
 export interface SetupReferenceFiles {
