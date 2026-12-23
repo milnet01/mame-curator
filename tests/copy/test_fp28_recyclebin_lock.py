@@ -81,6 +81,7 @@ def test_recycle_file_rollback_does_not_rmdir_parallel_session_dir(
     *did* create itself) doesn't touch the first worker's directory.
     """
     import mame_curator._atomic as atomic_mod
+    from mame_curator.copy.errors import RecycleError
 
     recycle_root = tmp_path / "recycle"
     src_a = tmp_path / "src-a"
@@ -122,7 +123,7 @@ def test_recycle_file_rollback_does_not_rmdir_parallel_session_dir(
                     path, reason="REPLACE_AND_RECYCLE", session_id="s1", recycle_root=recycle_root
                 )
             )
-        except Exception as exc:
+        except RecycleError as exc:
             results.append(exc)
 
     t1 = threading.Thread(target=_worker, args=(file_a,), daemon=True)
@@ -144,6 +145,7 @@ def test_recycle_file_rollback_does_not_rmdir_parallel_session_dir(
     assert len(successes) == 1
     assert successes[0].exists()
     assert successes[0].parent.exists()
+    assert [type(r) for r in results if not isinstance(r, Path)] == [RecycleError]
 
 
 # ---- Windows refusing the lock file ------------------------------------------

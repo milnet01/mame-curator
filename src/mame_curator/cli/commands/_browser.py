@@ -108,7 +108,7 @@ def _open_url(url: str) -> None:
     try:
         if not webbrowser.open(url):
             logger.debug("browser open failed: no browser could be started")
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - last resort: any backend error only logs
         # Deliberately broad, and the one place in `cli/` where that is
         # right: it may run in a daemon thread, `webbrowser` backends
         # raise whatever their platform opener raises, and cli/spec.md

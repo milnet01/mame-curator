@@ -78,7 +78,7 @@ def _look(raw: Path) -> Found:
 def _run(raw: Path, check: _Check) -> None:
     try:
         found = _look(raw)
-    except Exception as exc:  # Raised again in `_result`, on the thread that asked.
+    except Exception as exc:  # noqa: BLE001 - thread boundary: `_result` raises it again
         check.answer.set_exception(exc)
     else:
         check.answer.set_result(found)

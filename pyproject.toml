@@ -92,6 +92,7 @@ select = [
     "SIM",  # flake8-simplify
     "RUF",  # ruff-specific rules
     "S",    # flake8-bandit (security)
+    "BLE",  # flake8-blind-except: a broad catch needs "# noqa: BLE001" and why
     "D",    # pydocstyle
 ]
 ignore = [

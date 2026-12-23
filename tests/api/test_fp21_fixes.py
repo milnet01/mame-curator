@@ -108,21 +108,18 @@ def test_fp21_k_events_iterator_snapshots_history_before_replay(
         def mutator() -> None:
             count = 0
             while not stop[0] and count < 1000:
-                try:
-                    job.progress_history.append(
-                        JobEvent(
-                            event="file_progress",
-                            payload={
-                                "short_name": "kof94",
-                                "bytes_done": count,
-                                "bytes_total": 100,
-                            },
-                            ts=now,
-                        )
+                job.progress_history.append(
+                    JobEvent(
+                        event="file_progress",
+                        payload={
+                            "short_name": "kof94",
+                            "bytes_done": count,
+                            "bytes_total": 100,
+                        },
+                        ts=now,
                     )
-                    count += 1
-                except Exception:
-                    return
+                )
+                count += 1
 
         thread = Thread(target=mutator, daemon=True)
         thread.start()
