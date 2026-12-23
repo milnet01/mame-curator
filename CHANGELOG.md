@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-23
+
+**Theme:** Guided from start to finish.
+
 ### 2026-12-22 Security — Packages with known security holes are updated
 
 - **The packages the app uses to serve its pages, download files and show Help and release notes are updated to versions without known security holes.**
