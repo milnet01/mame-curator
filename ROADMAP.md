@@ -2551,6 +2551,16 @@ P14 (per-game review state).
   User decision (2026-09-28): react-i18next, with Spanish, French and
   German seeded by machine translation and marked as open to
   improvement. Scheduled this round.
+  Waiting-on: user (five choices in the draft spec, 2026-12-23). Building
+  goes ahead on the recommended answers, all cheap to change:
+  1. The user chose react-i18next on 2026-09-28. The draft uses its engine,
+     i18next, without the React add-on, because changing the language reloads
+     the page and the add-on would do nothing. Adding it back is small.
+  2. After an update, someone using the app in English keeps English; only a
+     new install follows the browser's language.
+  3. The Help pages stay English for now, and say so.
+  4. Translations use the polite form (Sie, vous, usted).
+  5. The Activity page's English becomes plainer for everyone.
   Source: user-request-2026-07-01 ("Please roadmap adding support for additional languages" → clarified: translate the UI).
 
 - ✅ [mame-curator-1126] **Read artwork already scraped by ES-DE as a local media source.**
