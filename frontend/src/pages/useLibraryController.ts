@@ -93,6 +93,11 @@ export function useLibraryController(cart: UseCartResult) {
         : null,
     [openedShortName, cards],
   );
+  // mame-curator-1304: a game that leaves the list takes its drawer with it.
+  // Left named, the drawer would open again unasked when the game came back.
+  if (openedShortName !== null && openedWinner === null && games.data) {
+    setOpenedShortName(null);
+  }
 
   const handleLayout = (next: LayoutName) => {
     patch.mutate({ ui: { layout: next } });

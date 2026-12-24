@@ -316,3 +316,14 @@ def test_review_state_per_request_filter_composes_with_other_filters(
     two_game_client.post("/api/state", json={"short_name": "pacman", "state": "reviewed"})
     assert _listed(two_game_client, review_state="reviewed", year_min=1980) == ["pacman"]
     assert _listed(two_game_client, review_state="reviewed", year_max=1979) == []
+
+
+def test_after_starts_behind_a_game_marked_since(two_game_client: Any) -> None:
+    """mame-curator-1304 — marking the games held must not make a page pass one over."""
+    two_game_client.post("/api/state", json={"short_name": "pacman", "state": "reviewed"})
+    second: dict[str, Any] = {"review_state": "pending", "page": 2, "page_size": 1}
+    # By number, the marked game's place is taken and sheriff is passed over.
+    assert _listed(two_game_client, **second) == []
+    assert _listed(two_game_client, after="pacman", **second) == ["sheriff"]
+    # A name the list does not hold leaves the number to decide.
+    assert _listed(two_game_client, after="gone", page=2, page_size=1) == ["sheriff"]

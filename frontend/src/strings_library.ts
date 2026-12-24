@@ -39,6 +39,8 @@ export const libraryStrings = {
     loadFailedTitle: "Could not load the game library",
     loadFailedHint:
       "The backend may be down or unreachable. Check the server, then retry.",
+    /** mame-curator-1304 — games are listed, but the next lot did not load. */
+    loadMoreFailed: "Could not load more games.",
     placeholderFlyer: "No artwork available",
     countSummary: (n: number, gb: string, biosDeps: number) =>
       `${n.toLocaleString()} games · ${gb} · ${biosDeps} BIOS dep${biosDeps === 1 ? "" : "s"}`,

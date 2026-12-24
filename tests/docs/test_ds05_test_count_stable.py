@@ -484,7 +484,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # Bumped 2026-12-24 (mame-curator-1300): Ctrl-C cancels a command-line copy. 1699 → 1700.
 # Bumped 2026-12-24 (mame-curator-1298): an OVERWRITE copy with no game. 1700 → 1704.
 # Bumped 2026-12-24 (mame-curator-1303: the notes limit matches the server). 1704 → 1705.
-EXPECTED_PYTEST_DECLARATIONS = 1705
+# Bumped 2026-12-24 (mame-curator-1304: a mark no longer makes a page pass over games). 1705 → 1706.
+EXPECTED_PYTEST_DECLARATIONS = 1706
 # Bumped 2026-05-17 (P14 chunk 7): +3 vitest declarations for the new
 # frontend/src/hooks/__tests__/useReviewState.test.tsx (optimistic
 # update + rollback + clear). 289 → 292.
@@ -732,7 +733,13 @@ EXPECTED_PYTEST_DECLARATIONS = 1705
 # Bumped 2026-12-24 (mame-curator-1303: an emptied required path is refused). 1075 → 1076.
 # Bumped 2026-12-24 (mame-curator-1305: words under the pointer). 1076 → 1078.
 # Bumped 2026-12-24 (mame-curator-1302: games wait for the setup check). 1078 → 1081.
-EXPECTED_VITEST_DECLARATIONS = 1081
+# Bumped 2026-12-24 (mame-curator-1304: a mark no longer makes a page pass over games). 1081 → 1082.
+# Bumped 2026-12-24 (mame-curator-1304: a failed next page is asked for once). 1082 → 1083.
+# Bumped 2026-12-24 (mame-curator-1304: refresh, Add all and the drawer). 1083 → 1086.
+# Bumped 2026-12-24 (mame-curator-1304: a copy is followed by its job). 1086 → 1090.
+# Bumped 2026-12-24 (mame-curator-1304: the guide begins again). 1090 → 1092.
+# Bumped 2026-12-24 (mame-curator-1304: the two left from 1303). 1092 → 1094.
+EXPECTED_VITEST_DECLARATIONS = 1094
 
 # Match both ``def test_…`` and ``async def test_…`` so async tests can't
 # be silently dropped without firing this guard.

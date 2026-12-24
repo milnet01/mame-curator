@@ -45,7 +45,6 @@ describe("useCopySession reconnects to a copy left in flight", () => {
       filesTotal: 10,
       bytesDone: 300,
       bytesTotal: 1000,
-      reattached: true,
     });
     expect(MockEventSource.instances.map((es) => es.url)).toEqual([
       "/api/copy/status",

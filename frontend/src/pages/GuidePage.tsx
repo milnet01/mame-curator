@@ -4,6 +4,7 @@
  * It never reads or writes the cart, so a half-built cart survives a run.
  */
 import { useEffect, useMemo, useState } from "react";
+import { useLocation } from "react-router";
 import { GuideStep } from "@/components/guide/GuideStep";
 import { CheckStep } from "@/components/guide/steps/CheckStep";
 import { CompilationsStep } from "@/components/guide/steps/CompilationsStep";
@@ -18,6 +19,7 @@ import { WhichGamesStep } from "@/components/guide/steps/WhichGamesStep";
 import { useCopySession } from "@/hooks/useCopySession";
 import { useSetupCheck } from "@/hooks/useSetupCheck";
 import { apiErrorMessage } from "@/lib/apiErrorToast";
+import { copyOutcome } from "@/lib/copyOutcome";
 import { copyRequest } from "@/lib/copyRequest";
 import type { GuideSelection } from "@/lib/fetchGameNames";
 import { markGuideSeen } from "@/lib/guideState";
@@ -69,7 +71,12 @@ function GuideSteps() {
     }
   };
   const startOver = () => {
+    // mame-curator-1304: a copy whose connection was lost may still be running,
+    // so ask the server again; a running one comes back on screen.
+    const lost =
+      copySession.state !== null && copyOutcome(copySession.state) === "lost";
     copySession.reset();
+    if (lost) copySession.retake();
     setSelection(null);
     setNames([]);
     setStep("which");
@@ -180,6 +187,9 @@ function GuideSteps() {
 export function GuidePage() {
   const setupCheck = useSetupCheck();
   const setupRequired = setupCheck.data?.setup_required;
+  // Each visit to the guide, "Start here" while it is open included, is a new
+  // history entry, so it begins at the first step (mame-curator-1304).
+  const visit = useLocation().key;
 
   // Only once games can load, so the guide opens by itself after setup too.
   useEffect(() => {
@@ -187,7 +197,7 @@ export function GuidePage() {
   }, [setupRequired]);
 
   if (setupRequired === true) return <SetupWizard />;
-  if (setupRequired === false) return <GuideSteps />;
+  if (setupRequired === false) return <GuideSteps key={visit} />;
   return (
     <GuideStep
       heading={

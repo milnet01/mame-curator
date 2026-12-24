@@ -3,7 +3,7 @@
  * what a copy's end does to the cart (mame-curator-1234, CR-09-12: out of
  * `useLibraryController.ts`, over its size cap).
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import type { DryRunReport } from "@/api/types";
 import { type CartItem, type UseCartResult } from "@/hooks/useCart";
@@ -14,6 +14,12 @@ import { useValidateCart } from "@/hooks/useValidateCart";
 import { toastApiError, toastError } from "@/lib/apiErrorToast";
 import { copyOutcome } from "@/lib/copyOutcome";
 import { copyRequest } from "@/lib/copyRequest";
+import {
+  forgetLibraryCopy,
+  libraryCopyJob,
+  readLibraryCopy,
+  saveLibraryCopy,
+} from "@/lib/libraryCopy";
 import { strings } from "@/strings";
 
 /** The name a cart entry is copied under: the version chosen for it. */
@@ -26,7 +32,7 @@ export function useLibraryCopy(
   const [dryRunReport, setDryRunReport] = useState<DryRunReport | null>(null);
   const dryRun = useDryRun();
   const validateCart = useValidateCart();
-  const copySession = useCopySession();
+  const copySession = useCopySession(libraryCopyJob);
   // FP24-N: Copy and Dry run are off while a copy is checked, started or
   // running, so a double-click cannot start two. mame-curator-1234 (CR-09-6):
   // and while a dry run is out, whose window would offer Copy again.
@@ -36,41 +42,36 @@ export function useLibraryCopy(
     copySession.isStarting ||
     copySession.state !== null;
 
-  // The cart entries the running copy was sent: its end takes out these, not
-  // games added meanwhile (mame-curator-1282), nor one whose version has been
-  // changed since, which was not copied (mame-curator-1303).
-  const sent = useRef<CartItem[]>([]);
-
   // What is checked is what is sent: the server refuses a whole copy or dry
   // run over a name it does not hold, so a stale variant is dropped and said
   // first. `then` gets the cart entries left and the names to send.
   const checkCart = (then: (entries: CartItem[], names: string[]) => void) => {
     if (cart.items.length === 0) return;
+    const asked = new Set(cart.items.map((i) => i.shortName));
     validateCart.mutate(
       { short_names: cart.items.map(nameSent) },
       {
-        onSuccess: ({ existing, missing, setupRequired }) => {
+        onSuccess: ({ missing, setupRequired }) => {
           // With no game list, every name is "missing" and none of them has
           // gone. Taking them out would empty the saved cart.
           if (setupRequired) {
             toastError(strings.errors.byCode.copy_setup_required);
             return;
           }
+          const gone = new Set(missing);
+          // mame-curator-1304: the cart as it is now, so a game removed while
+          // the check ran is not sent.
+          const now = cart.read().filter((i) => asked.has(i.shortName));
           if (missing.length > 0) {
             toast.warning(
               strings.library.cart.validateDroppedToast(missing.length),
             );
-            const gone = new Set(missing);
-            for (const item of cart.items) {
+            for (const item of now) {
               if (gone.has(nameSent(item))) cart.remove(item.shortName);
             }
           }
-          if (existing.length === 0) return;
-          const kept = new Set(existing);
-          then(
-            cart.items.filter((i) => kept.has(nameSent(i))),
-            [...existing],
-          );
+          const entries = now.filter((i) => !gone.has(nameSent(i)));
+          if (entries.length > 0) then(entries, entries.map(nameSent));
         },
         onError: toastApiError,
       },
@@ -88,14 +89,14 @@ export function useLibraryCopy(
 
   const handleCopy = () =>
     checkCart((entries, names) => {
-      copySession.start(copyRequest(names), {
-        // Not before: a refused start leaves an earlier copy running, and its
-        // end takes out what that one was sent.
-        onSuccess: () => {
-          sent.current = entries;
-        },
-        onError: toastApiError,
-      });
+      // Remembered only once started: a refused start leaves an earlier copy
+      // running, and its end takes out what that one was sent.
+      copySession
+        .startAsync(copyRequest(names))
+        .then(
+          ({ job_id }) => saveLibraryCopy({ jobId: job_id, sent: entries }),
+          toastApiError,
+        );
     });
 
   // P15 D9: what a copy's end does to the cart, per config.ui.cart_clear_on_copy,
@@ -117,19 +118,27 @@ export function useLibraryCopy(
     ) {
       return;
     }
-    // mame-curator-1158: a copy taken up on opening may be the guide's, so
-    // its end is no reason to empty the cart.
-    if (
-      !copySession.state?.reattached &&
-      (clearPolicy === "always" ||
-        (clearPolicy === "on_success" && copyEnd === "complete"))
-    ) {
-      const now = new Map(cart.read().map((i) => [i.shortName, nameSent(i)]));
-      cart.removeAll(
-        sent.current
-          .filter((i) => (now.get(i.shortName) ?? nameSent(i)) === nameSent(i))
-          .map((i) => i.shortName),
-      );
+    // mame-curator-1158: a copy taken up may be the guide's, whose end is no
+    // reason to empty the cart. The end takes out what that copy was sent, not
+    // games added meanwhile (mame-curator-1282), nor one whose version has
+    // been changed since, which was not copied (mame-curator-1303).
+    const mine = readLibraryCopy();
+    if (mine && mine.jobId === copySession.state?.jobId) {
+      if (
+        clearPolicy === "always" ||
+        (clearPolicy === "on_success" && copyEnd === "complete")
+      ) {
+        const now = new Map(cart.read().map((i) => [i.shortName, nameSent(i)]));
+        cart.removeAll(
+          mine.sent
+            .filter(
+              (i) => (now.get(i.shortName) ?? nameSent(i)) === nameSent(i),
+            )
+            .map((i) => i.shortName),
+        );
+      }
+      // Settled: coming back to the Library must not do this again.
+      forgetLibraryCopy();
     }
     // mame-curator-1164: warnings stay on screen until the user closes them.
     const reported = Boolean(copySession.state?.endWarnings?.warnings.length);

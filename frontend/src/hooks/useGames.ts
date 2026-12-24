@@ -26,7 +26,12 @@ export interface GamesQuery {
   onlyBiosMissing?: boolean;
   /** P14 — review-state visibility filter. Default `all` on the backend. */
   reviewState?: ReviewStateFilter;
+  /** The last game held: the page starts behind it, whatever `page` says. */
+  after?: string;
 }
+
+/** Which page `useGamesList` asks for. */
+type PageParam = Pick<GamesQuery, "page" | "after">;
 
 export function toQueryString(q: GamesQuery): string {
   // The server (`api/routes/games.py`) names these `q`, `year_min` and
@@ -47,6 +52,7 @@ export function toQueryString(q: GamesQuery): string {
   if (q.onlyBiosMissing) params.set("only_bios_missing", "1");
   if (q.reviewState && q.reviewState !== "all")
     params.set("review_state", q.reviewState);
+  if (q.after) params.set("after", q.after);
   return params.toString();
 }
 
@@ -65,22 +71,35 @@ export function useGames(query: GamesQuery) {
  * time; `fetchNextPage` loads the next. Keyed under `["games"]`, so the
  * invalidations that refresh `useGames` refresh this too.
  */
-export function useGamesList(query: Omit<GamesQuery, "page">) {
+export function useGamesList(query: Omit<GamesQuery, "page" | "after">) {
   const qs = toQueryString({ ...query, page: 1 });
+  // mame-curator-1304: under a review filter each mark takes a game out of the
+  // list, so later games move up and a page number passes over some. Those
+  // pages are asked for by the last game held instead.
+  const marksShorten =
+    query.reviewState !== undefined && query.reviewState !== "all";
   return useInfiniteQuery({
     queryKey: ["games", "list", qs],
     queryFn: ({ pageParam }) =>
       apiRequest<GamesPage>(
-        `/api/games?${toQueryString({ ...query, page: pageParam })}`,
+        `/api/games?${toQueryString({ ...query, ...pageParam })}`,
         GamesPageSchema,
       ),
-    initialPageParam: 1,
+    initialPageParam: { page: 1 } as PageParam,
     // An empty page ends the list too, so a total that overstates it cannot
     // keep asking for pages that are not there.
-    getNextPageParam: (last, pages) => {
+    getNextPageParam: (last, pages): PageParam | undefined => {
+      const page = pages.length + 1;
+      // The total drops with each mark, so it cannot say whether more games
+      // follow those held; only a full page can.
+      if (marksShorten) {
+        return last.items.length === query.pageSize
+          ? { page, after: last.items.at(-1)?.short_name }
+          : undefined;
+      }
       const loaded = pages.reduce((n, p) => n + p.items.length, 0);
       return last.items.length > 0 && loaded < last.total
-        ? pages.length + 1
+        ? { page }
         : undefined;
     },
     staleTime: 5_000,

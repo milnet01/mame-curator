@@ -135,6 +135,47 @@ describe("useVersionChoice: the cart follows the choice", () => {
   });
 });
 
+// mame-curator-1304: the warning's "forget" button outlives the page.
+describe("forgetting old choices after the page has gone", () => {
+  it.each([
+    ["success", 200],
+    ["failure", 500],
+  ])("still says its %s", async (_name, status) => {
+    server.use(
+      http.post("/api/overrides", () =>
+        HttpResponse.json({
+          entries: {},
+          warnings: ["old"],
+          unusable: ["gone"],
+        }),
+      ),
+      http.delete("/api/overrides/:parent", () =>
+        HttpResponse.json(
+          status === 200
+            ? { entries: {}, warnings: [], unusable: [] }
+            : { code: "boom", detail: "not forgotten", fields: [] },
+          { status },
+        ),
+      ),
+    );
+    const { page, choose } = open();
+    choose("puck");
+    await waitFor(() => expect(toast.warning).toHaveBeenCalled());
+    const options = vi.mocked(toast.warning).mock.calls[0]?.[1] as unknown as {
+      action: { onClick: () => void };
+    };
+
+    page.unmount();
+    act(() => {
+      options.action.onClick();
+    });
+
+    await waitFor(() =>
+      expect(status === 200 ? toast.success : toast.error).toHaveBeenCalled(),
+    );
+  });
+});
+
 describe("the version guide, left while saving", () => {
   it("says that the save failed", async () => {
     const { answer, posted } = holdOverrides(500);

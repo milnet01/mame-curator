@@ -48,7 +48,9 @@ export function useBulkAdd(
       setBulkAdding(false);
     }
     const { truncated } = cart.addAll(collected);
-    if (truncated > 0) {
+    // mame-curator-1304: past the cap the rest are never fetched, so `addAll`
+    // cannot count them.
+    if (truncated > 0 || total > MAX_CART_SIZE) {
       toast.warning(strings.library.cart.maxCartReachedToast(MAX_CART_SIZE));
     }
   };

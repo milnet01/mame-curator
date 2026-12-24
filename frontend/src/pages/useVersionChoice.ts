@@ -34,12 +34,15 @@ export function useVersionChoice(
   const override = useOverride();
   const forget = useForgetChoices();
   // mame-curator-1189: the warning's way out, so it stops coming back.
+  // mame-curator-1304: on the call's own promise, as the choice is below: the
+  // warning's button outlives the page.
   const forgetOld = (unusable: string[]) =>
-    forget.mutate(unusable, {
-      onSuccess: () =>
-        toast.success(strings.library.overrideForgotten(unusable.length)),
-      onError: toastApiError,
-    });
+    forget
+      .mutateAsync(unusable)
+      .then(
+        () => toast.success(strings.library.overrideForgotten(unusable.length)),
+        toastApiError,
+      );
   // The chosen version's card, which replaces the one that had focus; or the
   // card the version guide sent back (mame-curator-1196).
   const [focusCard, setFocusCard] = useState<string | null>(initialFocus);
@@ -77,7 +80,7 @@ export function useVersionChoice(
             duration: WARNING_MS,
             action: {
               label: strings.library.overrideForgetOld(unusable.length),
-              onClick: () => forgetOld(unusable),
+              onClick: () => void forgetOld(unusable),
             },
           },
         );

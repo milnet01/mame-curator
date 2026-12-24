@@ -28,6 +28,20 @@ function endWarnings(payload: Record<string, unknown>) {
 /** How long after a failed check for a running copy the next one is made. */
 export const RETAKE_RETRY_MS = 5_000;
 
+/** A job as it starts, before the stream says anything. */
+function newJob(jobId: string): CopyModalState {
+  return {
+    jobId,
+    state: "running",
+    filesDone: 0,
+    filesTotal: 0,
+    bytesDone: 0,
+    bytesTotal: 0,
+    currentFile: "",
+    warnings: [],
+  };
+}
+
 /**
  * P15 § 4.3.3 — drives CopyModal's state from /api/copy/start +
  * /api/copy/status SSE stream.
@@ -39,15 +53,17 @@ export const RETAKE_RETRY_MS = 5_000;
  * never becomes an SSE event: the start's 409 is the only signal.
  *
  * SSE source torn down on terminal state, reset(), or unmount.
+ *
+ * `unsettledJob` names a job whose end this page still has to hear of, though
+ * it may have ended while the page was closed (mame-curator-1304). It must not
+ * change from one render to the next.
  */
-export function useCopySession() {
+export function useCopySession(unsettledJob?: () => string | null) {
   const [state, setState] = useState<CopyModalState | null>(null);
   const esRef = useRef<EventSource | null>(null);
   // FP24-J: unmounted flag so onSuccess returning AFTER an unmount
   // doesn't open an orphan stream we can't close.
   const cancelledRef = useRef(false);
-  // The copy this page started last, so `retake` knows it for its own.
-  const startedJob = useRef<string | null>(null);
   const retryTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const closeStream = useCallback(() => {
@@ -66,135 +82,157 @@ export function useCopySession() {
     };
   }, [closeStream]);
 
-  // Opens the status stream; a subscriber gets the job's history first.
-  const openStream = useCallback(() => {
-    const es = new EventSource("/api/copy/status");
-    es.onmessage = (ev: MessageEvent) => {
-      // FP24-K: malformed SSE data must not crash the hook (React
-      // doesn't catch synchronous exceptions inside event-handler
-      // listeners).
-      let parsed: JobEventMsg | null;
-      try {
-        parsed = JSON.parse(ev.data as string) as JobEventMsg | null;
-      } catch (err) {
-        console.warn("useCopySession: discarded malformed SSE event", err);
-        return;
-      }
-      if (!parsed?.payload) {
-        console.warn("useCopySession: discarded malformed SSE event", parsed);
-        return;
-      }
-      const msg = parsed;
-      setState((current) => {
-        if (!current) return current;
-        const prev = current.connection
-          ? { ...current, connection: undefined }
-          : current;
-        switch (msg.event) {
-          case "job_started":
-            // A reconnect replays history from here, so this is no state
-            // change, and the warnings are about to be sent again.
-            return {
-              ...prev,
-              warnings: [],
-              filesTotal:
-                (msg.payload.files_total as number | undefined) ??
-                prev.filesTotal,
-              bytesTotal:
-                (msg.payload.bytes_total as number | undefined) ??
-                prev.bytesTotal,
-            };
-          case "file_started":
-            return {
-              ...prev,
-              currentFile:
-                (msg.payload.short_name as string | undefined) ??
-                (msg.payload.name as string | undefined) ??
-                prev.currentFile,
-            };
-          case "file_progress":
-            return {
-              ...prev,
-              filesDone:
-                (msg.payload.files_done as number | undefined) ??
-                prev.filesDone,
-              bytesDone:
-                (msg.payload.bytes_done as number | undefined) ??
-                prev.bytesDone,
-            };
-          // A replay's paused or resumed cannot undo an accepted abort.
-          case "paused":
-            return prev.state === "terminating"
-              ? prev
-              : { ...prev, state: "paused" };
-          case "resumed":
-            return prev.state === "terminating"
-              ? prev
-              : { ...prev, state: "running" };
-          case "bios_warning":
-            return {
-              ...prev,
-              // mame-curator-1110: the server sends {name, kind, count}
-              // (api/jobs.py JobManager.start), never a message.
-              warnings: [
-                ...prev.warnings,
-                // One event for each kind of problem: the first game and how many.
-                Number(msg.payload.count ?? 1) > 1
-                  ? strings.copy.biosUnknownFor(Number(msg.payload.count))
-                  : strings.copy.biosWarning(
-                      String(msg.payload.name ?? "?"),
-                      String(msg.payload.kind ?? "unknown"),
-                    ),
-              ],
-            };
-          case "job_finished":
-            closeStream();
-            return {
-              ...prev,
-              state: "finished",
-              finishedStatus: msg.payload.status as string | undefined,
-              biosMissing: msg.payload.bios_missing as number | undefined,
-              gamesMissing: msg.payload.games_missing as number | undefined,
-              endWarnings: endWarnings(msg.payload),
-            };
-          case "job_aborted":
-            closeStream();
-            return {
-              ...prev,
-              state: "aborted",
-              abortReason: msg.payload.reason as string | undefined,
-              endWarnings: endWarnings(msg.payload),
-            };
-          case "file_finished":
-            // mame-curator-1103: the server's job-wide count, not a local
-            // tally, so a reconnect replay cannot double-count.
-            return {
-              ...prev,
-              filesDone:
-                (msg.payload.files_done as number | undefined) ??
-                prev.filesDone,
-            };
-          default:
-            return prev;
+  // Opens the status stream; a subscriber gets the job's history first. With
+  // `wanted`, nothing shows unless the history is that job's.
+  const openStream = useCallback(
+    (wanted?: string) => {
+      const es = new EventSource("/api/copy/status");
+      es.onmessage = (ev: MessageEvent) => {
+        // FP24-K: malformed SSE data must not crash the hook (React
+        // doesn't catch synchronous exceptions inside event-handler
+        // listeners).
+        let parsed: JobEventMsg | null;
+        try {
+          parsed = JSON.parse(ev.data as string) as JobEventMsg | null;
+        } catch (err) {
+          console.warn("useCopySession: discarded malformed SSE event", err);
+          return;
         }
-      });
-    };
-    // FP24-I: only close on a terminal failure (readyState===CLOSED).
-    // Browsers auto-reconnect on transient drops with readyState
-    // back at CONNECTING; closing in that state defeats reconnect.
-    es.onerror = () => {
-      const closed = es.readyState === EventSource.CLOSED;
-      if (closed) closeStream();
-      setState(
-        (prev) =>
-          prev && { ...prev, connection: closed ? "lost" : "reconnecting" },
-      );
-    };
-    es.onopen = () => {
-      setState((prev) => prev && { ...prev, connection: undefined });
-    };
-    esRef.current = es;
-  }, [closeStream]);
+        if (!parsed?.payload) {
+          console.warn("useCopySession: discarded malformed SSE event", parsed);
+          return;
+        }
+        const msg = parsed;
+        // The server streams the current or last job, which after a restart or a
+        // copy from another tab is not the one followed here.
+        const streamed =
+          msg.event === "job_started"
+            ? (msg.payload.job_id as string | undefined)
+            : undefined;
+        if (wanted !== undefined && streamed !== undefined) {
+          if (streamed !== wanted) {
+            closeStream();
+            return;
+          }
+          setState((current) => current ?? newJob(wanted));
+        }
+        setState((current) => {
+          if (!current) return current;
+          // None of another job's events may be taken for this one's.
+          if (streamed !== undefined && streamed !== current.jobId) {
+            closeStream();
+            return { ...current, connection: "lost" };
+          }
+          const prev = current.connection
+            ? { ...current, connection: undefined }
+            : current;
+          switch (msg.event) {
+            case "job_started":
+              // A reconnect replays history from here, so this is no state
+              // change, and the warnings are about to be sent again.
+              return {
+                ...prev,
+                warnings: [],
+                filesTotal:
+                  (msg.payload.files_total as number | undefined) ??
+                  prev.filesTotal,
+                bytesTotal:
+                  (msg.payload.bytes_total as number | undefined) ??
+                  prev.bytesTotal,
+              };
+            case "file_started":
+              return {
+                ...prev,
+                currentFile:
+                  (msg.payload.short_name as string | undefined) ??
+                  (msg.payload.name as string | undefined) ??
+                  prev.currentFile,
+              };
+            case "file_progress":
+              return {
+                ...prev,
+                filesDone:
+                  (msg.payload.files_done as number | undefined) ??
+                  prev.filesDone,
+                bytesDone:
+                  (msg.payload.bytes_done as number | undefined) ??
+                  prev.bytesDone,
+              };
+            // A replay's paused or resumed cannot undo an accepted abort.
+            case "paused":
+              return prev.state === "terminating"
+                ? prev
+                : { ...prev, state: "paused" };
+            case "resumed":
+              return prev.state === "terminating"
+                ? prev
+                : { ...prev, state: "running" };
+            case "bios_warning":
+              return {
+                ...prev,
+                // mame-curator-1110: the server sends {name, kind, count}
+                // (api/jobs.py JobManager.start), never a message.
+                warnings: [
+                  ...prev.warnings,
+                  // One event for each kind of problem: the first game and how many.
+                  Number(msg.payload.count ?? 1) > 1
+                    ? strings.copy.biosUnknownFor(Number(msg.payload.count))
+                    : strings.copy.biosWarning(
+                        String(msg.payload.name ?? "?"),
+                        String(msg.payload.kind ?? "unknown"),
+                      ),
+                ],
+              };
+            case "job_finished":
+              closeStream();
+              return {
+                ...prev,
+                state: "finished",
+                finishedStatus: msg.payload.status as string | undefined,
+                biosMissing: msg.payload.bios_missing as number | undefined,
+                gamesMissing: msg.payload.games_missing as number | undefined,
+                endWarnings: endWarnings(msg.payload),
+              };
+            case "job_aborted":
+              closeStream();
+              return {
+                ...prev,
+                state: "aborted",
+                abortReason: msg.payload.reason as string | undefined,
+                endWarnings: endWarnings(msg.payload),
+              };
+            case "file_finished":
+              // mame-curator-1103: the server's job-wide count, not a local
+              // tally, so a reconnect replay cannot double-count.
+              return {
+                ...prev,
+                filesDone:
+                  (msg.payload.files_done as number | undefined) ??
+                  prev.filesDone,
+              };
+            default:
+              return prev;
+          }
+        });
+      };
+      // FP24-I: only close on a terminal failure (readyState===CLOSED).
+      // Browsers auto-reconnect on transient drops with readyState
+      // back at CONNECTING; closing in that state defeats reconnect.
+      es.onerror = () => {
+        const closed = es.readyState === EventSource.CLOSED;
+        if (closed) closeStream();
+        setState(
+          (prev) =>
+            prev && { ...prev, connection: closed ? "lost" : "reconnecting" },
+        );
+      };
+      es.onopen = () => {
+        setState((prev) => prev && { ...prev, connection: undefined });
+      };
+      esRef.current = es;
+    },
+    [closeStream],
+  );
 
   // mame-curator-1158: a copy left running or paused, by the top menu or
   // Back, is still on the server. Take it up again, so its Pause, Resume and
@@ -208,7 +246,12 @@ export function useCopySession() {
         JobStatusSchema.nullable(),
       )
         .then((job) => {
-          if (cancelledRef.current || !job || esRef.current) return;
+          if (cancelledRef.current || esRef.current) return;
+          if (!job) {
+            const wanted = unsettledJob?.();
+            if (wanted) openStream(wanted);
+            return;
+          }
           if (job.state === "finished" || job.state === "aborted") return;
           setState(
             (prev) =>
@@ -221,7 +264,6 @@ export function useCopySession() {
                 bytesTotal: job.bytes_total,
                 currentFile: "",
                 warnings: [],
-                reattached: job.job_id !== startedJob.current,
               },
           );
           openStream();
@@ -235,7 +277,7 @@ export function useCopySession() {
         });
     };
     ask(false);
-  }, [openStream]);
+  }, [openStream, unsettledJob]);
   useEffect(retake, [retake]);
 
   const controlFailed = (words: string, err: unknown) =>
@@ -264,17 +306,7 @@ export function useCopySession() {
       // must close the orphan stream so it doesn't keep dispatching
       // events into a hook whose state has moved on.
       closeStream();
-      startedJob.current = data.job_id;
-      setState({
-        jobId: data.job_id,
-        state: "running",
-        filesDone: 0,
-        filesTotal: 0,
-        bytesDone: 0,
-        bytesTotal: 0,
-        currentFile: "",
-        warnings: [],
-      });
+      setState(newJob(data.job_id));
       openStream();
     },
   });
@@ -322,6 +354,8 @@ export function useCopySession() {
   return {
     state,
     start: startMutation.mutate,
+    /** As `start`, but its promise settles even after the page has gone. */
+    startAsync: startMutation.mutateAsync,
     isStarting: startMutation.isPending,
     pause: pauseMutation.mutate,
     resume: resumeMutation.mutate,

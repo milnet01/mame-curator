@@ -116,6 +116,7 @@ def list_games(
     year_max: int | None = None,
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=500),
+    after: str | None = None,
     only_contested: bool = False,
     only_overridden: bool = False,
     only_chd_missing: bool = False,
@@ -129,6 +130,11 @@ def list_games(
     review state does not gate machine eligibility (every machine in the DAT
     is eligible), so folding it into run_filter would force a full re-filter
     per keypress (`world.filter_result` is cached at world-build cost).
+
+    `after` names the last game the caller holds, and the page starts behind
+    it whatever `page` says (mame-curator-1304): a review mark takes games out
+    of a filtered list, so a page number would pass over some. A name the list
+    does not hold leaves `page` to decide.
     """
     winners = world.filter_result.winners
     contested_parents = _contested_parents(world)
@@ -188,6 +194,8 @@ def list_games(
         world.config.ui.default_sort,
     )
 
+    # `after` is looked up here, where no mark has taken a game out yet.
+    unmarked = filtered
     # P14 INV-10 — review-state visibility filter (per-request, post-keep).
     if review_state != ReviewStateFilter.ALL:
         entries = world.review_state.entries
@@ -204,6 +212,9 @@ def list_games(
     # per-request cost from O(M * R) to O(|filtered|).
     total_bytes = sum(world.bytes_by_machine.get(s, 0) for s in filtered)
     start = (page - 1) * page_size
+    if after is not None and after in unmarked:
+        behind = set(unmarked[: unmarked.index(after) + 1])
+        start = sum(1 for s in filtered if s in behind)
     end = start + page_size
     page_items = tuple(
         _card(world.machines[s], world, contested_parents) for s in filtered[start:end]

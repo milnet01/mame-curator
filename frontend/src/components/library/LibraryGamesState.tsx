@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { LoadingStatus } from "@/components/layout/LoadingStatus";
 import { LibraryErrorPanel } from "@/components/library/LibraryErrorPanel";
+import { RetryButton } from "@/components/RetryButton";
 import { type useGamesList } from "@/hooks/useGames";
 import { loadFailed } from "@/lib/queryFailure";
 import { strings } from "@/strings";
@@ -21,7 +22,7 @@ export function LibraryGamesState({
   // at error time, but it dismisses — this panel keeps the
   // failure visible until the user retries, and through the retry (FP26-V).
   // mame-curator-1283: only with no games to show. A failed next page keeps
-  // those loaded; scrolling on asks for it again.
+  // those loaded, with a line above them.
   if (loadFailed(games) && games.data === undefined) {
     return (
       <LibraryErrorPanel
@@ -38,5 +39,20 @@ export function LibraryGamesState({
   if (games.isPending || holding) {
     return <LoadingStatus message={strings.loading.library} />;
   }
-  return children;
+  // mame-curator-1304: above the games, where it shows at any scroll. The
+  // fragment keeps the grid in place as the line comes and goes.
+  return (
+    <>
+      {games.isFetchNextPageError && (
+        <div role="alert" className="mx-4 my-2 flex items-center gap-3 text-sm">
+          <p>{strings.library.loadMoreFailed}</p>
+          <RetryButton
+            onRetry={() => void games.fetchNextPage()}
+            retrying={games.isFetchingNextPage}
+          />
+        </div>
+      )}
+      {children}
+    </>
+  );
 }

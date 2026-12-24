@@ -38,10 +38,17 @@ export function useLibraryGames(filters: FilterSidebarState) {
     [games.data],
   );
   const total = games.data?.pages[0]?.total ?? 0;
-  const { hasNextPage, isFetchingNextPage, fetchNextPage } = games;
+  const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } =
+    games;
+  // mame-curator-1304: a failed page is not asked for again here, or the grid,
+  // still at its end, would ask for ever. The user's "Try again" does it.
+  // Nor while any fetch is under way: it would cancel a refresh and leave the
+  // old cards on screen. The grid asks again once it ends.
   const loadMore = useCallback(() => {
-    if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+    if (hasNextPage && !isFetching && !isFetchNextPageError) {
+      void fetchNextPage();
+    }
+  }, [hasNextPage, isFetching, isFetchNextPageError, fetchNextPage]);
 
   // Fan out one count query per featured tile. useQueries keeps hook count
   // fixed (Rules of Hooks); tiles array is `as const` so length is stable.

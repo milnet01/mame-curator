@@ -336,6 +336,12 @@ again. With no languages.ini it is empty.
 manufacturer, or best bestgames rating first. A game without the sort's
 value comes last, and ties go by title.
 
+`GET /api/games?after=<short_name>` starts the page behind that game, and
+`page` is then ignored. The game is found before `review_state` is applied,
+so it may itself have been marked since. A name the other filters leave out
+falls back to `page`. The Library sends it under a review filter, where each
+mark shortens the list (mame-curator-1304).
+
 Route ordering note: `POST /api/sessions/_deactivate` is registered
 **before** the dynamic `POST /api/sessions/{name}/activate` so FastAPI
 matches the static `_deactivate` path first.
