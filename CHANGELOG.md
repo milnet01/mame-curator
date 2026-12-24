@@ -17,6 +17,58 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12-24 Added — Settings (mame-curator-1260, mame-curator-1261)
+
+- **Settings, Media shows how much space downloaded pictures take, and can delete them.** Only pictures the app downloaded are deleted, never your own files, and it asks first.
+
+- **Answer the setup questions again** from Settings, with your answers now filled in. Nothing is saved until the last question, and a new game list is used at once, without a restart.
+
+### 2026-12-24 Fixed — Nothing you just chose is lost (mame-curator-1303)
+
+- **Two quick changes in Settings are both kept.** The second used to undo the first when it came before the first was saved.
+
+- **Your notes open as they are now,** not as they were earlier, so an edit cannot replace newer ones. The box shows how much room is left.
+
+- **The cart follows the version you choose** even when you leave the page at once, and a game whose version you change during a copy stays in the cart.
+
+- **A folder the app needs cannot be left empty by mistake;** the old one comes back and the app says so.
+
+### 2026-12-24 Fixed — The Library shows every game (mame-curator-1304)
+
+- **Marking games as reviewed no longer makes the list skip others.**
+
+- **If more games cannot be loaded, the app says so and offers Try again,** instead of asking again every second.
+
+- **A copy is recognised when you come back to the Library,** so its result is shown and the cart is cleared as you chose. A game you take out of the cart at the last moment is not copied.
+
+- **Start here** begins the guide again when it is already open, and **Copy more games** no longer hides a running copy.
+
+### 2026-12-24 Fixed — The Library stays still (mame-curator-1302, mame-curator-1305)
+
+- **A late message no longer pushes the games down** under your pointer.
+
+- **"Keep this theme" and the search button can be read** while the pointer is over them.
+
+### 2026-12-24 Changed — Easier to read (mame-curator-1296)
+
+- **Words and failure messages stand out better** in five of the six themes. Every main page is now checked for reading and contrast faults before each release.
+
+### 2026-12-24 Fixed — Settings at the largest text (mame-curator-1260)
+
+- **The Settings tabs and the picture sources wrap** instead of running off a small window.
+
+### 2026-12-24 Fixed — Backups, copying and pictures (mame-curator-1297, mame-curator-1298, mame-curator-1300)
+
+- **Importing a Backup file no longer changes which RetroArch program and core the app starts.** Those stay as they are on this computer.
+
+- **A copy that brings no game keeps your playlist,** even when it was told to overwrite it.
+
+- **Saving a note keeps a snapshot first,** and restoring a snapshot with a damaged themes or pictures file is refused, so your good files stay.
+
+- **Look for a picture again** asks each site again instead of repeating its last "no".
+
+- **On the command line,** a copy from a folder to itself is refused, and Ctrl-C stops a copy cleanly.
+
 ## [1.6.0] - 2026-12-24
 
 **Theme:** Make it yours, and copy more safely.
