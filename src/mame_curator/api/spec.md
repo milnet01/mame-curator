@@ -209,6 +209,7 @@ class vars). `install_handlers` registers three handlers:
 | `MediaKindInvalidError` | `media_kind_invalid` | 400 |
 | `MediaUpstreamNotFoundError` | `media_upstream_not_found` | 404 |
 | `MediaSourceUnknownError` | `media_source_unknown` | 422 |
+| `MediaCacheUnreadableError` | `media_cache_unreadable` | 502 |
 | `RetroArchNotConfiguredError` | `retroarch_not_configured` | 422 |
 | `RomFileNotFoundError` | `rom_file_not_found` | 404 |
 | `CrossSiteBlockedError` (rendered by `OriginGuard`) | `cross_site_blocked` | 403 |
@@ -293,6 +294,8 @@ Routers are aggregated in `routes/__init__.py` and mounted by `create_app`.
 | POST | `/api/media/{name}/retry` | `PictureRetry` | |
 | GET | `/api/media/sources` | `SourceReadiness` | |
 | PUT | `/api/media/sources/{name}/secret` | `204 No Content` | |
+| GET | `/api/media/cache` (`routes/media_cache.py`) | `MediaCacheUsage` | |
+| DELETE | `/api/media/cache` (`routes/media_cache.py`) | `MediaCacheCleared` | |
 
 `GET /api/games?genre=` takes a whole catver category (`Shooter / Gun`), or a
 main type alone (`Shooter`), which also finds every kind of it. The Library
@@ -676,6 +679,14 @@ kept: a restore never grants folder access (mame-curator-1225, user decision
 
   `S` outside `registry.chain_for(kind)` is 422 `media_source_unknown`.
   `v` only chooses the header.
+- **The cache's size and clearing it (mame-curator-1260).**
+  `GET /api/media/cache` returns `MediaCacheUsage {folder, files, bytes}`, with
+  `folder` the full path of `config.media.cache_dir`. `DELETE` on the same path
+  deletes the downloads and returns `MediaCacheCleared {files, bytes, failed}`.
+  Which files count as the app's own is `media/spec.md` § Clearing the cache;
+  no other file, setting or picture choice changes. Both run in a worker
+  thread, so sizing a big folder never holds up the event loop. A folder that
+  cannot be read is 502 `media_cache_unreadable`, with nothing deleted.
 - This proxy path (libretro-thumbnails) is **not** rate-limited. The
   `arcadedb_limiter` / `wikipedia_limiter` token buckets on `app.state` gate
   the ArcadeDB and Wikipedia sources, which the media routes reach; their `MediaRateLimited` is a

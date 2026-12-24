@@ -191,7 +191,7 @@ For each machine, construct URLs to:
 
 The browser fetches images directly via `<img src>` — no Python proxy needed for hits. A small `/media/<name>` proxy endpoint exists for **fallback only**: if libretro doesn't have a thumbnail, the proxy tries alternate sources (progettoSnaps mirrors) and caches the result to `data/media-cache/`.
 
-**Cache is permanent by default.** Once an image is cached, it is never re-downloaded. The cache filename is `sha256(url).<ext>` — i.e. the cache key is the URL, not the response bytes. This means a hit can be answered without contacting the network, and any URL change (e.g. a description change after a DAT version bump) naturally produces a new cache entry without invalidating the old one. Old entries remain valid for any user still on the previous DAT version. The user can clear the cache from the Settings page (one click) or by deleting `data/media-cache/`. A cache-size indicator is shown in Settings so the user always knows the disk footprint.
+**Cache is permanent by default.** Once an image is cached, it is not downloaded again unless the user clears the cache. The cache filename is `sha256(url).<ext>` — i.e. the cache key is the URL, not the response bytes. This means a hit can be answered without contacting the network, and any URL change (e.g. a description change after a DAT version bump) naturally produces a new cache entry without invalidating the old one. Old entries remain valid for any user still on the previous DAT version. Settings → Media shows how much space the downloads take, and a button there deletes them after asking (`src/mame_curator/media/spec.md` § Clearing the cache). Deleting `data/media-cache/` by hand works too.
 
 ### 6.4 `copy/`
 
@@ -289,6 +289,8 @@ POST   /api/updates/apply               apply available updates
 
 # Media
 GET    /media/{name}/{kind}             proxy/fallback for media images
+GET    /api/media/cache                 how much space downloaded pictures take
+DELETE /api/media/cache                 delete the downloaded pictures
 
 # Help / docs (served from bundled markdown)
 GET    /api/help/index                  table of contents

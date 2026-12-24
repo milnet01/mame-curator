@@ -15,6 +15,10 @@ import { http, HttpResponse, type JsonBodyType } from "msw";
  */
 export const baseHandlers: Parameters<typeof setupServer> = [
   http.get("/api/media/sources", () => HttpResponse.json({ sources: [] })),
+  // mame-curator-1260: the Media tab also asks what the app has downloaded.
+  http.get("/api/media/cache", () =>
+    HttpResponse.json({ folder: "/data/media-cache", files: 0, bytes: 0 }),
+  ),
   // P10 chunk 11: the Alternatives drawer's AboutSection fires
   // useWikipediaExtract on mount; default to "no page" so drawer-rendering
   // tests don't hit an unhandled request. Tests that assert the About text

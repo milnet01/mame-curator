@@ -383,6 +383,8 @@ from mame_curator.api.schemas_overrides import (  # noqa: E402
     StateView,
 )
 from mame_curator.api.schemas_pictures import (  # noqa: E402
+    MediaCacheCleared,
+    MediaCacheUsage,
     PictureCandidate,
     PictureCandidates,
     PictureChoiceView,
@@ -446,6 +448,8 @@ __all__ = (
     "JobStatus",
     "LaunchResponse",
     "LibraryFacets",
+    "MediaCacheCleared",
+    "MediaCacheUsage",
     "MediaConfig",
     "Notes",
     "NotesPutRequest",

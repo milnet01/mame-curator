@@ -70,6 +70,10 @@ export type SchemaTypeParity = [
     Equal<z.output<typeof S.PictureCandidatesSchema>, T.PictureCandidates>
   >,
   Expect<Equal<z.output<typeof S.PictureRetrySchema>, T.PictureRetry>>,
+  Expect<Equal<z.output<typeof S.MediaCacheUsageSchema>, T.MediaCacheUsage>>,
+  Expect<
+    Equal<z.output<typeof S.MediaCacheClearedSchema>, T.MediaCacheCleared>
+  >,
   Expect<
     Equal<z.output<typeof S.PictureChoiceViewSchema>, T.PictureChoiceView>
   >,

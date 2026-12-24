@@ -156,10 +156,11 @@ async def fetch_with_cache(
         raise MediaFetchError(f"unsupported scheme: {scheme!r} for {url!r}")
 
     path = cache_path_for(url, cache_dir)
-    # FP10 A4: TOCTOU-safe — cache writes are append-only via the
-    # atomic replace in download_into (no delete path); a concurrent rename
-    # produces a new inode whose bytes any reader after this exists()
-    # check sees correctly under POSIX.
+    # FP10 A4: TOCTOU-safe against other downloads — the atomic replace in
+    # download_into gives a new inode, so any reader after this exists() check
+    # sees whole bytes under POSIX. Only the user's clear (cache_clear.py)
+    # deletes a picture; one cleared between here and the serve fails that
+    # one view, and the next view downloads it again.
     if slot_exists(path, url):
         return path
 

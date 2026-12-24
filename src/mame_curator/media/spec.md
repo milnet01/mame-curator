@@ -348,6 +348,18 @@ The per-source step all three share is `resolve.answer_from`.
 - A marker that cannot be read or written is no miss: the sources are asked, and the view never fails.
 - `forget_misses(cache_dir, name)` deletes the game's markers for every kind. One that cannot be deleted is logged and stays.
 
+### Clearing the cache: `cache_size`, `clear_cache` (mame-curator-1260)
+
+- `cache_size(cache_dir) -> CacheSize(files, bytes)` counts the downloaded files. A folder not made yet holds none.
+- `clear_cache(cache_dir) -> CacheCleared(files, bytes, failed)` deletes them, and every remembered miss, which it does not count.
+- **Only the cache's own files are touched**, because the user can point `cache_dir` at a folder holding other files. A file is the cache's when it sits where the cache writes it (§ Cache layout) and its whole name is one the cache makes: 64 lower-case hex digits, then a picture suffix or none in the folder itself, `.json` in `mobygames/`, `.miss` in `misses/<kind>/`. A user's file named exactly so in one of those places cannot be told apart.
+- **No link inside the cache is followed or deleted.** `cache_dir` itself may be a link, as it may for a download.
+- **No folder is deleted**, so a download running during a clear still saves its picture. Its `.tmp` file is skipped and not counted until it is `STALE_PART_S` (an hour) old, when only a crash can have left it.
+- Everything is listed before anything is deleted. A folder that cannot be read raises `MediaCacheError`, with nothing deleted.
+- A file that cannot be deleted is logged, stays, and counts in `failed`.
+- A picture deleted between its lookup and its serving fails that one view. The next view downloads it again.
+- Both read the disk, so a caller runs them off the event loop.
+
 ### `async resolve_wikipedia_extract(machine, *, cache_dir, client, limiter) -> WikipediaExtract | None`
 
 Standalone (no source object), so the `limiter: TokenBucket` is an explicit
@@ -531,7 +543,8 @@ key is available to this project.
   `os.replace` → `fsync_parent_dir`. In-filesystem rename, so EXDEV never
   applies.
 - **Read:** `Path.exists()` → return. No mtime / checksum / LRU. The cache is
-  permanent by design; a 404 is never written as a picture.
+  permanent by design until the user clears it (§ Clearing the cache); a 404
+  is never written as a picture.
 - **Subfolders:** `mobygames/` holds MobyGames' JSON bodies; `misses/`
   holds the remembered misses (§ Remembered misses).
 
@@ -593,6 +606,8 @@ The following are **caller-side** and live outside `media/`:
   `api/routes/media.py`. **A single source's 5xx / transport failure no longer
   maps to a `502`** — `resolve_image` swallows it and advances the chain; a
   whole-chain miss is the existing `404 media_upstream_not_found`.
+- **The size and the clear button** — `GET` and `DELETE /api/media/cache`, in
+  `api/routes/media_cache.py`.
 - **`MediaConfig` schema** (`fetch_videos`, `cache_dir`, `snaps_dir`, `sources`,
   `arcadedb_rate_limit_per_min`, `mobygames_rate_limit_per_min`) + the
   `SourceReadinessRow` / `SourceReadiness` / `SourceSecret` wire models —

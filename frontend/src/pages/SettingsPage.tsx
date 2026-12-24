@@ -220,7 +220,8 @@ export function SettingsPage({
       )}
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList>
+        {/* Wraps: at the largest text one row is wider than the window. */}
+        <TabsList className="max-w-full flex-wrap justify-start group-data-[orientation=horizontal]/tabs:h-auto">
           {SECTION_KEYS.map((key) => (
             <TabsTrigger key={key} value={key}>
               {strings.settings.sections[key]}
