@@ -1188,7 +1188,7 @@ wave lands.
   Source: in-session-2026-09-28 (mame-curator-1124).
   Lanes: frontend.
 
-- 📋 [mame-curator-1134] **Vitest failed once in the pre-push gate, then passed twice.**
+- ✅ [mame-curator-1134] **Vitest failed once in the pre-push gate, then passed twice.**
   On 2026-10-15 the pre-push gate on commit 65257b3 (docs and a
   comment only) failed at Vitest. A standalone `npx vitest run`
   then passed all tests, and the retried push passed the whole gate.
@@ -1215,6 +1215,8 @@ wave lands.
   GuidePage_entry INV-1 (a waitFor/findBy timed out); the same two files
   failed once then passed twice alone, and the full suite passed at load
   12.
+  2026-12-24: Vitest no longer fails on a busy machine. Pushed as
+  d719e0f, not yet released.
   **Layman:** The frontend tests failed once for no clear reason during a push, then passed on their own and on the retry; find the unreliable test.
   Kind: investigate.
   Source: in-session-2026-10-15.
@@ -2885,21 +2887,25 @@ P14 (per-game review state).
   Source: user-request-2026-11-16.
   Lanes: parser, filter, copy, api, frontend.
 
-- 📋 [mame-curator-1260] **A Settings button that clears the picture cache, with its size shown.**
+- ✅ [mame-curator-1260] **A Settings button that clears the picture cache, with its size shown.**
   docs/design.md § 6.3 and § 8 promise it: "The user can clear the cache from
   the Settings page (one click)" and "Media (cache size + clear)". It was
   never built; strings_internal.ts holds orphan strings for it. Clearing is
   a destructive action, so design.md's confirm rule applies. The user
   decided 2026-11-16 that it is still owed.
+  2026-12-24: Settings > Media shows the size and deletes only the app's
+  own downloads. Pushed as d719e0f, not yet released.
   **Layman:** Settings shows how much space downloaded pictures take, and one button frees it.
   Kind: feature.
   Source: user-decision-2026-11-16 (mame-curator-1231 CR-10-7).
   Lanes: frontend, api, media.
 
-- 📋 [mame-curator-1261] **A Settings button that runs the first-time setup questions again.**
+- ✅ [mame-curator-1261] **A Settings button that runs the first-time setup questions again.**
   docs/design.md § 8 lists "Re-run wizard" among the Settings sections; it
   was never built. It reuses the browser setup wizard of mame-curator-1145.
   The user decided 2026-11-16 that it is still owed.
+  2026-12-24: Runs from Settings with the answers in use filled in.
+  Pushed as d719e0f, not yet released.
   **Layman:** Settings can walk you through the setup questions again, as on the first start.
   Kind: feature.
   Source: user-decision-2026-11-16 (mame-curator-1231 CR-10-7).
@@ -5890,7 +5896,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Source: release-1.5.0-2026-12-23.
   Lanes: packaging, ci.
 
-- 📋 [mame-curator-1296] **Add the automatic checks the December review found missing.**
+- ✅ [mame-curator-1296] **Add the automatic checks the December review found missing.**
   - An axe-core accessibility scan of the main pages. The coding standard
     promised one; none exists, and the standard now says so.
   - A gate on the frontend line caps of coding-standards section 2. App.tsx,
@@ -5900,12 +5906,15 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   2026-12-24: the workflow check (zizmor), the AppImage task count, the
   file split and the accessibility scan are built on branches n-py and
   n-fe, waiting to merge.
+  2026-12-24: zizmor, the BLE rule, the line caps and the accessibility
+  scan all run in the checks; the AppImage build counts its stages.
+  Pushed as d719e0f, not yet released.
   **Layman:** Four checks that would catch accessibility slips, oversized files and unsafe release steps by themselves.
   Kind: test.
   Source: review-code-2026-12-07.
   Lanes: ci, tests, frontend.
 
-- 📋 [mame-curator-1297] **Never start a program that an imported backup names.**
+- ✅ [mame-curator-1297] **Never start a program that an imported backup names.**
   Launch runs whatever `paths.retroarch` holds, and importing a backup sets it
   (routes/games.py `launch`; `import_path_errors` checks only NUL bytes and
   same-folder clashes). Confirmed by reading. Fix: an import never takes
@@ -5913,16 +5922,20 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   stay, and the reply says so.
   Waiting-on: user (agree that RetroArch's program and core never come from a
   backup? Recommended: yes, 2026-12-24). Built on that answer.
+  2026-12-24: A Backup import keeps this computer's RetroArch program
+  and core. Pushed as d719e0f, not yet released.
   **Layman:** A backup file from somebody else could make the Launch button start a program you did not choose.
   Kind: security.
   Source: review-code-2026-12-23.
   Priority: 1 — a shared Backup file could run any program on Launch.
   Lanes: api.
 
-- 📋 [mame-curator-1298] **A copy that finds no source files must not empty the playlist.**
+- ✅ [mame-curator-1298] **A copy that finds no source files must not empty the playlist.**
   copy/runner.py: an OVERWRITE copy whose source files are all missing writes an
   empty playlist and reports OK. Only the command line or a direct API call
   reaches it; the page sends APPEND.
+  2026-12-24: An OVERWRITE copy with no game keeps the playlist. Pushed
+  as d719e0f, not yet released.
   **Layman:** If your games drive is not connected, one kind of copy from the command line empties the RetroArch playlist and says all went well.
   Kind: fix.
   Source: review-code-2026-12-23.
@@ -5959,6 +5972,9 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Recommended: yes. Should restoring a snapshot leave today's folder access
   alone, as a backup does? Recommended: yes. Should a changed game list load at
   once instead of asking for a restart? Recommended: yes.
+  2026-12-24: five parts pushed as d719e0f: notes snapshot, damaged
+  restore refused, same-folder copy refused, look again asks again,
+  Ctrl-C cancels.
   **Layman:** About a hundred smaller problems a review found, from missing undo steps to wrong messages.
   Kind: review-fix.
   Source: review-code-2026-12-23.
@@ -5980,7 +5996,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Priority: 2 — the screens, the command line and the launchers have not been read.
   Lanes: frontend, cli, ci.
 
-- 📋 [mame-curator-1302] **The missing-listxml banner must not push the games down after they show.**
+- ✅ [mame-curator-1302] **The missing-listxml banner must not push the games down after they show.**
   ListxmlBanner draws once /api/setup/check answers, above the grid. Seen when
   it broke a browser test in the 1.6.0 release gate, 2026-12-23. Reserve the
   place, or hold the grid until the check has answered.
@@ -5992,13 +6008,15 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   2026-12-24: "Response has been disposed" did come back, in
   library-keyboard.spec.ts on two branches cut before 6d1430a, so that
   commit covers a real fault too.
+  2026-12-24: The games wait for the check, at most 3 seconds; a later
+  banner goes below them. Pushed as d719e0f, not yet released.
   **Layman:** On a slow computer a message appears late and moves the games, so a click can miss.
   Kind: ux.
   Source: review-code-2026-12-23.
   Priority: 2 — at the largest text the banner hides every game.
   Lanes: frontend.
 
-- 📋 [mame-curator-1303] **Quick edits and late saves must not lose what the user just chose.**
+- ✅ [mame-curator-1303] **Quick edits and late saves must not lose what the user just chose.**
   High, from the code review; re-check each before fixing.
   - ChipListEditor, LanguagesField, ArrowReorderList, MediaTab: each builds the
     whole list from the last saved value, so a second quick edit drops the first.
@@ -6008,13 +6026,19 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
     which is lost when the page changes or a second choice is made.
   - useLibraryCopy: a copy in the cart is matched by name, not by version.
   - PathField: clearing a required folder saves the app's own working folder.
+  2026-12-24: all five points are built on branch n-edits and go out
+  with the next push. Left: the server still accepts an empty required
+  path; only the Settings page refuses it.
+  2026-12-24: All five points fixed. The server still accepts an empty
+  required path; the page refuses it. Pushed as d719e0f, not yet
+  released.
   **Layman:** Two quick changes in Settings can lose the first one, an old note can replace a newer one, and a chosen version can miss the cart.
   Kind: fix.
   Source: review-code-2026-12-24.
   Priority: 1 — the app says saved, but a choice or note is lost.
   Lanes: frontend.
 
-- 📋 [mame-curator-1304] **The Library must not skip games, or ask a stopped server for ever.**
+- ✅ [mame-curator-1304] **The Library must not skip games, or ask a stopped server for ever.**
   - useGames: pages by offset while marks change what the filter matches, so the
     Pending walkthrough skips games (High).
   - LibraryGrid: a failed next page is retried about every second (High).
@@ -6024,6 +6048,8 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
     after changing page; another job's events are taken as this one's.
   - GuidePage: Start here does nothing while the guide is open; Copy more games
     after a lost connection hides a running copy.
+  2026-12-24: All points fixed. Under a review filter pages start after
+  the last game held. Pushed as d719e0f, not yet released.
   **Layman:** Marking games as reviewed can make the list jump over others, and a lost connection repeats its error every second.
   Kind: fix.
   Source: review-code-2026-12-24.
@@ -6039,6 +6065,11 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   - Focus lost: cart removal, Clear filters, sessions, Look in more places,
     Dry-run. Reorder buttons are under 24 px. No page titles. Card columns ignore
     text size. The red error words are weak in four themes (wt-fe changes these).
+  2026-12-24: the hover colours are pushed as d719e0f; the rest is being
+  built on branch n-access.
+  Waiting-on: user (Publish 1.6.1 with the fixes since 1.6.0?,
+  2026-12-24). Recommended: yes, once this item is in, since it stops
+  lost choices and skipped games.
   **Layman:** Some buttons lose their words under the mouse, tall windows cut off their buttons at the largest text, and screen readers miss card warnings.
   Kind: accessibility.
   Source: review-code-2026-12-24.
