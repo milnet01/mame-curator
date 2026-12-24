@@ -664,7 +664,8 @@ kept: a restore never grants folder access (mame-curator-1225, user decision
   lookup goes through `media.resolve_image_remembered`, with
   `config.media` as its settings text, so changing any picture setting asks
   again. A `?source=` lookup is never remembered.
-  `POST /api/media/{name}/retry` forgets the game's misses, looks for its
+  `POST /api/media/{name}/retry` forgets the game's misses and the sources'
+  cached replies about it (`media/spec.md` § Remembered misses), looks for its
   card picture as the card would, and returns
   `PictureRetry {short_name, found}`. Unknown `name` → 404
   `game_not_found`.

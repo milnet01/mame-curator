@@ -87,6 +87,7 @@ mame-curator-1143 (remembered misses — lives in ``misses.py``):
 
 - ``resolve_image_remembered`` — ``resolve_image``, but a game with no
   picture is not asked again for ``MISS_DAYS``.
+- ``forget_lookups`` — drop the sources' cached replies about a game.
 - ``forget_misses`` — drop a game's remembered misses at once.
 """
 
@@ -113,7 +114,12 @@ from mame_curator.media.candidates import (
     resolve_pair,
 )
 from mame_curator.media.local_folders import EsdeSource, RetroArchThumbnailsSource
-from mame_curator.media.misses import MISS_DAYS, forget_misses, resolve_image_remembered
+from mame_curator.media.misses import (
+    MISS_DAYS,
+    forget_lookups,
+    forget_misses,
+    resolve_image_remembered,
+)
 from mame_curator.media.mobygames import (
     MobyGamesSource,
     SourceDisabledFlag,
@@ -183,6 +189,7 @@ __all__ = [
     "fetch_text_with_cache",
     "fetch_with_cache",
     "file_digest",
+    "forget_lookups",
     "forget_misses",
     "list_candidates",
     "mobygames_key_path",
