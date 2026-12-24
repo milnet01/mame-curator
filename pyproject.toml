@@ -63,6 +63,7 @@ dev = [
     "ruff>=0.15",
     "mypy>=2.1",
     "bandit>=1.8",
+    "zizmor>=1.33",             # security linter for .github/workflows
     "pre-commit>=4.0",
     "types-PyYAML>=6.0",
 ]
@@ -92,6 +93,7 @@ select = [
     "SIM",  # flake8-simplify
     "RUF",  # ruff-specific rules
     "S",    # flake8-bandit (security)
+    "BLE",  # flake8-blind-except: a broad catch needs "# noqa: BLE001" and why
     "D",    # pydocstyle
 ]
 ignore = [

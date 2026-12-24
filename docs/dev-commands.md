@@ -23,7 +23,8 @@ uv sync && { git config --unset-all core.hooksPath || true; } \
 
 # Backend-only gate (must pass on `main`; a subset of the above)
 uv run ruff check && uv run ruff format --check && uv run mypy \
-    && uv run bandit -c pyproject.toml -r src && uv run pytest
+    && uv run bandit -c pyproject.toml -r src \
+    && uv run zizmor --offline .github/workflows && uv run pytest
 
 # Single test
 uv run pytest tests/parser/test_dat_basic.py::test_parse_dat_returns_dict_keyed_by_short_name -xvs

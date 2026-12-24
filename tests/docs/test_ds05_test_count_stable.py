@@ -474,6 +474,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # Bumped 2026-12-24 (mame-curator-1292): a save keeps the themes it cannot read. 1667 → 1668.
 # Bumped 2026-12-24 (mame-curator-1299): the bundle gives the library path back. 1668 → 1669.
 EXPECTED_PYTEST_DECLARATIONS = 1669
+# Bumped 2026-12-24 (mame-curator-1296): the AppImage build counts its stages. 1667 → 1668.
+EXPECTED_PYTEST_DECLARATIONS = 1668
 # Bumped 2026-05-17 (P14 chunk 7): +3 vitest declarations for the new
 # frontend/src/hooks/__tests__/useReviewState.test.tsx (optimistic
 # update + rollback + clear). 289 → 292.
