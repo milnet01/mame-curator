@@ -117,6 +117,8 @@ def test_a_failed_read_is_not_kept(
     assert (
         client.patch("/api/config", json={"paths": {"source_dat": str(other)}}).status_code == 200
     )
+    # The save read this file, so change it: the next check has to read it again.
+    other.write_bytes(other.read_bytes() + b"\n")
     failures = [OSError("no space left on device")]
 
     def flaky_parse_dat(path: Path) -> Any:

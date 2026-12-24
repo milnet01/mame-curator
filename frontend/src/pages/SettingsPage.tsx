@@ -155,6 +155,9 @@ export function SettingsPage({
       <GuideAction primary to="/settings/guide">
         {strings.guide.settings.entry}
       </GuideAction>
+      <GuideAction to="/settings/setup">
+        {strings.guide.setupAgain.entry}
+      </GuideAction>
 
       {/* FP11 § B3 + FP16 § C: read-only Setup banner driven by R35.
           FP16 enriches the original binary "ready / incomplete" with

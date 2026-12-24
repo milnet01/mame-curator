@@ -1,7 +1,7 @@
 <!-- ants-spec-format: 1 -->
 # mame-curator-1145 — Set up MAME Curator in the browser, one question per screen
 
-**Status:** accepted (2026-10-30); amended 2026-12-04 (mame-curator-1284: Back hidden during the list check and a repeat press's refetch; the save sends only its keys; §4.2, §4.3, INV-10).
+**Status:** accepted (2026-10-30); amended 2026-12-04 (mame-curator-1284: Back hidden during the list check and a repeat press's refetch; the save sends only its keys; §4.2, §4.3, INV-10); amended 2026-12-23 (mame-curator-1261: the questions can run again from Settings; §4.6, INV-15, INV-17 to INV-20).
 **Kind:** accessibility.
 **Source:** ROADMAP mame-curator-1145 (user, 2026-10-30: "That wizard is basically all I wanted right from the beginning.").
 
@@ -31,7 +31,7 @@ Author's calls, open to the cold review and the user:
 - **Ending setup mode needs no restart.** §4.1 re-reads the DAT on a save. §8 says why a "please restart" screen lost.
 - **The launchers stop asking.** With no `config.yaml`, `run.sh` and `run.bat` go straight to `serve`, which writes the per-user starter config. `mame-curator setup` stays as a command for scripts and for people who want it.
 - **No welcome or finished screen.** The wizard's last answer leads straight to "Which games would you like?".
-- **Nothing is pre-filled.** The starter config's folders are empty ones the app made, so offering them would invite a user to accept a folder with no games.
+- **Nothing is pre-filled on a first run** (§4.6 for a later one). The starter config's folders are empty ones the app made, so offering them would invite a user to accept a folder with no games.
 
 ## 4. Design
 
@@ -92,17 +92,17 @@ frontend/src/lib/playlistPath.ts                      playlistIn(dest)
 
 `retroarch_playlist` is `config.paths.retroarch_playlist` when `dest_roms` equals `config.paths.dest_roms`, so a user repairing a working setup keeps a playlist they placed themselves. Otherwise it is `playlistIn(dest_roms)`, which joins with the separator `dest_roms` uses and adds none after a trailing one. The server merges the four keys into the saved paths, so the others are kept.
 
-While the save runs, and while a repeat press refetches (below), Back and the exit are hidden, the action shows busy, and a `role="status"` element says "Reading your game list. This can take a minute."
+While the save runs, its refetch included, Back and the exit are hidden, the action shows busy, and a `role="status"` element says "Reading your game list. This can take a minute."
 
 | The save's answer | What the wizard does |
 |---|---|
-| Success, `restart_required` false | `useConfigPatch` has already refetched everything (below). `GuidePage` then sees `setup_required` false and shows the guide's first step, and marks the guide seen. The wizard shows `strings.guide.loadFailed` only if the cached setup check still says `setup_required` once the refetch is over (§6). A reply with `setup_ended` false here is a repeat press after that alert: the wizard repeats the refetch first |
+| Success, `restart_required` false | `useConfigPatch` has already refetched everything (below). `GuidePage` then sees `setup_required` false and shows the guide's first step, and marks the guide seen. The wizard shows `strings.guide.loadFailed` only if the cached setup check still says `setup_required` once the refetch is over (§6). A reply with `setup_ended` false here is a repeat press after that alert. It names a game list, so the hook refetches again (§4.6) |
 | Success, `restart_required` true | Returns to step 2 with `role="alert"`: "That file could not be read as a game list. Please choose another." |
 | Refused or failed | Stays on step 3 with `apiErrorMessage` in a `role="alert"` element. Actions and Back return |
 
 Choosing the games folder as the destination is stopped on step 3 before any save, with `role="alert"`: "Please choose a different folder from the one holding your games." The guide's Where step stops it the same way. Both compare the two paths as text, because the page cannot resolve them; the server's refusal (§4.1) catches the same folder reached by another route, and says the same sentence.
 
-`useConfigPatch`'s `onSuccess` refreshes everything when the reply's `setup_ended` is true, and reads no cached answer to decide. The mutation therefore stays pending, and the action busy, until the refetch settles or 30 seconds pass, so one hung request cannot leave the wizard busy for ever. A Settings save that ends setup mode refreshes too, and no prompt is needed.
+`useConfigPatch`'s `onSuccess` refreshes everything when the reply's `setup_ended` is true, or the save named a game list, and reads no cached answer to decide. The mutation therefore stays pending, and the action busy, until the refetch settles or 30 seconds pass, so one hung request cannot leave the wizard busy for ever. A Settings save that ends setup mode refreshes too, and no prompt is needed.
 
 "Everything" leaves out `["updates", "startup"]`, which is one check per session and can wait 30 seconds on a network failure. `useSnapshotRestore` and `useConfigImport` always refresh everything the same way, because both replace most of what the page holds.
 
@@ -147,6 +147,20 @@ Its strings change for every caller, to plain words:
 ### 4.5 The launchers
 
 `run.sh` and `run.bat` lose their "config.yaml — interactive setup if missing" block, and their closing `serve` line is unchanged. `serve` with no `--config` already resolves `./config.yaml`, then creates the per-user starter (`resolve_config_path`, `ensure_starter_config`). A user with a `./config.yaml` sees no change.
+
+### 4.6 The questions again, from Settings (mame-curator-1261)
+
+Settings has a link, "Answer the setup questions again", to `/settings/setup`. `SetupAgainPage` renders the same `SetupWizard` with `again`, which changes this much and nothing else:
+
+- **Every answer is filled in** with the setting in use, marked "In use now" while it is unchanged. The first screen says so, and that nothing is saved until the last question is finished.
+- **The way out is "Back to Settings"**, on every screen, a running save included. A save that fails after the user has left says so in a toast.
+- **The last question saves only what changed**, in one `PATCH /api/config`. With nothing changed there is no save, and the page says so. The playlist follows the destination only when it sat directly in the old one, as in the guide's Where step.
+- **A refused save returns to the question it is about**, with the reason in a `role="alert"` element and every answer kept.
+- **A finished run ends on "Your answers are saved."**, not in the guide.
+
+While setup mode is on, `/settings/setup` goes to `/start`, because that run is still the first.
+
+**A new game list takes effect at once.** Outside setup mode the server reads a changed `source_dat` through before saving. One that does not read is a 422 `game_list_unreadable` on `paths.source_dat`, with nothing saved: kept, it would leave the app on the old games and in setup mode at the next start. One that reads is loaded as a new reference file is (`src/mame_curator/api/spec.md`). A list changed on the Paths tab is saved the same way.
 
 ## 5. Invariants
 
@@ -206,13 +220,29 @@ Its strings change for every caller, to plain words:
   *Test:* `frontend/e2e/setup-wizard.spec.ts` starts its own `mame-curator serve` from a temporary starter config on its own port, with its own origin, so the browser holds no guide key. It uses the fixture DAT `tests/parser/fixtures/mini.dat.xml`.
   *Breaks when:* any link in the journey is missing, which is what the unit tests' fake handlers cannot show.
 
-- **INV-15** — In setup mode, restoring a snapshot or importing a backup retries the DAT exactly as a save does, and says so in `setup_ended` and `restart_required`. Outside setup mode neither retries. Both hooks refresh everything.
+- **INV-15** — In setup mode, restoring a snapshot or importing a backup retries the DAT exactly as a save does, and says so in `setup_ended` and `restart_required`. Outside setup mode neither retries, though one naming another game list loads it (§4.6). Both hooks refresh everything.
   *Test:* `tests/api/test_setup_save.py`, and `useConfig.test.tsx` for the hooks.
   *Breaks when:* a route keeps only `replace_world`, or a hook refreshes only the snapshots.
 
 - **INV-16** — A snapshot whose files will not load leaves the disk as it was before the restore, so the next save cannot mix the two.
   *Test:* `tests/api/test_setup_save.py`.
   *Breaks when:* the route reloads the files without putting back what it replaced.
+
+- **INV-17** — Run again, the questions hold the answers in use, and keeping them all sends no save.
+  *Test:* `frontend/src/pages/__tests__/SetupAgainPage.test.tsx`.
+  *Breaks when:* the answers start empty, or a finish always sends a PATCH.
+
+- **INV-18** — Run again, every screen has the way back to Settings, and leaving before the last answer sends no save.
+  *Test:* `SetupAgainPage.test.tsx`, and `frontend/e2e/setup-again.spec.ts`, comparing the config file.
+  *Breaks when:* a question saves its own answer, or the exit hides during a save.
+
+- **INV-19** — Run again, the save holds only the settings the user changed, and the playlist only when it sat in the old destination. No override, session, note or picture file changes.
+  *Test:* `SetupAgainPage.test.tsx` for the save, `tests/api/test_mame_curator_1261_setup_again.py` for the files.
+  *Breaks when:* the first run's four keys are sent, which moves a playlist the user placed.
+
+- **INV-20** — Outside setup mode, a save naming another game list loads its games before it answers, and one naming a list that does not read is refused with nothing saved. Neither read runs on the event loop.
+  *Test:* `tests/api/test_mame_curator_1261_setup_again.py`, and `setup-again.spec.ts` for the journey.
+  *Breaks when:* `source_dat` leaves `state.REFERENCE_PATHS`, or the check is skipped.
 
 ## 6. Failure modes
 
@@ -243,6 +273,8 @@ Its strings change for every caller, to plain words:
 | INV-13 | `tests/tools/test_run_sh_port.py` |
 | INV-14 | `frontend/e2e/setup-wizard.spec.ts` |
 | INV-15, INV-16 | `tests/api/test_setup_save.py`, `frontend/src/hooks/__tests__/useConfig.test.tsx` |
+| INV-17, INV-18, INV-19 | `frontend/src/pages/__tests__/SetupAgainPage.test.tsx`, `frontend/e2e/setup-again.spec.ts`, `tests/api/test_mame_curator_1261_setup_again.py` |
+| INV-20 | `tests/api/test_mame_curator_1261_setup_again.py`, `frontend/e2e/setup-again.spec.ts` |
 
 **Existing tests that change:** `test_dat_change_requests_restart` (INV-2), `GuidePage_entry.test.tsx`'s setup case (INV-6), and `FsBrowser.test.tsx`'s literals for the changed strings.
 
@@ -276,6 +308,7 @@ Each new test must be seen to fail before its code exists. `frontend/e2e` runs b
 | INV-13 | `test_run_sh_port.py` |
 | INV-14 | **nothing automatic** — `setup-wizard.spec.ts` runs by hand, because no gate runs `frontend/e2e` |
 | INV-15, INV-16 | `tests/api/test_setup_save.py`, `useConfig.test.tsx` |
+| INV-17, INV-18, INV-19, INV-20 | `SetupAgainPage.test.tsx`, `test_mame_curator_1261_setup_again.py` |
 | The words and the large text suit this user | **nothing** — only the user can judge this, on the running app |
 
 ## 11. Cross-doc impact

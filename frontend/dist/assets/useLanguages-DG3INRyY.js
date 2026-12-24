@@ -1,0 +1,1 @@
+import{T as e,t}from"./useApi-yVR4r840.js";function n(){return t([`languages`],`/api/languages`,e,{staleTime:6e4})}export{n as t};

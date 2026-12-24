@@ -51,12 +51,14 @@ from mame_curator.filter import (
     load_review_state,
     load_sessions,
 )
+from mame_curator.parser import ParserError, parse_dat
 
 router = APIRouter()
 
 
 # The page shows `msg` for this type; a `path_` type reads "could not be found".
 _SAME_FOLDER_WORDS = "Please choose a different folder from the one holding your games."
+_NOT_A_GAME_LIST_WORDS = "That file could not be read as a game list. Please choose another."
 _GRANTS_NOT_PATCHABLE = FieldError(
     loc="fs.granted_roots",
     msg="Folder access is given in the folder picker, not here.",
@@ -96,8 +98,8 @@ async def swap_in_and_reply(request: Request, new_world: WorldState) -> AppConfi
     mame-curator-1145 §4.1, INV-4, INV-15: the swap comes first, so an
     unexpected failure in the retry cannot leave the running config behind the
     file. Off the event loop, because a full DAT takes seconds to read. Outside
-    setup mode, a new listxml or reference INI is re-read the same way
-    (mame-curator-1257).
+    setup mode, a new game list, listxml or reference INI is re-read the same
+    way (mame-curator-1257, mame-curator-1261).
     """
     state = request.app.state
     previous: WorldState = state.world
@@ -212,6 +214,21 @@ def _validate_paths(
     return tuple(errs)
 
 
+def _require_game_list(dat: Path) -> None:
+    """Refuse a new game list that will not read, while the old one still works.
+
+    Kept, it would leave the app running the old games and starting in setup
+    mode next time (mame-curator-1261).
+    """
+    try:
+        parse_dat(dat)
+    except (ParserError, OSError) as exc:
+        unreadable = FieldError(
+            loc="paths.source_dat", msg=_NOT_A_GAME_LIST_WORDS, type="game_list_unreadable"
+        )
+        raise ConfigError(f"game list not saved: {exc}", fields=(unreadable,)) from exc
+
+
 @router.get("/api/config", response_model=AppConfigResponse)
 def get_config(request: Request, world: WorldState = Depends(get_world)) -> AppConfigResponse:
     return _to_response(world.config, restart_required=_restart_required(request))
@@ -238,6 +255,7 @@ async def patch_config(
     async with request.app.state.world_lock:
         world: WorldState = request.app.state.world
         base = world.config.model_dump(mode="json")
+        base_dat = world.config.paths.source_dat
         body_dict = body.model_dump(mode="json", exclude_none=True)
         merged = deep_merge(base, body_dict)
         try:
@@ -259,6 +277,9 @@ async def patch_config(
         )
         if path_errs:
             raise ConfigError("config validation failed", fields=path_errs)
+
+        if not world.setup_required and new_config.paths.source_dat != base_dat:
+            await asyncio.to_thread(_require_game_list, new_config.paths.source_dat)
 
         # FP09 B6: short-circuit no-op PATCH so the world (and its
         # filter_result / allowed_roots) preserves identity. Spec § "What does

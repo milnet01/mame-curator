@@ -310,7 +310,7 @@ There is no `setup/` package. Setup happens in two places.
 
 `serve` picks its host and port, and opens the browser once the port accepts connections: [`cli/spec.md` § `serve` host, port and browser resolution](../src/mame_curator/cli/spec.md#serve-host-port-and-browser-resolution). It does not look for another port when its own is taken. A second launch on the same data folder opens the running copy instead: [`cli/spec.md` § One copy per data folder](../src/mame_curator/cli/spec.md#one-copy-per-data-folder).
 
-**The first-run wizard.** In setup mode the browser shows the wizard of [mame-curator-1145](specs/mame-curator-1145-setup-wizard.md): three questions in large text, saved together at the end, and then the Library works without a restart. The desktop bundles reach it too, through the starter configuration `ensure_starter_config` writes.
+**The first-run wizard.** In setup mode the browser shows the wizard of [mame-curator-1145](specs/mame-curator-1145-setup-wizard.md): three questions in large text, saved together at the end, and then the Library works without a restart. The desktop bundles reach it too, through the starter configuration `ensure_starter_config` writes. Settings → **Answer the setup questions again** runs it later, with the answers in use filled in.
 
 ### 6.7 `updates/` — self-update and INI refresh
 
@@ -516,7 +516,7 @@ Quick visual overview: total games / total size, breakdown by genre (donut), by 
 
 #### Settings page
 
-Sections: Paths, Filters, Picker, UI (theme + layout + sort), Updates, Media (cache size + clear), Snapshots (rollback config/overrides/sessions), Export/Import settings, Re-run wizard, About (version, license, links).
+Sections: Paths, Filters, Picker, UI (theme + layout + sort), Updates, Media (cache size + clear), Snapshots (rollback config/overrides/sessions), Export/Import settings, About (version, license, links). Two large links above them lead to the step-by-step settings guide and to the setup questions again (§ 6.6).
 
 ### UI controls — switches over checkboxes
 

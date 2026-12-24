@@ -72,7 +72,7 @@ readable at startup.
 
 - **`build_world(config_path)`** — called at startup, by `retry_setup` on
   a save in setup mode (mame-curator-1145 §4.1), and by `reload_references`
-  on a save naming a new reference file (mame-curator-1257). Parses the DAT,
+  on a save naming a new game list or reference file (mame-curator-1257). Parses the DAT,
   the five reference INIs (each optional in config), and the listxml joins;
   runs the filter; composes the allowlist; returns the assembled world.
   A `source_dat` that raises `ParserError` or `OSError` (missing, truncated
@@ -580,11 +580,15 @@ does unless its caller asks otherwise:
     input raises. The save is swapped in before the retry
     (mame-curator-1145 §4.1, INV-1 to INV-5, amending mame-curator-1095 § 4.2b).
   - Outside setup mode, a save, restore or import that changes
-    `paths.listxml` or a reference INI path (`state.REFERENCE_PATHS`) runs
+    `paths.source_dat`, `paths.listxml` or a reference INI path
+    (`state.REFERENCE_PATHS`) runs
     `reload_references` off the event loop, after the swap. It puts in a
     world rebuilt by `build_world` and clears a stored INI preview. When an
     input raises or the DAT no longer loads, the swapped-in world stands and
-    a WARNING says so (mame-curator-1257).
+    a WARNING says so (mame-curator-1257). A save that changes `source_dat`
+    reads the new list through first, off the event loop. One that does not
+    read is a 422 `game_list_unreadable` on `paths.source_dat`, whose `msg` is
+    the sentence the user sees, and nothing is saved (mame-curator-1261).
   - The reply's `restart_required` is true when `server` differs from what
     this process started with, or when a save in setup mode left setup mode
     on. `GET /api/config` answers the same. `setup_ended` is true only in the

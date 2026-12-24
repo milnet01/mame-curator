@@ -472,7 +472,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # Bumped 2026-12-23 (mame-curator-1291): the rest of the 2026-12-07 review. 1552 → 1662.
 # Bumped 2026-12-23 (mame-curator-1294): the setup and guide rough edges. 1662 → 1667.
 # Bumped 2026-12-23 (mame-curator-1260): the picture cache's size and clear. 1667 → 1681.
-EXPECTED_PYTEST_DECLARATIONS = 1681
+# Bumped 2026-12-23 (mame-curator-1261): the setup questions again. 1681 → 1686.
+EXPECTED_PYTEST_DECLARATIONS = 1686
 # Bumped 2026-05-17 (P14 chunk 7): +3 vitest declarations for the new
 # frontend/src/hooks/__tests__/useReviewState.test.tsx (optimistic
 # update + rollback + clear). 289 → 292.
@@ -713,7 +714,8 @@ EXPECTED_PYTEST_DECLARATIONS = 1681
 # Bumped 2026-12-23 (mame-curator-1294): the setup and guide rough edges. 992 → 1008.
 # Bumped 2026-12-23 (mame-curator-1291): `it.each` counts too, less one test. 1008 → 1047.
 # Bumped 2026-12-23 (mame-curator-1260): the picture cache's size and clear. 1047 → 1052.
-EXPECTED_VITEST_DECLARATIONS = 1052
+# Bumped 2026-12-23 (mame-curator-1261): the setup questions again. 1052 → 1059.
+EXPECTED_VITEST_DECLARATIONS = 1059
 
 # Match both ``def test_…`` and ``async def test_…`` so async tests can't
 # be silently dropped without firing this guard.

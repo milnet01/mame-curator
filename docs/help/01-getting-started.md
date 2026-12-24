@@ -22,6 +22,11 @@ When you finish, your games load and the guide begins. You do not need to
 restart anything. If the app later cannot read your game list, **Start here**
 asks these questions again.
 
+To change an answer later, open **Settings** and choose **Answer the setup
+questions again**. Your answers now are filled in, and nothing is saved until
+you finish the last question. **Back to Settings** leaves at any time. The
+versions and pictures you chose, your sessions and your notes stay as they are.
+
 Your RetroArch playlist goes in the folder you copy to, as `mame.lpl`. To
 put it somewhere else, use **Settings**.
 

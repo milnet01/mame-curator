@@ -114,6 +114,14 @@ const SettingsGuidePage = lazy(
   ),
 );
 
+const SetupAgainPage = lazy(
+  reloadOnceIfMissing(() =>
+    import("@/pages/SetupAgainPage").then((m) => ({
+      default: m.SetupAgainPage,
+    })),
+  ),
+);
+
 const queryClient = createAppQueryClient();
 
 const PALETTE_ITEMS: CmdKItem[] = PAGES.map((page) => ({
@@ -583,6 +591,7 @@ export function ShellWithPalette() {
               <Route path="/stats" element={<StatsRoute />} />
               <Route path="/settings" element={<SettingsRoute />} />
               <Route path="/settings/guide" element={<SettingsGuidePage />} />
+              <Route path="/settings/setup" element={<SetupAgainPage />} />
               <Route path="/help" element={<HelpRoute />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
