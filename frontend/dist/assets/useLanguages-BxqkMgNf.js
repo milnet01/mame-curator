@@ -1,1 +1,0 @@
-import{I as e,t}from"./useApi-Kkd9MfeR.js";function n(){return t([`languages`],`/api/languages`,e,{staleTime:6e4})}export{n as t};
