@@ -152,6 +152,20 @@ def test_one_bad_entry_does_not_hide_the_others(
     assert len([r for r in caplog.records if r.name == "mame_curator.api.themes"]) == 2
 
 
+def test_a_save_keeps_the_entries_it_could_not_read(config_file: Path, client: Any) -> None:
+    """A theme from a newer version, or one with a typing mistake, is not erased."""
+    path = _themes_file(config_file)
+    path.parent.mkdir(exist_ok=True)
+    unread = {"e" * 16: {**STARTER, "name": "Newer", "glow": True}, "f" * 16: "a mistake"}
+    path.write_text(json.dumps({"themes": unread}), encoding="utf-8")
+
+    saved = _import(client, name="Another")
+    client.delete(f"/api/themes/{saved['id']}")
+
+    assert json.loads(path.read_text(encoding="utf-8"))["themes"] == unread
+    assert _names(client) == []
+
+
 def test_a_choice_with_no_theme_still_starts(config_file: Path, fake_home: Path) -> None:
     raw = yaml.safe_load(config_file.read_text(encoding="utf-8"))
     raw["ui"]["custom_theme"] = "no-such-theme"

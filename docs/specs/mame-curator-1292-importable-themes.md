@@ -123,7 +123,7 @@ Every key is required. Unknown and repeated keys are refused. A leading byte ord
 
 - **`data/themes.json`** holds `{"themes": {"<id>": <theme>}}`, each theme in §4.2's shape. An id is 16 lower-case hex digits made by the server. No name or path is built from the file's text.
 - **Loading** follows `load_pictures`: a missing file means no themes, silently; an unreadable or invalid one means no themes, with a WARNING. One invalid entry is skipped with a WARNING; the others load. `WorldState.themes` holds the result.
-- **Saving** snapshots the current file, then writes it atomically, as `write_pictures` does. At most 50 themes; one more is refused as `theme_invalid`, saying to delete one first.
+- **Saving** snapshots the current file, then writes it atomically, as `write_pictures` does. An entry that loading skipped stays in the file as it is, so a save never erases a theme a newer version wrote. At most 50 themes; one more is refused as `theme_invalid`, saying to delete one first.
 - **`ui.custom_theme: str | None = None`** is a new config key holding the chosen id. `ui.theme` keeps its list. An id with no theme is not an error.
 - Choosing an imported theme saves `{custom_theme: id, theme: base}`. Choosing a built-in saves `{custom_theme: null, theme: name}`. So a missing theme, or going back to v1.4.x, shows Dark or Light to match the theme's `base`. This replaces "always fall back to Dark", which would turn a light theme dark.
 

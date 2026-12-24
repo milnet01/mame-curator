@@ -302,8 +302,7 @@ def load_themes(path: Path) -> ThemeStore:
     """The stored themes; none when the file is missing, unreadable or invalid.
 
     A bad file, or a bad entry in a good one, logs a WARNING. Loading leaves
-    the file as it is; the next save writes only what loaded, and snapshots
-    the old file first.
+    the file as it is.
     """
     try:
         entries = store_entries(json.loads(path.read_bytes().decode("utf-8")))
@@ -321,9 +320,30 @@ def load_themes(path: Path) -> ThemeStore:
     return ThemeStore(themes=themes)
 
 
+def _unread_entries(path: Path) -> dict[str, Any]:
+    """The entries in the file that ``load_themes`` skips, as they are."""
+    try:
+        entries = store_entries(json.loads(path.read_bytes().decode("utf-8")))
+    except (OSError, ValueError, RecursionError):  # The whole file is bad: nothing to keep.
+        return {}
+    unread: dict[str, Any] = {}
+    for theme_id, data in entries.items():
+        try:
+            theme_from_entry(theme_id, data)
+        except ThemeInvalidError:
+            unread[theme_id] = data
+    return unread
+
+
 def write_themes(data_dir: Path, store: ThemeStore) -> None:
-    """Snapshot the current file, when there is one, then write ``store``."""
+    """Snapshot the current file, when there is one, then write ``store``.
+
+    An entry this version cannot read, such as one a newer version wrote, stays
+    in the file: a save must not erase what it did not understand.
+    """
     path = themes_path(data_dir)
+    unread: dict[str, Any] = {}
     if path.exists():
         snapshot_files(data_dir / "snapshots", {"themes.json": path})
-    write_json_atomic(path, store.model_dump(mode="json"))
+        unread = _unread_entries(path)
+    write_json_atomic(path, {"themes": {**unread, **store.model_dump(mode="json")["themes"]}})
