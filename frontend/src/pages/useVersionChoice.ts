@@ -24,6 +24,9 @@ export interface VersionChoiceReport {
  * `useOverride` waits for the game list to reload, so the page already shows
  * the choice when the message appears and `focusCard` can be found.
  */
+// mame-curator-1303: it hangs on each call's own promise, not on `mutate`'s
+// callbacks, which React Query drops once the page has gone and runs only for
+// the latest call. The cart would then send the old version.
 export function useVersionChoice(
   cart: UseCartResult,
   initialFocus: string | null = null,
@@ -46,47 +49,45 @@ export function useVersionChoice(
     family: Alternatives,
     report?: VersionChoiceReport,
   ) => {
-    override.mutate(req, {
-      onSuccess: ({ warnings, unusable }) => {
-        // A cart entry is saved under whichever version was on show when added.
-        // The version it was added as is no other version (mame-curator-1282).
-        const names = new Set(family.items.map((game) => game.short_name));
-        const [kept, ...extra] = cart.items
-          .map((item) => item.shortName)
-          .filter((name) => names.has(name));
-        if (kept !== undefined) {
-          cart.setVariant(kept, req.winner === kept ? undefined : req.winner);
-        }
-        // A family can have two entries, if its card changed between adds.
-        // Both would now send the same version.
-        if (extra.length > 0) cart.removeAll(extra);
-        setFocusCard(req.winner);
-        if (report) {
-          report.onSaved(warnings, unusable);
-          return;
-        }
-        // mame-curator-1234 (RR-09-3): the message is about older choices, so
-        // it counts `unusable`, as the version guide's page does.
-        if (unusable.length > 0) {
-          toast.warning(
-            strings.library.overrideOldChoicesUnusable(unusable.length),
-            {
-              duration: WARNING_MS,
-              action: {
-                label: strings.library.overrideForgetOld(unusable.length),
-                onClick: () => forgetOld(unusable),
-              },
+    override.mutateAsync(req).then(({ warnings, unusable }) => {
+      // A cart entry is saved under whichever version was on show when added.
+      // The version it was added as is no other version (mame-curator-1282).
+      const names = new Set(family.items.map((game) => game.short_name));
+      const [kept, ...extra] = cart
+        .read()
+        .map((item) => item.shortName)
+        .filter((name) => names.has(name));
+      if (kept !== undefined) {
+        cart.setVariant(kept, req.winner === kept ? undefined : req.winner);
+      }
+      // A family can have two entries, if its card changed between adds.
+      // Both would now send the same version.
+      if (extra.length > 0) cart.removeAll(extra);
+      setFocusCard(req.winner);
+      if (report) {
+        report.onSaved(warnings, unusable);
+        return;
+      }
+      // mame-curator-1234 (RR-09-3): the message is about older choices, so
+      // it counts `unusable`, as the version guide's page does.
+      if (unusable.length > 0) {
+        toast.warning(
+          strings.library.overrideOldChoicesUnusable(unusable.length),
+          {
+            duration: WARNING_MS,
+            action: {
+              label: strings.library.overrideForgetOld(unusable.length),
+              onClick: () => forgetOld(unusable),
             },
-          );
-          return;
-        }
-        const chosen = family.items.find((g) => g.short_name === req.winner);
-        toast.success(
-          strings.library.overrideApplied(chosen?.description ?? req.winner),
+          },
         );
-      },
-      onError: report?.onFailed ?? toastApiError,
-    });
+        return;
+      }
+      const chosen = family.items.find((g) => g.short_name === req.winner);
+      toast.success(
+        strings.library.overrideApplied(chosen?.description ?? req.winner),
+      );
+    }, report?.onFailed ?? toastApiError);
   };
 
   return { chooseVersion, focusCard, clearFocusCard: () => setFocusCard(null) };

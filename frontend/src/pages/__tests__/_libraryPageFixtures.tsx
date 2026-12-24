@@ -31,6 +31,10 @@ import { config as appConfig } from "./_settingsPageFixtures";
 export function makeFakeCart(): UseCartResult {
   return {
     items: [],
+    // A method, so a copy of this cart with other `items` reads those.
+    read() {
+      return this.items;
+    },
     has: () => false,
     add: () => "added",
     remove: () => {},

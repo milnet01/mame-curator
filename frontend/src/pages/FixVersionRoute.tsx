@@ -10,6 +10,7 @@ import { useState } from "react";
 import { useParams } from "react-router";
 import { GuideAction } from "@/components/guide/GuideAction";
 import { GuideStep } from "@/components/guide/GuideStep";
+import { useTellFailureIfLeft } from "@/components/guide/useTellFailureIfLeft";
 import { FixWhatStep } from "@/components/guide/steps/FixWhatStep";
 import { useAlternatives, useForgetChoices } from "@/hooks/useAlternatives";
 import type { UseCartResult } from "@/hooks/useCart";
@@ -195,6 +196,7 @@ function FixVersionGuide({
   // useOverride reloads the family before onSaved, so this follows a save.
   const inUse = family.data?.in_use ?? null;
   const [screen, setScreen] = useState<Screen>({ kind: "choose" });
+  useTellFailureIfLeft(screen.kind === "saving");
   const [topic, setTopic] = useState<Topic | null>(null);
   const toChoice = () => setScreen({ kind: "choose" });
   // The Library shows the version in use; without one, the address's game.

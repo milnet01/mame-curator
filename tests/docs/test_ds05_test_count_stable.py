@@ -727,7 +727,8 @@ EXPECTED_PYTEST_DECLARATIONS = 1705
 # Bumped 2026-12-23 (mame-curator-1260): the picture cache's size and clear. 1047 → 1052.
 # Bumped 2026-12-23 (mame-curator-1261): the setup questions again. 1052 → 1059.
 # Bumped 2026-12-24 (mame-curator-1303: notes open fresh, with their limit). 1064 → 1069.
-EXPECTED_VITEST_DECLARATIONS = 1069
+# Bumped 2026-12-24 (mame-curator-1303: the cart follows a version choice). 1069 → 1074.
+EXPECTED_VITEST_DECLARATIONS = 1074
 
 # Match both ``def test_…`` and ``async def test_…`` so async tests can't
 # be silently dropped without firing this guard.

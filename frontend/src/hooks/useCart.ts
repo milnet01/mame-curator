@@ -19,6 +19,9 @@ export type AddOutcome = "added" | "held" | "full";
 
 export interface UseCartResult {
   items: CartItem[];
+  /** The entries as they are now, for work that ends after the render that
+   *  started it, when `items` may be out of date. */
+  read: () => CartItem[];
   has: (shortName: string) => boolean;
   add: (shortName: string, variant?: string) => AddOutcome;
   /** Matches the name the entry was added under (`CartItem.shortName`). */
@@ -121,6 +124,8 @@ export function useCart(): UseCartResult {
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
+
+  const read = useCallback(() => latest.current, []);
 
   const has = useCallback(
     (shortName: string) => items.some((i) => holds(i, shortName)),
@@ -228,6 +233,7 @@ export function useCart(): UseCartResult {
 
   return {
     items,
+    read,
     has,
     add,
     remove,
