@@ -494,6 +494,8 @@ Exit codes (`--dry-run` and `--apply`): 0 on `OK`, 130 on `CANCELLED`, 3 on `CAN
 
 A filter report with no winners exits 1 before anything is written, in both modes: `--conflict overwrite` would otherwise empty `mame.lpl` (mame-curator-1182). The API refuses an empty selection the same way (`api/spec.md`).
 
+`--source` and `--dest` naming one folder, by any path to it, exits 1 before anything is read, in both modes: `--delete-existing-zips` would otherwise recycle the user's own games (mame-curator-1300). The app refuses the same when its settings are saved.
+
 So does a filter report naming a winner the DAT does not hold, since that game would be copied with no playlist entry; the line names the first few (mame-curator-1227). The report was most likely made from another DAT.
 
 Required flags (`--dry-run` and `--apply`; argparse cannot require a flag per mode, so `_cmd_copy` checks them and exits 2, the usage-error code, naming each one missing):

@@ -18,6 +18,7 @@ from mame_curator.copy import (
     purge_recycle,
     run_copy,
 )
+from mame_curator.copy.paths import is_same_file
 from mame_curator.parser import ParserError, parse_dat
 from mame_curator.parser.listxml import parse_listxml
 
@@ -107,6 +108,13 @@ def _cmd_copy(args: argparse.Namespace) -> int:
         # able to require these in some modes only.
         err_console.print(f"[red]error:[/red] --dry-run and --apply need {', '.join(missing)}")
         return 2
+    # mame-curator-1300: `--delete-existing-zips` would recycle the originals.
+    if is_same_file(args.source, args.dest):
+        err_console.print(
+            "[red]error:[/red] --source and --dest are one folder; choose a --dest other "
+            "than the folder holding your games"
+        )
+        return 1
 
     try:
         machines = parse_dat(args.dat)
