@@ -54,6 +54,12 @@ fetch_pinned() {
     }
 }
 
+# tasks <n | +1> — progress for `quiet-machine queue`, which exists only on the
+# maintainer's machine; anywhere else this does nothing.
+tasks() {
+    command -v quiet-machine >/dev/null 2>&1 && quiet-machine tasks "$1" || true
+}
+
 run_stage() {
     case "$1" in
     deps)
@@ -148,17 +154,29 @@ else
     exit 1
 fi
 mkdir -p "$repo/dist"
+# The stages, in order. One task each, counted out here: the container has no
+# quiet-machine, so it prints a line as each stage finishes.
+STAGES=(deps freeze appdir tool pack)
+STAGE_DONE="local-appimage: finished stage"
+tasks "${#STAGES[@]}"
 # Rootless podman maps the container's root to this user, so its output is
 # already ours; rootful docker writes as root, so hand the files back.
 owner=""
 [[ "$runner" == docker ]] && owner="$(id -u):$(id -g)"
 # label=disable: SELinux hosts label bind mounts, which makes /src unreadable.
-# shellcheck disable=SC2016  # $stage and $owner are expanded by the container's bash
+# shellcheck disable=SC2016  # the container's bash expands these
 "$runner" run --rm --security-opt label=disable \
     -v "$repo:/src:ro" -v "$repo/dist:/out" -e "owner=$owner" \
+    -e "stages=${STAGES[*]}" -e "done_line=$STAGE_DONE" \
     "$BUILD_IMAGE" bash -c '
         set -euo pipefail
-        for stage in deps freeze appdir tool pack; do
+        for stage in $stages; do
             bash /src/local-appimage.sh --stage "$stage"
+            echo "$done_line $stage"
         done
-        if [[ -n "$owner" ]]; then chown -R "$owner" /out; fi'
+        if [[ -n "$owner" ]]; then chown -R "$owner" /out; fi' |
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        printf '%s\n' "$line"
+        # </dev/null: the stream being read is not for quiet-machine.
+        if [[ "$line" == "$STAGE_DONE "* ]]; then tasks +1 </dev/null; fi
+    done

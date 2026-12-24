@@ -202,3 +202,35 @@ def test_appimage_is_packed_with_the_checked_runtime(tmp_path: Path) -> None:
     )
     assert result.returncode == 0, result.stderr
     assert f"--runtime-file {out}/.cache/type2-runtime-x86_64" in result.stderr
+
+
+# Stands in for the container: runs the inline script it is given, with a
+# stand-in for the stage script, after taking on each "-e NAME=VALUE".
+_PODMAN = r"""
+while [ $# -gt 1 ]; do
+    if [ "$1" = -e ]; then export "$2"; shift; fi
+    shift
+done
+bash -c "${1//\/src\/local-appimage.sh/$FAKE_STAGE}"
+"""
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="the AppImage is built on Linux only")
+@pytest.mark.parametrize("failing", ["", "appdir"])
+def test_appimage_reports_a_task_per_stage(failing: str, tmp_path: Path) -> None:
+    """mame-curator-1296 — the container has no quiet-machine, so the host
+    counts each stage as the container reports it finished."""
+    repo, stubs, calls = tmp_path / "repo", tmp_path / "bin", tmp_path / "calls"
+    repo.mkdir()
+    (repo / "local-appimage.sh").write_bytes((REPO / "local-appimage.sh").read_bytes())
+    _stub(stubs, "podman", _PODMAN)
+    # Reads stdin, so a call left on the output pipe would eat the next lines.
+    _stub(stubs, "quiet-machine", f"echo \"$@\" >> '{calls}'; cat >/dev/null")
+    _stub(stubs, "stage.sh", f'echo "ran $2"; [ "$2" != "{failing}" ]')
+    result = _bash([str(repo / "local-appimage.sh")], stubs, FAKE_STAGE=str(stubs / "stage.sh"))
+    finished = ["deps", "freeze"] if failing else ["deps", "freeze", "appdir", "tool", "pack"]
+    assert (result.returncode != 0) == bool(failing), result.stderr
+    assert calls.read_text().splitlines() == ["tasks 5"] + ["tasks +1"] * len(finished)
+    assert [line for line in result.stdout.splitlines() if line.startswith("ran ")] == [
+        f"ran {stage}" for stage in finished + ([failing] if failing else [])
+    ]
