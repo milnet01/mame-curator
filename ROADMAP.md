@@ -1216,7 +1216,7 @@ wave lands.
   failed once then passed twice alone, and the full suite passed at load
   12.
   2026-12-24: Vitest no longer fails on a busy machine. Pushed as
-  d719e0f, not yet released.
+  d719e0f, released in 1.7.0.
   **Layman:** The frontend tests failed once for no clear reason during a push, then passed on their own and on the retry; find the unreliable test.
   Kind: investigate.
   Source: in-session-2026-10-15.
@@ -2891,7 +2891,7 @@ P14 (per-game review state).
   a destructive action, so design.md's confirm rule applies. The user
   decided 2026-11-16 that it is still owed.
   2026-12-24: Settings > Media shows the size and deletes only the app's
-  own downloads. Pushed as d719e0f, not yet released.
+  own downloads. Pushed as d719e0f, released in 1.7.0.
   **Layman:** Settings shows how much space downloaded pictures take, and one button frees it.
   Kind: feature.
   Source: user-decision-2026-11-16 (mame-curator-1231 CR-10-7).
@@ -2902,7 +2902,7 @@ P14 (per-game review state).
   was never built. It reuses the browser setup wizard of mame-curator-1145.
   The user decided 2026-11-16 that it is still owed.
   2026-12-24: Runs from Settings with the answers in use filled in.
-  Pushed as d719e0f, not yet released.
+  Pushed as d719e0f, released in 1.7.0.
   **Layman:** Settings can walk you through the setup questions again, as on the first start.
   Kind: feature.
   Source: user-decision-2026-11-16 (mame-curator-1231 CR-10-7).
@@ -5905,7 +5905,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   n-fe, waiting to merge.
   2026-12-24: zizmor, the BLE rule, the line caps and the accessibility
   scan all run in the checks; the AppImage build counts its stages.
-  Pushed as d719e0f, not yet released.
+  Pushed as d719e0f, released in 1.7.0.
   **Layman:** Four checks that would catch accessibility slips, oversized files and unsafe release steps by themselves.
   Kind: test.
   Source: review-code-2026-12-07.
@@ -5919,7 +5919,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   stay, and the reply says so.
   User decision (2026-12-24): RetroArch's program and core never come from a backup.
   2026-12-24: A Backup import keeps this computer's RetroArch program
-  and core. Pushed as d719e0f, not yet released.
+  and core. Pushed as d719e0f, released in 1.7.0.
   **Layman:** A backup file from somebody else could make the Launch button start a program you did not choose.
   Kind: security.
   Source: review-code-2026-12-23.
@@ -5931,7 +5931,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   empty playlist and reports OK. Only the command line or a direct API call
   reaches it; the page sends APPEND.
   2026-12-24: An OVERWRITE copy with no game keeps the playlist. Pushed
-  as d719e0f, not yet released.
+  as d719e0f, released in 1.7.0.
   **Layman:** If your games drive is not connected, one kind of copy from the command line empties the RetroArch playlist and says all went well.
   Kind: fix.
   Source: review-code-2026-12-23.
@@ -5969,6 +5969,10 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   2026-12-24: five parts pushed as d719e0f: notes snapshot, damaged
   restore refused, same-folder copy refused, look again asks again,
   Ctrl-C cancels.
+  Also here, seen 2026-12-24: "Delete downloaded pictures" neither
+  counts nor deletes the lookup replies an older version saved as <64
+  hex digits>.php in the picture cache (74 on this machine). Harmless
+  and small; media/cache_clear.py should know the old name.
   **Layman:** About a hundred smaller problems a review found, from missing undo steps to wrong messages.
   Kind: review-fix.
   Source: review-code-2026-12-23.
@@ -6003,7 +6007,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   library-keyboard.spec.ts on two branches cut before 6d1430a, so that
   commit covers a real fault too.
   2026-12-24: The games wait for the check, at most 3 seconds; a later
-  banner goes below them. Pushed as d719e0f, not yet released.
+  banner goes below them. Pushed as d719e0f, released in 1.7.0.
   **Layman:** On a slow computer a message appears late and moves the games, so a click can miss.
   Kind: ux.
   Source: review-code-2026-12-23.
@@ -6024,8 +6028,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   with the next push. Left: the server still accepts an empty required
   path; only the Settings page refuses it.
   2026-12-24: All five points fixed. The server still accepts an empty
-  required path; the page refuses it. Pushed as d719e0f, not yet
-  released.
+  required path; the page refuses it. Pushed as d719e0f, released in 1.7.0.
   **Layman:** Two quick changes in Settings can lose the first one, an old note can replace a newer one, and a chosen version can miss the cart.
   Kind: fix.
   Source: review-code-2026-12-24.
@@ -6043,7 +6046,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   - GuidePage: Start here does nothing while the guide is open; Copy more games
     after a lost connection hides a running copy.
   2026-12-24: All points fixed. Under a review filter pages start after
-  the last game held. Pushed as d719e0f, not yet released.
+  the last game held. Pushed as d719e0f, released in 1.7.0.
   **Layman:** Marking games as reviewed can make the list jump over others, and a lost connection repeats its error every second.
   Kind: fix.
   Source: review-code-2026-12-24.
@@ -6062,7 +6065,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   2026-12-24: the hover colours are pushed as d719e0f; the rest is being
   built on branch n-access.
   User decision (2026-12-24): publish the fixes since 1.6.0 as 1.7.0.
-  2026-12-24: all listed points pushed as 7a5f776, not yet released.
+  2026-12-24: all listed points pushed as 7a5f776, released in 1.7.0.
   Still open here: closing the copy window can lose keyboard focus, and
   a review mark changed with a shortcut key is not announced.
   **Layman:** Some buttons lose their words under the mouse, tall windows cut off their buttons at the largest text, and screen readers miss card warnings.
