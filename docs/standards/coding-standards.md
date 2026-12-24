@@ -41,8 +41,9 @@ The Rule of Three: **extract a helper on the third call-site, not the first or s
 
 - **`src/` layout, single `pyproject.toml`.** Created with `uv init --package`. Tests in `tests/`, never inside `src/`.
 - **Backend Python file size:** soft cap **300 lines**, hard cap **500 lines**. Hitting the hard cap means the file does too much — split it before adding more.
-- **Frontend React component file size:** soft cap **200 lines**, hard cap **350 lines**. Hitting the hard cap means the component has too many responsibilities — extract sub-components or hooks.
+- **Frontend React component file size:** soft cap **200 lines**, hard cap **350 lines**. Hitting the hard cap means the component has too many responsibilities — extract sub-components or hooks. This cap covers every `.tsx` file under `frontend/src` that is not a test. **Any other TypeScript file** (hooks, types, schemas, words) carries no render responsibilities either, so it takes the test-file cap: 500/300.
 - **Test files follow the same caps as the layer they live in** (Python tests: 500/300; frontend test files: 500/300 — relaxed from the React component cap to acknowledge that test files don't carry render responsibilities). Test-file caps are explicit because §15 applies the precedence rule across the whole document and the test-cap question was unresolved at DS04 close. (Added in DS05 Cluster D2.)
+- **ESLint enforces the frontend hard caps** (`max-lines` in `frontend/eslint.config.js`), blank lines and comments counted. A file at its cap is split, never exempted.
 - **Function size:** soft cap **50 lines**, hard cap **80 lines**. A function over 80 lines almost always wants to be 2-3 functions with intent-revealing names.
 - **One concept per file.** A module named `parser.py` parses things. If you find yourself adding a `notify_user()` helper to it, it belongs elsewhere.
 
@@ -69,12 +70,12 @@ The Rule of Three: **extract a helper on the third call-site, not the first or s
 - **State management:** local `useState` first, `useReducer` for complex local state, `zustand` only when state is shared across non-adjacent components. No Redux.
 - **Data fetching:** `@tanstack/react-query` for all backend calls. No raw `fetch` in components.
 - **Error boundaries** at major surface boundaries (route, modal, drawer).
-- **Accessibility:** every interactive element keyboard-reachable; ARIA labels on icon-only buttons. Checked by tests written per component and by review; no automatic accessibility scan runs.
+- **Accessibility:** every interactive element keyboard-reachable; ARIA labels on icon-only buttons. Checked by tests written per component, by review, and by an axe-core scan of the main pages for the WCAG A and AA rules, colour contrast in every theme included (`frontend/e2e/accessibility.spec.ts`; Playwright, so `local-CI.sh` only). `theme_css.test.ts` holds the theme colours to 4.5:1 in CI.
 - **No inline styles** beyond one-off positional tweaks. Tailwind classes via `className`. Reusable patterns extracted into shadcn primitives.
 - **No emojis as functional UI** (decorative only); use proper icons (`lucide-react`).
 - **Use shadcn `Switch` for binary preferences, not `Checkbox`.** Mac-style on/off switches are clearer for "this setting is on or off" semantics. Reserve `Checkbox` for cases where checkbox semantics genuinely fit — multi-selecting items in a list, "I have read the terms" affirmations.
 - **Destructive actions require an `AlertDialog` confirmation** with: the exact thing being destroyed, whether/how it's reversible, and a distinct primary button label (never just "OK"). Examples: "Delete 3 files from drive", "Discard playlist and overwrite". Drive-side deletes go to a 30-day recycle directory, never directly unlinked.
-- **All user-facing strings live in a single module/file** (`frontend/src/strings.ts` or similar) so a future i18n pass is a config change, not a refactor.
+- **All user-facing strings live in one catalogue**: `frontend/src/strings.ts`, which puts together the `strings_*.ts` files, so a future i18n pass is a config change, not a refactor.
 
 ## 5. Comments and documentation
 

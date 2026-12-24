@@ -183,19 +183,19 @@ Its strings change for every caller, to plain words:
   *Breaks when:* only the setup check is invalidated, which leaves the empty games list cached for its `staleTime`; the invalidation lives in the wizard alone; or the trigger reads a cached answer.
 
 - **INV-9** — Step 2 refuses a file that does not start as a game list, with §4.3's sentence. A DAT the save cannot read returns the user to step 2 with the same sentence, their other answers kept. A refused save stays on step 3 and says why in a `role="alert"` element, and Back works again.
-  *Test:* `GuidePage_setup.test.tsx`, with a refusing `dat-check`, a reply of `restart_required: true`, a 422 naming `paths.source_roms`, and a 500; `tests/api/test_mame_curator_1208_dat_check.py` and `tests/parser/test_mame_curator_1208_dat_start.py` for the server's answer.
+  *Test:* `GuidePage_setup_failures.test.tsx`, with a refusing `dat-check`, a reply of `restart_required: true`, a 422 naming `paths.source_roms`, and a 500; `tests/api/test_mame_curator_1208_dat_check.py` and `tests/parser/test_mame_curator_1208_dat_start.py` for the server's answer.
   *Breaks when:* a kept-but-unreadable save is treated as success, or a refused save leaves the step busy.
 
 - **INV-10** — Every step has the exit, steps 2 and 3 have Back, and neither shows during the save or a repeat press's refetch. Back does not show while step 2 checks a file. Focus moves to the heading on each step change and on each choice. Cancel returns focus to the button that opened the picker. The guide's Where step returns focus the same way.
-  *Test:* `GuidePage_setup.test.tsx` for the actions and for Cancel, `GuidePage_results.test.tsx` for the Where step's Cancel, and `frontend/e2e/setup-wizard.spec.ts` and `folder-picker.spec.ts` for focus, walking a second choice too, because jsdom does not run the dialog's focus return against the frame `GuideStep` waits for.
+  *Test:* `GuidePage_setup.test.tsx` for the actions and for Cancel, `GuidePage_where.test.tsx` for the Where step's Cancel, and `frontend/e2e/setup-wizard.spec.ts` and `folder-picker.spec.ts` for focus, walking a second choice too, because jsdom does not run the dialog's focus return against the frame `GuideStep` waits for.
   *Breaks when:* the dialog's returning focus lands after the heading's, or a second choice does not change `focusKey`.
 
 - **INV-11** — Choosing the games folder as the destination is refused before any save, in the wizard and the Where step. The server refuses a save that changes either path so that both resolve to one folder, a symlink included, and refuses no other save.
-  *Test:* `GuidePage_setup.test.tsx` and `GuidePage_results.test.tsx`, asserting the alert and no PATCH; `tests/api/test_setup_save.py` for the server.
+  *Test:* `GuidePage_setup.test.tsx` and `GuidePage_where.test.tsx`, asserting the alert and no PATCH; `tests/api/test_setup_save.py` for the server.
   *Breaks when:* either check is removed, which leaves "All of these are already copied." as the user's only clue; or the server refuses a config that already held the two the same.
 
 - **INV-12** — The wizard's picker asks before looking outside the existing allowed folders, stays open on a folder the user allows, fits the window with its grant prompt whatever the path's length and the text size, shows only what `simple` leaves, and step 2 picks a file. `large` changes only size.
-  *Test:* `GuidePage_setup.test.tsx` for a `fs_sandboxed` listing, and `frontend/src/components/settings/__tests__/FsBrowser.test.tsx` for the title by mode, `large`, `simple` and the open picker after a grant, and `frontend/e2e/setup-wizard.spec.ts` and `folder-picker.spec.ts` for the fit.
+  *Test:* `GuidePage_setup.test.tsx` for a `fs_sandboxed` listing, and `frontend/src/components/settings/__tests__/FsBrowser*.test.tsx` for the title by mode, `large`, `simple` and the open picker after a grant, and `frontend/e2e/setup-wizard.spec.ts` and `folder-picker.spec.ts` for the fit.
   *Breaks when:* the wizard adds its own listing, skips `FsBrowser`'s grant, a confirmed grant closes the picker, or the picker's own buttons or a long path fall outside the window.
 
 - **INV-13** — With no `config.yaml`, neither launcher runs `mame-curator setup`, and both reach `serve`.
@@ -235,11 +235,11 @@ Its strings change for every caller, to plain words:
 |---|---|
 | INV-1, INV-2, INV-3, INV-4, INV-5 | `tests/api/test_setup_mode.py`, `tests/api/test_setup_save.py` |
 | INV-6 | `frontend/src/pages/__tests__/GuidePage_setup.test.tsx`, `GuidePage_entry.test.tsx` |
-| INV-7, INV-9 | `GuidePage_setup.test.tsx` |
-| INV-11 | `GuidePage_setup.test.tsx`, `GuidePage_results.test.tsx`, `tests/api/test_setup_save.py` |
+| INV-7, INV-9 | `GuidePage_setup.test.tsx`, `GuidePage_setup_failures.test.tsx` |
+| INV-11 | `GuidePage_setup.test.tsx`, `GuidePage_where.test.tsx`, `tests/api/test_setup_save.py` |
 | INV-8 | `GuidePage_setup.test.tsx`, `frontend/e2e/setup-wizard.spec.ts`, `frontend/src/hooks/__tests__/useConfig.test.tsx` |
 | INV-10 | `GuidePage_setup.test.tsx`, `frontend/e2e/setup-wizard.spec.ts`, `frontend/e2e/folder-picker.spec.ts` |
-| INV-12 | `GuidePage_setup.test.tsx`, `frontend/src/components/settings/__tests__/FsBrowser.test.tsx`, `frontend/e2e/folder-picker.spec.ts` |
+| INV-12 | `GuidePage_setup.test.tsx`, `frontend/src/components/settings/__tests__/FsBrowser*.test.tsx`, `frontend/e2e/folder-picker.spec.ts` |
 | INV-13 | `tests/tools/test_run_sh_port.py` |
 | INV-14 | `frontend/e2e/setup-wizard.spec.ts` |
 | INV-15, INV-16 | `tests/api/test_setup_save.py`, `frontend/src/hooks/__tests__/useConfig.test.tsx` |
@@ -268,11 +268,11 @@ Each new test must be seen to fail before its code exists. `frontend/e2e` runs b
 | Rule | What catches a breach |
 |------|----------------------|
 | INV-1, INV-2, INV-3, INV-4, INV-5 | `tests/api/test_setup_mode.py`, `tests/api/test_setup_save.py` |
-| INV-6, INV-7, INV-9 | `GuidePage_setup.test.tsx` |
-| INV-11 | `GuidePage_setup.test.tsx`, `GuidePage_results.test.tsx`, `tests/api/test_setup_save.py` |
+| INV-6, INV-7, INV-9 | `GuidePage_setup.test.tsx`, `GuidePage_setup_failures.test.tsx` |
+| INV-11 | `GuidePage_setup.test.tsx`, `GuidePage_where.test.tsx`, `tests/api/test_setup_save.py` |
 | INV-8 | `GuidePage_setup.test.tsx` and `useConfig.test.tsx`, for the refetch; the real journey only by hand |
 | INV-10 | Partial: `GuidePage_setup.test.tsx` for the actions; focus is `setup-wizard.spec.ts` and `folder-picker.spec.ts`, which no gate runs |
-| INV-12 | Partial: `GuidePage_setup.test.tsx`, `FsBrowser.test.tsx`; the fit is `folder-picker.spec.ts`, which no gate runs |
+| INV-12 | Partial: `GuidePage_setup.test.tsx`, `FsBrowser*.test.tsx`; the fit is `folder-picker.spec.ts`, which no gate runs |
 | INV-13 | `test_run_sh_port.py` |
 | INV-14 | **nothing automatic** — `setup-wizard.spec.ts` runs by hand, because no gate runs `frontend/e2e` |
 | INV-15, INV-16 | `tests/api/test_setup_save.py`, `useConfig.test.tsx` |

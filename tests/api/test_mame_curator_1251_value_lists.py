@@ -3,7 +3,7 @@
 `tools/check_api_types_sync.py` compares interface field names only, so a
 value the server adds to one of these lists would reach the frontend's
 `z.enum` as `response_shape_invalid`. Each pair here is one list written
-twice, in Python and in `frontend/src/api/schemas.ts`. RR-04-4 named the
+twice, in Python and in `frontend/src/api/schemas*.ts`. RR-04-4 named the
 copy job's event names; the rest are the same shape.
 """
 
@@ -26,7 +26,10 @@ from mame_curator.filter.review_state import ReviewStateValue
 from mame_curator.media.sources import Kind
 from mame_curator.parser.models import DriverStatus
 
-SCHEMAS_TS = Path(__file__).resolve().parents[2] / "frontend" / "src" / "api" / "schemas.ts"
+_FRONTEND_API = Path(__file__).resolve().parents[2] / "frontend" / "src" / "api"
+SCHEMAS_TS = "\n".join(
+    path.read_text(encoding="utf-8") for path in sorted(_FRONTEND_API.glob("schemas*.ts"))
+)
 
 
 def _field(model: Any, name: str) -> tuple[Any, ...]:
@@ -60,9 +63,8 @@ PAIRS: dict[str, Any] = {
 
 
 def _ts_enum(name: str) -> set[str]:
-    source = SCHEMAS_TS.read_text(encoding="utf-8")
-    found = re.search(rf"export const {name} = z\.enum\(\[(.*?)\]\)", source, re.DOTALL)
-    assert found, f"{name} is not a z.enum in schemas.ts"
+    found = re.search(rf"export const {name} = z\.enum\(\[(.*?)\]\)", SCHEMAS_TS, re.DOTALL)
+    assert found, f"{name} is not a z.enum in schemas*.ts"
     return set(re.findall(r'"([^"]+)"', found.group(1)))
 
 
@@ -72,6 +74,5 @@ def test_the_frontend_list_matches_the_server(schema: str) -> None:
 
 
 def test_every_frontend_enum_is_compared() -> None:
-    source = SCHEMAS_TS.read_text(encoding="utf-8")
-    enums = set(re.findall(r"export const (\w+) = z\.enum\(", source))
+    enums = set(re.findall(r"export const (\w+) = z\.enum\(", SCHEMAS_TS))
     assert enums == set(PAIRS)

@@ -1,6 +1,6 @@
 /**
- * mame-curator-1144 — guide text. `strings_internal.ts` is past its size cap,
- * so this has its own module, re-exported as `strings.guide` by `strings.ts`.
+ * mame-curator-1144 — guide text, re-exported as `strings.guide` by
+ * `strings.ts`.
  */
 import { settingsGuideStrings } from "./strings_guide_settings";
 

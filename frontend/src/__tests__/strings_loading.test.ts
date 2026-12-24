@@ -1,22 +1,18 @@
 /**
- * DS02 B1/B2 — `strings.loading.*` namespace + App.tsx literal scrub.
+ * DS02 B1/B2 — `strings.loading.*` namespace + a literal scrub of the shell.
  *
- * Six hardcoded `Loading …` JSX strings live in `App.tsx` at the
- * route-level Suspense fallbacks (sessions / activity / stats / help /
- * settings) plus one generic fallback. Every other user-facing string
- * already routes through `strings.ts`; B1 introduces
- * `strings.loading.{sessions,activity,stats,help,settings,generic}`
- * and B2 replaces the literals with `{strings.loading.*}`.
- *
- * Pre-fix: `strings.loading` is undefined; `App.tsx` contains six
- * `>Loading …<` literal substrings.
- * Post-fix: every key exists + is non-empty; `App.tsx` has zero
- * literal `>Loading` JSX text nodes.
+ * The loading words of the route containers and of the Suspense fallback come
+ * from `strings.loading`. Every key exists and is not empty, and neither
+ * `App.tsx` nor a file in `routes/` holds a literal `>Loading …<` JSX text.
  */
 import { describe, expect, it } from "vitest";
 
 import { strings } from "../strings";
-import appTsxSource from "../App.tsx?raw";
+
+const shellSources = import.meta.glob<string>(
+  ["../App.tsx", "../routes/*.tsx"],
+  { query: "?raw", import: "default", eager: true },
+);
 
 const LOADING_KEYS = [
   "sessions",
@@ -41,21 +37,18 @@ describe("DS02 B1 — strings.loading.* keys exist and are non-empty", () => {
   });
 });
 
-describe("DS02 B2 — App.tsx has no literal Loading JSX text", () => {
+describe("DS02 B2 — the app's shell has no literal Loading JSX text", () => {
   it("no `>Loading …<` substrings remain", () => {
     // Match `>Loading sessions…<`, `>Loading…<`, etc. — the JSX text
     // form. Whitespace-tolerant; case-sensitive on `Loading` since the
     // post-fix catalogue still capitalises it (it's the literal source
     // that's the violation, not the rendered text).
-    const offenders: string[] = [];
-    const re = />\s*Loading[^<]*</g;
-    let m: RegExpExecArray | null;
-    while ((m = re.exec(appTsxSource)) !== null) {
-      offenders.push(m[0]);
-    }
-    expect(
-      offenders,
-      `App.tsx still contains literal Loading JSX text:\n${offenders.join("\n")}`,
-    ).toEqual([]);
+    const offenders = Object.entries(shellSources).flatMap(([path, source]) =>
+      [...source.matchAll(/>\s*Loading[^<]*</g)].map(
+        ([text]) => `${path}: ${text}`,
+      ),
+    );
+    expect(Object.keys(shellSources).length).toBeGreaterThan(5);
+    expect(offenders).toEqual([]);
   });
 });

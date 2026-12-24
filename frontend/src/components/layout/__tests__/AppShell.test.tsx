@@ -132,8 +132,10 @@ describe("AppShell", () => {
 
     it("the search button keeps its name and shows only its icon on a narrow window", () => {
       renderShell();
+      // Off screen, not `hidden`: its words are the button's only name.
       const label = screen.getByText(strings.nav.commandPalette);
-      expect(label).toHaveClass("hidden", "sm:inline");
+      expect(label).toHaveClass("max-sm:sr-only");
+      expect(search()).not.toHaveAttribute("aria-label");
       expect(search().querySelector("kbd")).toHaveClass("hidden", "sm:inline");
     });
 

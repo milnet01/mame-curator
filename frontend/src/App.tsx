@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import {
   BrowserRouter,
   Navigate,
@@ -6,113 +6,34 @@ import {
   Routes,
   useLocation,
   useNavigate,
-  useSearchParams,
 } from "react-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createAppQueryClient } from "@/lib/queryClient";
-import { toast } from "sonner";
 import { AppShell } from "@/components/layout/AppShell";
 import { AppToaster } from "@/components/layout/AppToaster";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
 import { ErrorBoundary } from "@/components/layout/ErrorBoundary";
 import { LoadingStatus } from "@/components/layout/LoadingStatus";
-import { RouteLoadError } from "@/components/layout/RouteLoadError";
 import { CmdKPalette, type CmdKItem } from "@/components/CmdKPalette";
-import { ConfirmationDialog } from "@/components/ConfirmationDialog";
-import {
-  useConfig,
-  useConfigExport,
-  useConfigImport,
-  useConfigPatch,
-  useSnapshotRestore,
-  useSnapshots,
-} from "@/hooks/useConfig";
-import {
-  useSessions,
-  useSessionActivate,
-  useSessionDeactivate,
-  useSessionDelete,
-} from "@/hooks/useSessions";
-import { useActivity } from "@/hooks/useActivity";
-import { useStats } from "@/hooks/useStats";
-import { useHelpIndex, useHelpTopic } from "@/hooks/useHelp";
+import { useConfig } from "@/hooks/useConfig";
+import { useHelpIndex } from "@/hooks/useHelp";
 import { useCart } from "@/hooks/useCart";
 import { useKeyboard } from "@/hooks/useKeyboard";
-import { useSetupCheck } from "@/hooks/useSetupCheck";
-import {
-  apiErrorDetail,
-  apiErrorMessage,
-  LASTING_TOAST,
-} from "@/lib/apiErrorToast";
 import { isGuideSeen } from "@/lib/guideState";
-import { reloadOnceIfMissing } from "@/lib/lazyPage";
-import { loadFailed } from "@/lib/queryFailure";
 import { UpdateStartupToast } from "@/components/UpdateStartupToast";
 import { PAGES } from "@/components/layout/pages";
-import {
-  useIniApply,
-  useIniPreview,
-  useUpdateApply,
-  useUpdateRollback,
-  useUpdatesCheck,
-  useUpdatesRefresh,
-} from "@/hooks/useUpdates";
 import { strings } from "@/strings";
-import type { ConfigExportBundle } from "@/api/types";
-import { ApiError } from "@/api/client";
-
-const LibraryPage = lazy(
-  reloadOnceIfMissing(() =>
-    import("@/pages/LibraryPage").then((m) => ({ default: m.LibraryPage })),
-  ),
-);
-const SessionsPage = lazy(
-  reloadOnceIfMissing(() =>
-    import("@/pages/SessionsPage").then((m) => ({ default: m.SessionsPage })),
-  ),
-);
-const ActivityPage = lazy(
-  reloadOnceIfMissing(() =>
-    import("@/pages/ActivityPage").then((m) => ({ default: m.ActivityPage })),
-  ),
-);
-const StatsPage = lazy(
-  reloadOnceIfMissing(() =>
-    import("@/pages/StatsPage").then((m) => ({ default: m.StatsPage })),
-  ),
-);
-const SettingsPage = lazy(
-  reloadOnceIfMissing(() =>
-    import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
-  ),
-);
-const HelpPage = lazy(
-  reloadOnceIfMissing(() =>
-    import("@/pages/HelpPage").then((m) => ({ default: m.HelpPage })),
-  ),
-);
-
-const GuidePage = lazy(
-  reloadOnceIfMissing(() =>
-    import("@/pages/GuidePage").then((m) => ({ default: m.GuidePage })),
-  ),
-);
-
-const FixVersionRoute = lazy(
-  reloadOnceIfMissing(() =>
-    import("@/pages/FixVersionRoute").then((m) => ({
-      default: m.FixVersionRoute,
-    })),
-  ),
-);
-
-const SettingsGuidePage = lazy(
-  reloadOnceIfMissing(() =>
-    import("@/pages/SettingsGuidePage").then((m) => ({
-      default: m.SettingsGuidePage,
-    })),
-  ),
-);
+import { ActivityRoute } from "@/routes/ActivityRoute";
+import { HelpRoute } from "@/routes/HelpRoute";
+import {
+  FixVersionRoute,
+  GuidePage,
+  LibraryPage,
+  SettingsGuidePage,
+} from "@/routes/lazyPages";
+import { SessionsRoute } from "@/routes/SessionsRoute";
+import { SettingsRoute } from "@/routes/SettingsRoute";
+import { StatsRoute } from "@/routes/StatsRoute";
 
 const queryClient = createAppQueryClient();
 
@@ -122,349 +43,6 @@ const PALETTE_ITEMS: CmdKItem[] = PAGES.map((page) => ({
   label: page.goTo,
   value: `nav:${page.path}`,
 }));
-
-// FP11 § B8: thin route containers own the data-fetching hooks so the
-// route shell stays pure JSX. Each container reads its hook(s), threads
-// the result into the page's prop contract, and surfaces errors via the
-// shared toaster.
-
-function SessionsRoute() {
-  const navigate = useNavigate();
-  const sessions = useSessions();
-  const activate = useSessionActivate();
-  const deactivate = useSessionDeactivate();
-  const del = useSessionDelete();
-  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-
-  // Stays on the page, because a failed delete has already closed its dialog.
-  // Each attempt clears the last one's words.
-  const reportingAs = (words: string) => {
-    setActionError(null);
-    return {
-      onError: (err: unknown) =>
-        setActionError(
-          `${words} ${apiErrorMessage(err)} ${strings.common.tryAgain}`,
-        ),
-    };
-  };
-
-  if (!sessions.data && loadFailed(sessions)) {
-    return (
-      <RouteLoadError
-        message={strings.sessions.loadError}
-        onRetry={() => void sessions.refetch()}
-        retrying={sessions.isFetching}
-      />
-    );
-  }
-  if (sessions.isLoading) {
-    return <LoadingStatus message={strings.loading.sessions} />;
-  }
-
-  const data = sessions.data ?? { active: null, sessions: {} };
-
-  return (
-    <>
-      {actionError && (
-        <p
-          role="alert"
-          className="break-words px-4 pt-4 text-sm text-destructive"
-        >
-          {actionError}
-        </p>
-      )}
-      <SessionsPage
-        sessions={data.sessions}
-        active={data.active}
-        onActivate={(name) =>
-          activate.mutate(
-            name,
-            reportingAs(strings.sessions.activateFailed(name)),
-          )
-        }
-        onDeactivate={() =>
-          deactivate.mutate(
-            undefined,
-            reportingAs(strings.sessions.deactivateFailed),
-          )
-        }
-        onDelete={(name) => setPendingDelete(name)}
-        onCreate={() => {
-          // One id, so a second press does not stack a second copy.
-          toast.message(strings.sessions.newSessionHint, {
-            ...LASTING_TOAST,
-            id: "new-session-hint",
-          });
-          navigate("/");
-        }}
-      />
-      <ConfirmationDialog
-        open={pendingDelete !== null}
-        onOpenChange={(open) => !open && setPendingDelete(null)}
-        title={strings.sessions.confirmDelete.title}
-        description={
-          pendingDelete
-            ? strings.sessions.confirmDelete.description(pendingDelete)
-            : ""
-        }
-        actionLabel={
-          pendingDelete
-            ? strings.destructive.deleteSession(pendingDelete)
-            : strings.sessions.actions.delete
-        }
-        onConfirm={() => {
-          if (pendingDelete) {
-            del.mutate(
-              pendingDelete,
-              reportingAs(strings.sessions.deleteFailed(pendingDelete)),
-            );
-          }
-        }}
-      />
-    </>
-  );
-}
-
-const ACTIVITY_PAGE_SIZE = 50;
-
-function ActivityRoute() {
-  const [searchParams] = useSearchParams();
-  const parsedPage = Number(searchParams.get("page"));
-  const page = Number.isInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
-  const activity = useActivity(page, ACTIVITY_PAGE_SIZE);
-
-  if (!activity.data && loadFailed(activity)) {
-    return (
-      <RouteLoadError
-        message={strings.activity.loadError}
-        onRetry={() => void activity.refetch()}
-        retrying={activity.isFetching}
-      />
-    );
-  }
-  if (activity.isLoading) {
-    return <LoadingStatus message={strings.loading.activity} />;
-  }
-
-  const data = activity.data ?? {
-    items: [],
-    page,
-    page_size: ACTIVITY_PAGE_SIZE,
-    total: 0,
-  };
-  return (
-    <ActivityPage
-      pageSize={data.page_size}
-      total={data.total}
-      items={data.items}
-    />
-  );
-}
-
-function StatsRoute() {
-  const stats = useStats();
-  if (!stats.data && loadFailed(stats)) {
-    return (
-      <RouteLoadError
-        message={strings.stats.loadError}
-        onRetry={() => void stats.refetch()}
-        retrying={stats.isFetching}
-      />
-    );
-  }
-  if (!stats.data) {
-    return <LoadingStatus message={strings.loading.stats} />;
-  }
-  return <StatsPage stats={stats.data} />;
-}
-
-function HelpRoute() {
-  const index = useHelpIndex();
-  const [searchParams, setSearchParams] = useSearchParams();
-  // P07 § E: Cmd-K palette navigates to /help?topic=<slug>; HelpRoute
-  // honours that query param so the picked topic is pre-selected.
-  //
-  // FP24 (HelpRoute setState-in-effect): the URL is the source of
-  // truth — onSelect rewrites the search param so the next render
-  // reads the new value, no useEffect/setState sync. A second
-  // Cmd-K pick re-navigates and re-runs the read here.
-  const selectedSlug = searchParams.get("topic");
-  const topic = useHelpTopic(selectedSlug);
-
-  if (!index.data && loadFailed(index)) {
-    return (
-      <RouteLoadError
-        message={strings.help.loadError}
-        onRetry={() => void index.refetch()}
-        retrying={index.isFetching}
-      />
-    );
-  }
-  if (index.isLoading) {
-    return <LoadingStatus message={strings.loading.help} />;
-  }
-
-  const topics = index.data?.topics ?? [];
-  return (
-    <HelpPage
-      topics={topics}
-      selectedSlug={selectedSlug}
-      topicHtml={topic.data?.html ?? ""}
-      topicLoading={topic.isLoading}
-      topicError={!topic.data && loadFailed(topic)}
-      onRetryTopic={() => void topic.refetch()}
-      topicRetrying={topic.isFetching}
-      onSelect={(slug) => {
-        if (slug === null) setSearchParams({}, { replace: true });
-        else setSearchParams({ topic: slug }, { replace: true });
-      }}
-    />
-  );
-}
-
-// FP12 § I + § J: SettingsRoute owns the settings-page hooks (config +
-// snapshots + restore + export + import) so the SettingsPage stays
-// pure-prop. Mirrors the FP11 § B8 container pattern used by Sessions /
-// Activity / Stats / Help.
-function SettingsRoute() {
-  const config = useConfig();
-  const configPatch = useConfigPatch();
-  const snapshots = useSnapshots();
-  const restore = useSnapshotRestore();
-  const exportConfig = useConfigExport();
-  const importConfig = useConfigImport();
-  // FP16 § C: surface SetupCheck so the Setup banner can show per-INI
-  // status (the user has no other way to tell whether refresh-inis
-  // ever ran successfully).
-  const setupCheck = useSetupCheck();
-  // mame-curator-1010: the Updates tab's check and actions. The check runs
-  // when the Updates tab opens, not on every Settings visit.
-  const [settingsParams] = useSearchParams();
-  const updatesCheck = useUpdatesCheck(settingsParams.get("tab") === "updates");
-  const updatesRefresh = useUpdatesRefresh();
-  const updateApply = useUpdateApply();
-  const updateRollback = useUpdateRollback();
-  const iniPreview = useIniPreview();
-  const iniApply = useIniApply();
-  const [backupError, setBackupError] = useState<string | null>(null);
-
-  const handleExport = async () => {
-    setBackupError(null);
-    try {
-      const bundle = await exportConfig.mutateAsync();
-      const blob = new Blob([JSON.stringify(bundle, null, 2)], {
-        type: "application/json",
-      });
-      const url = URL.createObjectURL(blob);
-      // Named by the user's own date and time, to the second.
-      const now = new Date();
-      const two = (n: number) => String(n).padStart(2, "0");
-      const ts = [
-        now.getFullYear(),
-        two(now.getMonth() + 1),
-        two(now.getDate()),
-        two(now.getHours()),
-        two(now.getMinutes()),
-        two(now.getSeconds()),
-      ].join("-");
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `mame-curator-config-${ts}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      setBackupError(apiErrorDetail(err, strings.settings.backupExportError));
-    }
-  };
-
-  // FP13 § B1: BackupTab now pre-validates (size + JSON parse + schema) and
-  // hands us a typed bundle, so this handler is the mutate-only step.
-  const handleImport = async (bundle: ConfigExportBundle) => {
-    setBackupError(null);
-    try {
-      await importConfig.mutateAsync(bundle);
-    } catch (err) {
-      setBackupError(apiErrorDetail(err, strings.settings.backupImportError));
-    }
-  };
-
-  if (!config.data && loadFailed(config)) {
-    return (
-      <RouteLoadError
-        message={strings.settings.loadError}
-        onRetry={() => void config.refetch()}
-        retrying={config.isFetching}
-      />
-    );
-  }
-  if (!config.data) {
-    return <LoadingStatus message={strings.loading.settings} />;
-  }
-
-  return (
-    <SettingsPage
-      config={config.data}
-      onPatch={(patch) => configPatch.mutate(patch)}
-      snapshots={snapshots.data?.items ?? []}
-      snapshotsLoading={snapshots.isLoading}
-      snapshotsError={
-        snapshots.error ? strings.settings.snapshotsLoadError : null
-      }
-      // The last restore failure stays on the page after its toast has
-      // gone. `useMutation` clears `error` on `mutate()`.
-      snapshotRestoreError={
-        restore.error
-          ? apiErrorDetail(restore.error, strings.settings.snapshotRestoreError)
-          : null
-      }
-      onSnapshotRestore={(id) => restore.mutate(id)}
-      snapshotRestoring={restore.isPending}
-      snapshotRestored={restore.isSuccess}
-      onBackupExport={handleExport}
-      onBackupImport={handleImport}
-      backupError={backupError}
-      backupImporting={importConfig.isPending}
-      backupImported={importConfig.isSuccess}
-      setupInfo={setupCheck.data}
-      updateInfo={updatesCheck.data?.app}
-      updateActions={{
-        onCheckNow: () => updatesRefresh.mutate(),
-        checking: updatesRefresh.isPending || updatesCheck.isFetching,
-        checkFailed: updatesCheck.isError && !updatesRefresh.isSuccess,
-        // Each action clears the other's result, so no message outlives
-        // the action it describes.
-        onApply: () => {
-          updateRollback.reset();
-          updateApply.mutate();
-        },
-        applying: updateApply.isPending,
-        applyResult: updateApply.data,
-        applyErrorCode:
-          updateApply.error instanceof ApiError
-            ? updateApply.error.code
-            : undefined,
-        onRollback: () => {
-          updateApply.reset();
-          updateRollback.mutate();
-        },
-        rollingBack: updateRollback.isPending,
-        rollbackResult: updateRollback.data,
-        onIniPreview: () => {
-          iniApply.reset();
-          iniPreview.mutate();
-        },
-        iniPreviewing: iniPreview.isPending,
-        iniPreview: iniPreview.data,
-        onIniApply: () => iniApply.mutate(),
-        iniApplying: iniApply.isPending,
-        iniApplied: iniApply.isSuccess,
-      }}
-    />
-  );
-}
 
 export function ShellWithPalette() {
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -557,7 +135,10 @@ export function ShellWithPalette() {
               <LoadingStatus message={strings.loading.generic} padding="p-8" />
             }
           >
-            {/* Each page in components/layout/pages.ts needs its Route here. */}
+            {/* Each page in components/layout/pages.ts needs its Route here.
+                The containers in routes/ own the data-fetching hooks: each
+                hands the result to its page, and shows a failure in the
+                page's place (FP11 § B8). */}
             <Routes>
               <Route
                 path="/"

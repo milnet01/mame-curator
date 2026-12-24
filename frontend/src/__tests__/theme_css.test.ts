@@ -92,7 +92,25 @@ describe("outline and ghost buttons under the pointer", () => {
   });
 });
 
-describe("the red button (mame-curator-1292 INV-2)", () => {
+const THEMES = ["dark", "light", "double_dragon", "pacman", "sf2", "neogeo"];
+
+/** [text, what it is drawn on], as the app's pages use them. */
+const READ_TOGETHER = [
+  ["foreground", "background"],
+  ["primary-foreground", "primary"],
+  ["secondary-foreground", "secondary"],
+  ["accent-foreground", "accent"],
+  ["destructive-foreground", "destructive"],
+  // Failure messages, on the page and in cards and dialogs.
+  ["destructive", "background"],
+  ["destructive", "card"],
+  ["destructive", "popover"],
+  ["muted-foreground", "background"],
+  ["muted-foreground", "card"],
+  ["muted-foreground", "muted"],
+];
+
+describe("the red button and the other colours (mame-curator-1292 INV-2, 1296)", () => {
   it("draws the theme's text colour on the unfaded red", () => {
     const classes = buttonVariants({ variant: "destructive" }).split(" ");
     expect(classes).toContain("bg-destructive");
@@ -103,14 +121,10 @@ describe("the red button (mame-curator-1292 INV-2)", () => {
     ).toEqual([]);
   });
 
-  it.each(["dark", "pacman", "sf2"])(
-    "has text that reads at 4.5:1 or better in %s",
-    (theme) => {
-      const ratio = contrast(
-        themeColour(theme, "destructive-foreground"),
-        themeColour(theme, "destructive"),
-      );
-      expect(ratio).toBeGreaterThanOrEqual(4.5);
-    },
-  );
+  it.each(
+    THEMES.flatMap((theme) => READ_TOGETHER.map((pair) => [theme, ...pair])),
+  )("in %s, %s reads at 4.5:1 or better on %s", (theme, text, on) => {
+    const ratio = contrast(themeColour(theme, text), themeColour(theme, on));
+    expect(ratio).toBeGreaterThanOrEqual(4.5);
+  });
 });

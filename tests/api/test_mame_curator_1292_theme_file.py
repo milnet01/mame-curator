@@ -165,7 +165,7 @@ def test_a_byte_order_mark_spaces_and_capitals_are_accepted() -> None:
 
 
 def test_the_colour_names_match_the_frontend() -> None:
-    schemas = (_FRONTEND / "api" / "schemas.ts").read_text(encoding="utf-8")
+    schemas = (_FRONTEND / "api" / "schemas_themes.ts").read_text(encoding="utf-8")
     listed = re.search(r"ThemeColorSchema = z\.enum\(\[(.*?)\]\)", schemas, re.DOTALL)
     assert listed
     assert tuple(re.findall(r'"([^"]+)"', listed.group(1))) == COLOR_NAMES

@@ -123,7 +123,7 @@ Do not delete revoked entries — the history is the value.
 
 - **Status:** active
 - **Tool / rule:** generic grep "weak cryptography" pattern (ants-audit v0.7.77, 2026-05-04).
-- **Location:** `src/mame_curator/parser/models.py:26` (`sha1: str | None`), `frontend/src/api/types.ts:81/89` (mirroring schema).
+- **Location:** `src/mame_curator/parser/models.py:26` (`sha1: str | None`), `frontend/src/api/types_games.ts` (mirroring schema).
 - **Why this is a false positive:** the `sha1` field carries the canonical SHA-1 hash MAME embeds in every DAT entry to identify ROM dumps. Every MAME-ecosystem tool — ClrMamePro, RomVault, Pleasuredome DATs, libretro-thumbnails URL keys — uses SHA-1 the same way. It is **not** used for authentication, password hashing, signing, or any security boundary; it's a content-hash for ROM-set verification. Switching to SHA-256 would break interop with the entire ecosystem since DATs ship SHA-1.
 - **Suppression applied:** none — the field name `sha1` is the file-format contract; renaming it would break parsing.
 - **Logged:** 2026-05-04
@@ -167,7 +167,7 @@ Do not delete revoked entries — the history is the value.
 
 - **Status:** active
 - **Tool / rule:** grep "Determinism — wall-clock in test" pre-pass + test-audit chunk-7 (2026-05-18).
-- **Location:** `frontend/src/hooks/__tests__/useCopySession.test.tsx:144, 171, 176, 181, 207` (the `ts` field of `MockEventSource.emit(...)` event payloads).
+- **Location:** `frontend/src/hooks/__tests__/useCopySession*.test.tsx` and `_copySessionFixtures.ts` (the `ts` field of `MockEventSource.emit(...)` event payloads).
 - **Why this is a false positive:** the `ts` field is passed to the mock as part of the SSE event envelope but is never asserted on. `useCopySession` itself only reads `msg.event` and `msg.payload` (confirmed by reading `useCopySession.ts`); the timestamp is unused state. No flake risk because the value is never compared to anything.
 - **Suppression applied:** none — the call sites are obviously inside mock-event setup, not assertions, and the chunk agent already confirms this on a per-call-site read.
 - **Logged:** 2026-05-18

@@ -1,7 +1,7 @@
 /**
  * DS02 C3 — route-level loading fallbacks announce via `aria-live`.
  *
- * Five route containers in `App.tsx` (`SessionsRoute`, `ActivityRoute`,
+ * Five route containers in `routes/` (`SessionsRoute`, `ActivityRoute`,
  * `StatsRoute`, `HelpRoute`, `SettingsRoute`) render an inline
  * "Loading …" div while their data fetch is in flight. Screen readers
  * do not announce silent DOM swaps; the route transition therefore
@@ -18,16 +18,20 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import appTsxSource from "../App.tsx?raw";
 import { LoadingStatus } from "../components/layout/LoadingStatus";
 
-// SessionsRoute, ActivityRoute, StatsRoute, HelpRoute, SettingsRoute.
+const routeSources = import.meta.glob<string>("../routes/*Route.tsx", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
 const ROUTE_LOADING_KEYS = [
-  "sessions",
-  "activity",
-  "stats",
-  "help",
-  "settings",
+  ["SessionsRoute", "sessions"],
+  ["ActivityRoute", "activity"],
+  ["StatsRoute", "stats"],
+  ["HelpRoute", "help"],
+  ["SettingsRoute", "settings"],
 ];
 
 describe("DS02 C3 — route-level loading fallbacks announce", () => {
@@ -39,9 +43,9 @@ describe("DS02 C3 — route-level loading fallbacks announce", () => {
   });
 
   it.each(ROUTE_LOADING_KEYS)(
-    "App.tsx shows strings.loading.%s through LoadingStatus",
-    (key) => {
-      expect(appTsxSource).toContain(
+    "%s shows strings.loading.%s through LoadingStatus",
+    (route, key) => {
+      expect(routeSources[`../routes/${route}.tsx`]).toContain(
         `<LoadingStatus message={strings.loading.${key}} />`,
       );
     },

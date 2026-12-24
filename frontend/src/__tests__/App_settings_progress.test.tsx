@@ -2,15 +2,7 @@
  * Group 5 of the 2026-11-02 review — restoring saved settings and importing a
  * backup say they are under way, and say when they have worked.
  */
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -22,6 +14,7 @@ import { libraryPageBaseHandlers } from "@/pages/__tests__/_libraryPageFixtures"
 import { config } from "@/pages/__tests__/_settingsPageFixtures";
 import { strings } from "@/strings";
 import { http, HttpResponse, server } from "@/test/handlers";
+import { preloadPages } from "@/test/preloadPages";
 
 function renderAt(path: string) {
   const client = new QueryClient({
@@ -50,11 +43,7 @@ function heldReply() {
   };
 }
 
-// The page loads lazily: import it here, so the first test does not pay for
-// that inside its own wait.
-beforeAll(async () => {
-  await import("@/pages/SettingsPage");
-}, 30_000);
+preloadPages();
 
 beforeEach(() => {
   // jsdom has no matchMedia, and the shell's Toaster reads it.

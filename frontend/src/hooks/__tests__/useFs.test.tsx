@@ -44,9 +44,7 @@ describe("useFsListing failure (mame-curator-1145 review)", () => {
         <QueryClientProvider client={qc}>{children}</QueryClientProvider>
       ),
     });
-    await waitFor(() => expect(result.current.isError).toBe(true), {
-      timeout: 5000,
-    });
+    await waitFor(() => expect(result.current.isError).toBe(true));
     expect(vi.mocked(toast.error)).not.toHaveBeenCalled();
   });
 });

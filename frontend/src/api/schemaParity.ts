@@ -1,6 +1,6 @@
 /**
- * mame-curator-1251 (RL-38): each zod schema in `./schemas.ts` checks the
- * shape its interface or type in `./types.ts` declares. A call site that
+ * mame-curator-1251 (RL-38): each zod schema in `./schemas*.ts` checks
+ * the shape its interface or type in `./types*.ts` declares. A call site that
  * infers its type from the schema would otherwise compile with a field the
  * interface gained and the schema lacks, then fail at runtime with
  * `response_shape_invalid`. `tsc -b` fails here on any pair that differs.

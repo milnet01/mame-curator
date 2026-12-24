@@ -36,6 +36,18 @@ export default defineConfig([
       ],
     },
   },
+  // The hard line caps of docs/standards/coding-standards.md section 2
+  // (mame-curator-1296): 500 lines a file, and 350 for a React component.
+  // A file at its cap is split, not exempted.
+  {
+    files: ["**/*.{ts,tsx}"],
+    rules: { "max-lines": ["error", { max: 500 }] },
+  },
+  {
+    files: ["src/**/*.tsx"],
+    ignores: ["**/__tests__/**", "**/*.test.tsx", "src/test/**"],
+    rules: { "max-lines": ["error", { max: 350 }] },
+  },
   // shadcn/ui primitives are vendored verbatim from `npx shadcn add` and
   // ship a non-component co-export (a `cva()` variants helper) that trips
   // `react-refresh/only-export-components`. Refactoring upstream's output

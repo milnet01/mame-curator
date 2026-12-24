@@ -19,7 +19,13 @@ export default defineConfig({
     pool: "vmThreads",
     // mame-curator-1290: four workers, not one per core, so the machine
     // stays usable (~/.claude/standards/coding.md § 6).
+    // One per core also starved the workers' own start-up on a busy machine,
+    // and Vitest's limit for that is fixed (mame-curator-1134).
     maxWorkers: 4,
+    // mame-curator-1134: room for several of setup.ts's 10 s waits in one
+    // test. Vitest's 5 s and 10 s defaults are too short on a busy machine.
+    testTimeout: 60_000,
+    hookTimeout: 60_000,
     globals: true,
     setupFiles: ["./vitest.vm-globals.ts", "./src/test/setup.ts"],
     css: true,

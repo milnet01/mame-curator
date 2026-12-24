@@ -14,6 +14,9 @@ import { GUIDE_SEEN_KEY } from "@/lib/guideState";
 import { libraryPageBaseHandlers } from "@/pages/__tests__/_libraryPageFixtures";
 import { strings } from "@/strings";
 import { http, HttpResponse, server } from "@/test/handlers";
+import { preloadPages } from "@/test/preloadPages";
+
+preloadPages();
 
 beforeEach(() => {
   // jsdom has no matchMedia, and the shell's Toaster reads it.

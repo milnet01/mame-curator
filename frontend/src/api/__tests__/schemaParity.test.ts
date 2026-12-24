@@ -5,11 +5,18 @@
 import { describe, expect, it } from "vitest";
 
 import parity from "../schemaParity.ts?raw";
-import schemas from "../schemas.ts?raw";
+
+const schemaFiles = import.meta.glob<string>("../schemas*.ts", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
 
 describe("schemaParity.ts", () => {
-  it("checks every schema in schemas.ts against its type", () => {
-    const declared = [...schemas.matchAll(/^export const (\w+)Schema\b/gm)];
+  it("checks every schema in schemas*.ts against its type", () => {
+    const declared = Object.values(schemaFiles).flatMap((source) => [
+      ...source.matchAll(/^export const (\w+)Schema\b/gm),
+    ]);
     const checked = new Set(
       [...parity.matchAll(/typeof S\.(\w+)Schema>, T\.(\w+)>/g)]
         .filter(([, schema, type]) => schema === type)
