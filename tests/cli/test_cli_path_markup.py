@@ -100,6 +100,13 @@ def test_copy_report_errors_keep_the_brackets(
     if report_text is not None:
         report.write_text(report_text, encoding="utf-8")
     argv = ["copy", "--dry-run", "--dat", str(dat), "--listxml", str(dat)]
-    argv += ["--filter-report", str(report), "--source", str(tmp_path), "--dest", str(tmp_path)]
+    argv += [
+        "--filter-report",
+        str(report),
+        "--source",
+        str(tmp_path),
+        "--dest",
+        str(tmp_path / "dest"),
+    ]
     assert run(build_parser().parse_args(argv)) == 1
     _every_mention_kept(capsys.readouterr().err, report)

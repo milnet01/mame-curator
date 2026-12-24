@@ -17,9 +17,11 @@ Contract: ``src/mame_curator/media/spec.md`` § Remembered misses.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import logging
+import os
 import time
 from pathlib import Path
 from typing import get_args
@@ -27,8 +29,11 @@ from typing import get_args
 import httpx
 
 from mame_curator._atomic import atomic_write_text
+from mame_curator.media.cache import cache_path_for
 from mame_curator.media.candidates import resolve_image_found
-from mame_curator.media.sources import Kind, MediaSourceRegistry
+from mame_curator.media.mobygames import cached_lookups
+from mame_curator.media.sources import ArcadeDBSource, Kind, MediaSourceRegistry
+from mame_curator.media.wikipedia_titles import candidate_titles, summary_url
 from mame_curator.parser.models import Machine
 
 logger = logging.getLogger(__name__)
@@ -79,6 +84,22 @@ def forget_misses(cache_dir: Path, name: str) -> None:
             logger.warning("media: could not forget a missing picture at %s: %s", marker, exc)
 
 
+def forget_lookups(cache_dir: Path, machine: Machine) -> None:
+    """Drop the sources' cached replies about ``machine``, so they are asked again.
+
+    A reply saying "I have no picture" is cached like any other, so without
+    this a second look reads it back and asks nobody (mame-curator-1300).
+    Cached pictures stay.
+    """
+    urls = [ArcadeDBSource.scraper_url(machine), *map(summary_url, candidate_titles(machine))]
+    slots = [cache_path_for(url, cache_dir) for url in urls]
+    for slot in [*slots, *cached_lookups(cache_dir, machine.description)]:
+        try:
+            slot.unlink(missing_ok=True)
+        except OSError as exc:  # a read-only cache folder
+            logger.warning("media: could not forget a cached reply at %s: %s", slot, exc)
+
+
 async def resolve_image_remembered(
     machine: Machine,
     kind: Kind,
@@ -97,6 +118,11 @@ async def resolve_image_remembered(
     fingerprint = _fingerprint(registry, kind, settings)
     if _remembered(marker, fingerprint):
         return None
+    if os.path.exists(marker):
+        # The miss has run out: ask the sources again, not their cached replies.
+        forget_lookups(cache_dir, machine)
+        with contextlib.suppress(OSError):
+            marker.unlink()  # so a source that fails now is not asked afresh each view
     failed: set[str] = set()
     found = await resolve_image_found(
         machine, kind, registry=registry, cache_dir=cache_dir, client=client, failed=failed

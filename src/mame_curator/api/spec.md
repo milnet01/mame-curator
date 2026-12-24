@@ -619,7 +619,9 @@ does unless its caller asks otherwise:
   reply is `SnapshotUnusableError` (422) (mame-curator-1145 INV-16).
   `notes.json` is the exception: one that is not a JSON object is renamed
   aside and logged, as at start-up, and the restore goes ahead with no notes
-  (`api/notes.py`, mame-curator-1229). This is how
+  (`api/notes.py`, mame-curator-1229). A damaged `themes.json` or
+  `pictures.json` is refused like the rest (mame-curator-1300); one theme that
+  cannot be read inside a good `themes.json` is skipped, not refused. This is how
   a snapshot from an older schema is handled: `load_app_config` drops keys it no
   longer knows and folds `picker:`; anything else that does not fit is refused
   whole, with the current settings untouched (mame-curator-1132).
@@ -636,7 +638,11 @@ does unless its caller asks otherwise:
   bundle newly naming one folder for games and destination is `same_folder`
   (mame-curator-1177). The bundle's `fs` is ignored and the grants in force are
 kept: a restore never grants folder access (mame-curator-1225, user decision
-2026-11-11). A path that does not exist is not refused: a kept backup
+2026-11-11). The bundle's `paths.retroarch` and `paths.retroarch_core` are
+  ignored the same way and the ones in use are kept, unset included: the launch
+  route runs them, so a file never sets them (mame-curator-1297). The reply's
+  `paths` shows what is in force. Restoring a snapshot, the user's own earlier
+  file, does restore both. A path that does not exist is not refused: a kept backup
   may come from another machine, and setup mode or a later save reports it. If
   writing the files fails, the ones already written are put back from the
   snapshot taken first, and the error is raised.
@@ -665,7 +671,8 @@ kept: a restore never grants folder access (mame-curator-1225, user decision
   lookup goes through `media.resolve_image_remembered`, with
   `config.media` as its settings text, so changing any picture setting asks
   again. A `?source=` lookup is never remembered.
-  `POST /api/media/{name}/retry` forgets the game's misses, looks for its
+  `POST /api/media/{name}/retry` forgets the game's misses and the sources'
+  cached replies about it (`media/spec.md` § Remembered misses), looks for its
   card picture as the card would, and returns
   `PictureRetry {short_name, found}`. Unknown `name` → 404
   `game_not_found`.

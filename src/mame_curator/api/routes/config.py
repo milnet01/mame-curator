@@ -333,9 +333,9 @@ async def restore_config_snapshot(
             new_sessions = load_sessions(targets["sessions.yaml"])
             new_notes = load_notes_or_set_aside(targets["notes.json"])
             new_review_state = load_review_state(targets["state.yaml"])
-            new_pictures = load_pictures(targets["pictures.json"])
-            new_themes = load_themes(targets["themes.json"])
-        except (ConfigError, FilterError, OSError, ValueError) as exc:
+            new_pictures = load_pictures(targets["pictures.json"], strict=True)
+            new_themes = load_themes(targets["themes.json"], strict=True)
+        except (ConfigError, FilterError, OSError, ValueError, RecursionError) as exc:
             # Otherwise the next save would write the old config over the
             # restored files around it (mame-curator-1145 INV-16). This is also
             # the answer to a snapshot from an older schema (mame-curator-1132).

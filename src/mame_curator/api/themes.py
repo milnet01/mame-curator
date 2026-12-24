@@ -298,7 +298,7 @@ def theme_from_entry(theme_id: str, data: object) -> ThemeFile:
         raise ThemeInvalidError(f"theme {theme_id} ({_shown(name)}): {exc.detail}") from exc
 
 
-def load_themes(path: Path) -> ThemeStore:
+def load_themes(path: Path, *, strict: bool = False) -> ThemeStore:
     """The stored themes; none when the file is missing, unreadable or invalid.
 
     A bad file, or a bad entry in a good one, logs a WARNING. Loading leaves
@@ -310,6 +310,8 @@ def load_themes(path: Path) -> ThemeStore:
     except FileNotFoundError:
         return ThemeStore()
     except (OSError, ValueError, RecursionError) as exc:  # ValueError: bad JSON or UTF-8.
+        if strict:  # a snapshot restore refuses the file; a bad entry is still skipped
+            raise
         logger.warning("themes unreadable, using none: %r: %s", str(path), exc)
         return ThemeStore()
     themes: dict[str, ThemeFile] = {}

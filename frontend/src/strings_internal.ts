@@ -748,7 +748,8 @@ export const strings = {
     backupExportError: "Could not export configuration.",
     backupImportError: "Could not import configuration.",
     backupImporting: "Importing your settings…",
-    backupImported: "Your settings have been imported.",
+    backupImported:
+      "Your settings have been imported. Your RetroArch program and core stay as they were.",
     backupImportInvalidJson: "That file is not a valid JSON bundle.",
     backupImportInvalidShape:
       "That JSON is not a configuration bundle (expected `config`, `overrides`, `sessions`, `notes` keys).",

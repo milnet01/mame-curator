@@ -490,9 +490,13 @@ The CLI catches `CopyError` at the boundary and exits 1 with `error: ...` to std
 | `--apply` | Run the full copy. |
 | `--purge-recycle` | Delete recycle entries older than 30 days from the data folder, `./data` or that of `--config` (`cli/spec.md`), print that folder and what was freed, and exit 0 without copying; 1 when the purge raised `OSError` or `--config` names no file. It takes none of the flags below but `--config`. Being its own mode, it cannot be combined with `--dry-run`, which would otherwise read as a preview and still delete (mame-curator-1227). |
 
+Ctrl-C cancels the run through its `CopyController` with `recycle_partial=False`: the file being copied finishes, no more are started, no playlist is written, and the exit code is 130. A second Ctrl-C interrupts at once and also exits 130, leaving what `KeyboardInterrupt` leaves (§ Pause / resume / cancel; mame-curator-1300).
+
 Exit codes (`--dry-run` and `--apply`): 0 on `OK`, 130 on `CANCELLED`, 3 on `CANCELLED_PLAYLIST_CONFLICT`, 1 otherwise.
 
 A filter report with no winners exits 1 before anything is written, in both modes: `--conflict overwrite` would otherwise empty `mame.lpl` (mame-curator-1182). The API refuses an empty selection the same way (`api/spec.md`).
+
+`--source` and `--dest` naming one folder, by any path to it, exits 1 before anything is read, in both modes: `--delete-existing-zips` would otherwise recycle the user's own games (mame-curator-1300). The app refuses the same when its settings are saved.
 
 So does a filter report naming a winner the DAT does not hold, since that game would be copied with no playlist entry; the line names the first few (mame-curator-1227). The report was most likely made from another DAT.
 

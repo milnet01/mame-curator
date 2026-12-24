@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: mame-curator=1296 -->
+<!-- ants-roadmap-id-high-water: mame-curator=1302 -->
 
 <!-- mame-roadmap-format: 1 -->
 
@@ -2551,6 +2551,16 @@ P14 (per-game review state).
   User decision (2026-09-28): react-i18next, with Spanish, French and
   German seeded by machine translation and marked as open to
   improvement. Scheduled this round.
+  Waiting-on: user (five choices in the draft spec, 2026-12-23). Building
+  goes ahead on the recommended answers, all cheap to change:
+  1. The user chose react-i18next on 2026-09-28. The draft uses its engine,
+     i18next, without the React add-on, because changing the language reloads
+     the page and the add-on would do nothing. Adding it back is small.
+  2. After an update, someone using the app in English keeps English; only a
+     new install follows the browser's language.
+  3. The Help pages stay English for now, and say so.
+  4. Translations use the polite form (Sie, vous, usted).
+  5. The Activity page's English becomes plainer for everyone.
   Source: user-request-2026-07-01 ("Please roadmap adding support for additional languages" → clarified: translate the UI).
 
 - ✅ [mame-curator-1126] **Read artwork already scraped by ES-DE as a local media source.**
@@ -2649,6 +2659,11 @@ P14 (per-game review state).
   User decision (2026-09-28): build it this round.
   User decision (2026-12-23): the app prepares the files and the user sends
   them on the GitHub website. No token and no automatic pull request.
+  Waiting-on: user (four small choices in the draft spec, 2026-12-23).
+  Each has a recommended answer, and building goes ahead on it: a photo or
+  scan the user made of a box or flyer is allowed; prepared files go in
+  "MAME Curator shared pictures" in the home folder; the Library switch covers
+  missing in-game pictures only; sent files are kept in a Sent folder.
 
 - ✅ [mame-curator-1144] **Guide a new or partially sighted user through the Library instead of showing everything at once.**
   User, 2026-10-30, on the Library page: "I am lost. I don't know where
@@ -2860,6 +2875,11 @@ P14 (per-game review state).
   (165 of those are parents; most are hacks, homebrew or bootlegs). The DAT
   is Logiqx XML with cloneof, romof, isbios and driver status, and no genre.
   The official DATs are in dats/ of github.com/libretro/FBNeo.
+  Waiting-on: user (four choices in the draft spec, 2026-12-23). Building
+  goes ahead on the recommended answers: hacks, bootlegs and homemade games
+  are shown; FBNeo starts with a copy of the MAME filter choices; a copy also
+  brings a clone's parent game, which split sets need; the first-run wizard
+  still asks for MAME, and FBNeo is added in Settings.
   **Layman:** FBNeo is another arcade emulator that runs some games MAME does not, or runs them better; the app should be able to sort and copy an FBNeo collection too.
   Kind: feature.
   Source: user-request-2026-11-16.
@@ -5881,6 +5901,84 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Kind: test.
   Source: review-code-2026-12-07.
   Lanes: ci, tests, frontend.
+
+- 📋 [mame-curator-1297] **Never start a program that an imported backup names.**
+  Launch runs whatever `paths.retroarch` holds, and importing a backup sets it
+  (routes/games.py `launch`; `import_path_errors` checks only NUL bytes and
+  same-folder clashes). Confirmed by reading. Fix: an import never takes
+  `paths.retroarch` or `paths.retroarch_core` from the file; the ones in use
+  stay, and the reply says so.
+  Waiting-on: user (agree that RetroArch's program and core never come from a
+  backup? Recommended: yes, 2026-12-24). Built on that answer.
+  **Layman:** A backup file from somebody else could make the Launch button start a program you did not choose.
+  Kind: security.
+  Source: review-code-2026-12-23.
+  Priority: 1 — a shared Backup file could run any program on Launch.
+  Lanes: api.
+
+- 📋 [mame-curator-1298] **A copy that finds no source files must not empty the playlist.**
+  copy/runner.py: an OVERWRITE copy whose source files are all missing writes an
+  empty playlist and reports OK. Only the command line or a direct API call
+  reaches it; the page sends APPEND.
+  **Layman:** If your games drive is not connected, one kind of copy from the command line empties the RetroArch playlist and says all went well.
+  Kind: fix.
+  Source: review-code-2026-12-23.
+  Priority: 1 — loses the playlist with no copy.
+  Lanes: copy, cli.
+
+- 📋 [mame-curator-1299] **Check three platform risks on real machines.**
+  - updates/app.py: updating a Windows git copy may always fail, because
+    `uv sync` replaces the .exe that is running. One real update from run.bat
+    on `ssh wintest` settles it.
+  - routes/games.py `launch`: RetroArch started from the AppImage may inherit
+    the bundle's LD_LIBRARY_PATH and load the wrong libraries.
+  - Settings says "Configuration looks ready." on a first start with no game
+    list (seen in the 1.6.0 AppImage).
+  **Layman:** Updating on Windows, and starting RetroArch from the Linux download, may not work; each needs one real try.
+  Kind: investigate.
+  Source: review-code-2026-12-23.
+  Priority: 2 — each would break a feature for everyone on that platform.
+  Lanes: updates, api.
+
+- 📋 [mame-curator-1300] **Close the medium and low findings of the 2026-12-23 code review.**
+  Every finding is in Scratchpad/MAME_Curator/review-code-2026-12-23-bBfF/
+  message-1.md; the quotes match the source, the findings are not yet each
+  confirmed. Themes: notes are saved with no way back; restoring a damaged
+  themes or pictures file says it worked; pictures found missing once stay
+  missing; Ctrl-C in a command-line copy; a changed game list needs a restart
+  (mame-curator-1261 changes that one).
+  Waiting-on: user (three questions, 2026-12-24): should a copy that replaces a
+  same-name game put the old file in the recycle folder, as Help promises?
+  Recommended: yes. Should restoring a snapshot leave today's folder access
+  alone, as a backup does? Recommended: yes. Should a changed game list load at
+  once instead of asking for a restart? Recommended: yes.
+  **Layman:** About a hundred smaller problems a review found, from missing undo steps to wrong messages.
+  Kind: review-fix.
+  Source: review-code-2026-12-23.
+  Priority: 3 — none loses data without a copy.
+  Lanes: api, copy, media, updates.
+
+- 📋 [mame-curator-1301] **Finish the 2026-12-23 reviews: ten code lanes, then tests, then readability.**
+  Not run: 08 cli, 09 launchers-ci, 10 to 16 and 18, the frontend. The briefs
+  and how to resume are in Scratchpad/MAME_Curator/review-code-2026-12-23-bBfF/
+  not-reviewed.md. Keep that folder and the worktree wt-review until then, and
+  do not move the review-code-last tag. Then review-tests and
+  review-readability, as the user planned on 2026-12-23.
+  **Layman:** The review stopped half-way to save the weekly allowance; the screens and the command line still need reading.
+  Kind: review-fix.
+  Source: review-code-2026-12-23.
+  Priority: 2 — the screens, the command line and the launchers have not been read.
+  Lanes: frontend, cli, ci.
+
+- 📋 [mame-curator-1302] **The missing-listxml banner must not push the games down after they show.**
+  ListxmlBanner draws once /api/setup/check answers, above the grid. Seen when
+  it broke a browser test in the 1.6.0 release gate, 2026-12-23. Reserve the
+  place, or hold the grid until the check has answered.
+  **Layman:** On a slow computer a message appears late and moves the games, so a click can miss.
+  Kind: ux.
+  Source: review-code-2026-12-23.
+  Priority: 3 — a click can land on the wrong thing.
+  Lanes: frontend.
 
 ## Considered / under research (no target date)
 

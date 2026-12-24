@@ -149,7 +149,7 @@ async def test_fetch_allows_a_public_address(tmp_path: Path) -> None:
 
 def test_arcadedb_lookup_uses_https(tmp_path: Path) -> None:
     """CR-03-3: the first ArcadeDB request must not go out over plain http."""
-    url = ArcadeDBSource._scraper_url(_machine())
+    url = ArcadeDBSource.scraper_url(_machine())
     assert url.startswith("https://adb.arcadeitalia.net/")
 
 

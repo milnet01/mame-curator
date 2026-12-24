@@ -161,7 +161,7 @@ def test_cmd_copy_oserror_on_directory_input(
             listxml=listxml,
             filter_report=a_directory,
             source=tmp_path,
-            dest=tmp_path,
+            dest=tmp_path / "dest",
         )
     )
     assert run(args) == 1
@@ -182,7 +182,9 @@ def test_cmd_copy_exit_130_on_cancelled(tmp_path: Path, monkeypatch: pytest.Monk
     dat, listxml, fr = _stub_inputs(tmp_path)
     parser = build_parser()
     args = parser.parse_args(
-        _copy_args(dat=dat, listxml=listxml, filter_report=fr, source=tmp_path, dest=tmp_path)
+        _copy_args(
+            dat=dat, listxml=listxml, filter_report=fr, source=tmp_path, dest=tmp_path / "dest"
+        )
     )
     assert run(args) == 130
 
@@ -203,7 +205,9 @@ def test_cmd_copy_exit_3_on_cancelled_playlist_conflict(
     dat, listxml, fr = _stub_inputs(tmp_path)
     parser = build_parser()
     args = parser.parse_args(
-        _copy_args(dat=dat, listxml=listxml, filter_report=fr, source=tmp_path, dest=tmp_path)
+        _copy_args(
+            dat=dat, listxml=listxml, filter_report=fr, source=tmp_path, dest=tmp_path / "dest"
+        )
     )
     assert run(args) == 3
 
@@ -247,7 +251,7 @@ def test_cmd_copy_quotes_filter_report_with_control_byte(
             listxml=listxml,
             filter_report=bad_report,
             source=tmp_path,
-            dest=tmp_path,
+            dest=tmp_path / "dest",
         )
     )
     assert run(args) == 1
