@@ -332,9 +332,13 @@ describe("the picture guide, looking further", () => {
     });
     const user = userEvent.setup();
     renderFix();
-    await user.click(
-      await screen.findByRole("button", { name: pic.lookFurther }),
+    const button = await screen.findByRole("button", { name: pic.lookFurther });
+    // The step focuses its heading a frame after it opens. A press before
+    // that would lose the focus to it, which no person is quick enough to do.
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: pic.heading })).toHaveFocus(),
     );
+    await user.click(button);
   };
 
   it("keeps focus on the button while places are left to ask", async () => {
