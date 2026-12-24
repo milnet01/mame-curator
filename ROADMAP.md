@@ -2553,8 +2553,7 @@ P14 (per-game review state).
   User decision (2026-09-28): react-i18next, with Spanish, French and
   German seeded by machine translation and marked as open to
   improvement. Scheduled this round.
-  Waiting-on: user (five choices in the draft spec, 2026-12-23). Building
-  goes ahead on the recommended answers, all cheap to change:
+  User decision (2026-12-24): the five choices below are agreed.
   1. The user chose react-i18next on 2026-09-28. The draft uses its engine,
      i18next, without the React add-on, because changing the language reloads
      the page and the add-on would do nothing. Adding it back is small.
@@ -2661,8 +2660,7 @@ P14 (per-game review state).
   User decision (2026-09-28): build it this round.
   User decision (2026-12-23): the app prepares the files and the user sends
   them on the GitHub website. No token and no automatic pull request.
-  Waiting-on: user (four small choices in the draft spec, 2026-12-23).
-  Each has a recommended answer, and building goes ahead on it: a photo or
+  User decision (2026-12-24): a photo or
   scan the user made of a box or flyer is allowed; prepared files go in
   "MAME Curator shared pictures" in the home folder; the Library switch covers
   missing in-game pictures only; sent files are kept in a Sent folder.
@@ -2877,8 +2875,7 @@ P14 (per-game review state).
   (165 of those are parents; most are hacks, homebrew or bootlegs). The DAT
   is Logiqx XML with cloneof, romof, isbios and driver status, and no genre.
   The official DATs are in dats/ of github.com/libretro/FBNeo.
-  Waiting-on: user (four choices in the draft spec, 2026-12-23). Building
-  goes ahead on the recommended answers: hacks, bootlegs and homemade games
+  User decision (2026-12-24): hacks, bootlegs and homemade games
   are shown; FBNeo starts with a copy of the MAME filter choices; a copy also
   brings a clone's parent game, which split sets need; the first-run wizard
   still asks for MAME, and FBNeo is added in Settings.
@@ -5920,8 +5917,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   same-folder clashes). Confirmed by reading. Fix: an import never takes
   `paths.retroarch` or `paths.retroarch_core` from the file; the ones in use
   stay, and the reply says so.
-  Waiting-on: user (agree that RetroArch's program and core never come from a
-  backup? Recommended: yes, 2026-12-24). Built on that answer.
+  User decision (2026-12-24): RetroArch's program and core never come from a backup.
   2026-12-24: A Backup import keeps this computer's RetroArch program
   and core. Pushed as d719e0f, not yet released.
   **Layman:** A backup file from somebody else could make the Launch button start a program you did not choose.
@@ -5967,11 +5963,9 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   themes or pictures file says it worked; pictures found missing once stay
   missing; Ctrl-C in a command-line copy; a changed game list needs a restart
   (mame-curator-1261 changes that one).
-  Waiting-on: user (three questions, 2026-12-24): should a copy that replaces a
-  same-name game put the old file in the recycle folder, as Help promises?
-  Recommended: yes. Should restoring a snapshot leave today's folder access
-  alone, as a backup does? Recommended: yes. Should a changed game list load at
-  once instead of asking for a restart? Recommended: yes.
+  User decision (2026-12-24): a copy that replaces a same-name game puts the old
+  file in the recycle folder; restoring a snapshot leaves today's folder access
+  alone; a changed game list loads at once, without a restart.
   2026-12-24: five parts pushed as d719e0f: notes snapshot, damaged
   restore refused, same-folder copy refused, look again asks again,
   Ctrl-C cancels.
@@ -6067,9 +6061,7 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
     text size. The red error words are weak in four themes (wt-fe changes these).
   2026-12-24: the hover colours are pushed as d719e0f; the rest is being
   built on branch n-access.
-  Waiting-on: user (Publish 1.6.1 with the fixes since 1.6.0?,
-  2026-12-24). Recommended: yes, once this item is in, since it stops
-  lost choices and skipped games.
+  User decision (2026-12-24): publish the fixes since 1.6.0 as 1.7.0.
   2026-12-24: all listed points pushed as 7a5f776, not yet released.
   Still open here: closing the copy window can lose keyboard focus, and
   a review mark changed with a shortcut key is not announced.
