@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-24
+
+**Theme:** Your choices are kept, and large text fits.
+
 ### 2026-12-24 Added — Settings (mame-curator-1260, mame-curator-1261)
 
 - **Settings, Media shows how much space downloaded pictures take, and can delete them.** Only pictures the app downloaded are deleted, never your own files, and it asks first.
@@ -43,13 +47,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Start here** begins the guide again when it is already open, and **Copy more games** no longer hides a running copy.
 
-### 2026-12-24 Fixed — The Library stays still (mame-curator-1302, mame-curator-1305)
+### 2026-12-24 Fixed — The Library stays still (mame-curator-1302, part of mame-curator-1305)
 
 - **A late message no longer pushes the games down** under your pointer.
 
 - **"Keep this theme" and the search button can be read** while the pointer is over them.
 
-### 2026-12-24 Fixed — Everything in reach at the largest text (mame-curator-1305)
+### 2026-12-24 Fixed — Everything in reach at the largest text (part of mame-curator-1305)
 
 - **Windows scroll when they are taller than the screen,** so their buttons can always be reached.
 
@@ -67,7 +71,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The Settings tabs and the picture sources wrap** instead of running off a small window.
 
-### 2026-12-24 Fixed — Backups, copying and pictures (mame-curator-1297, mame-curator-1298, mame-curator-1300)
+### 2026-12-24 Fixed — Backups, copying and pictures (mame-curator-1297, mame-curator-1298, part of mame-curator-1300)
 
 - **Importing a Backup file no longer changes which RetroArch program and core the app starts.** Those stay as they are on this computer.
 
