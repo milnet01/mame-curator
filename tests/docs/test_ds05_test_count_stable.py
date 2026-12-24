@@ -476,7 +476,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # Bumped 2026-12-24 (mame-curator-1300): a restore refuses damaged themes or pictures. 1671 → 1673.
 # Bumped 2026-12-24 (mame-curator-1300): copy refuses one folder as both. 1673 → 1674.
 # Bumped 2026-12-24 (mame-curator-1300): looking again asks past the cached replies. 1674 → 1677.
-EXPECTED_PYTEST_DECLARATIONS = 1677
+# Bumped 2026-12-24 (mame-curator-1300): Ctrl-C cancels a command-line copy. 1677 → 1678.
+EXPECTED_PYTEST_DECLARATIONS = 1678
 # Bumped 2026-05-17 (P14 chunk 7): +3 vitest declarations for the new
 # frontend/src/hooks/__tests__/useReviewState.test.tsx (optimistic
 # update + rollback + clear). 289 → 292.

@@ -9,9 +9,11 @@ from pathlib import Path
 from rich.console import Console
 from rich.markup import escape
 
+from mame_curator.cli.commands._interrupt import cancel_on_ctrl_c
 from mame_curator.cli.commands._text import shown_path
 from mame_curator.copy import (
     ConflictStrategy,
+    CopyController,
     CopyError,
     CopyPlan,
     CopyReportStatus,
@@ -160,8 +162,13 @@ def _cmd_copy(args: argparse.Namespace) -> int:
     )
 
     console.print(data_dir_line)
+    controller = CopyController()
     try:
-        report = run_copy(plan, data_dir=data_dir)
+        with cancel_on_ctrl_c(controller):
+            report = run_copy(plan, controller=controller, data_dir=data_dir)
+    except KeyboardInterrupt:  # the second Ctrl-C
+        err_console.print("[red]error:[/red] copy stopped at once, part-way")
+        return 130
     except CopyError as exc:
         err_console.print(f"[red]error:[/red] copy failed: {escape(str(exc))}")
         return 1
