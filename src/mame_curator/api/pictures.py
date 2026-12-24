@@ -42,21 +42,26 @@ def pictures_path(data_dir: Path) -> Path:
     return data_dir / "pictures.json"
 
 
-def load_pictures(path: Path) -> PictureChoices:
+def load_pictures(path: Path, *, strict: bool = False) -> PictureChoices:
     """The stored choices; none when the file is missing, unreadable or invalid.
 
-    A bad file logs one WARNING and is left on disk as it is.
+    A bad file logs one WARNING and is left on disk as it is. With ``strict``,
+    for a snapshot restore, it raises instead.
     """
     try:
         raw = path.read_bytes()
     except FileNotFoundError:
         return PictureChoices()
     except OSError as exc:
+        if strict:
+            raise
         logger.warning("picture choices unreadable, using none: %r: %s", str(path), exc)
         return PictureChoices()
     try:
         return PictureChoices.model_validate(json.loads(raw.decode("utf-8")))
     except (ValueError, ValidationError) as exc:  # ValueError: bad JSON or UTF-8.
+        if strict:
+            raise
         logger.warning("picture choices invalid, using none: %r: %s", str(path), exc)
         return PictureChoices()
 

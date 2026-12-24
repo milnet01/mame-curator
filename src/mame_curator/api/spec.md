@@ -612,7 +612,9 @@ does unless its caller asks otherwise:
   reply is `SnapshotUnusableError` (422) (mame-curator-1145 INV-16).
   `notes.json` is the exception: one that is not a JSON object is renamed
   aside and logged, as at start-up, and the restore goes ahead with no notes
-  (`api/notes.py`, mame-curator-1229). This is how
+  (`api/notes.py`, mame-curator-1229). A damaged `themes.json` or
+  `pictures.json` is refused like the rest (mame-curator-1300); one theme that
+  cannot be read inside a good `themes.json` is skipped, not refused. This is how
   a snapshot from an older schema is handled: `load_app_config` drops keys it no
   longer knows and folds `picker:`; anything else that does not fit is refused
   whole, with the current settings untouched (mame-curator-1132).
