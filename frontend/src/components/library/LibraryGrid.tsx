@@ -12,6 +12,7 @@ import { useLibraryGridKeys } from "./useLibraryGridKeys";
 import { strings } from "@/strings";
 import { cn } from "@/lib/utils";
 import { useGameGridFocus } from "@/hooks/useGameGridFocus";
+import { LAYOUT_DEFAULTS, useGridColumns } from "./useGridColumns";
 import { rootFontScale, subscribeTextSize } from "@/lib/textSize";
 import type {
   CardsPerRowHint,
@@ -60,35 +61,6 @@ interface LibraryGridProps {
 /** Rows short of the end at which the next page starts to load. */
 const LOAD_AHEAD_ROWS = 8;
 
-/**
- * Per-layout default column count + row-height target. The auto-fill
- * Tailwind pattern was previously used (`grid-cols-[repeat(auto-fill,
- * minmax(180px,1fr))]`) but FP11 § A4 caught it — the actual rendered
- * column count was decoupled from the virtualization math, so wide
- * viewports clipped cards inside 280px slots and narrow viewports
- * left huge gaps. Now: explicit `repeat(${columns}, 1fr)` so DOM
- * layout matches the row-bucket bookkeeping exactly.
- */
-const LAYOUT_DEFAULTS: Record<
-  LayoutName,
-  { columns: number; rowHeightPx: number }
-> = {
-  masonry: { columns: 5, rowHeightPx: 340 },
-  covers: { columns: 3, rowHeightPx: 360 },
-  list: { columns: 1, rowHeightPx: 96 },
-};
-
-function resolveColumns(
-  layout: LayoutName,
-  hint: CardsPerRowHint | undefined,
-): number {
-  // `list` is always 1; the hint doesn't apply.
-  if (layout === "list") return 1;
-  if (hint === undefined || hint === "auto")
-    return LAYOUT_DEFAULTS[layout].columns;
-  return hint;
-}
-
 export function LibraryGrid({
   cards,
   layout,
@@ -109,11 +81,17 @@ export function LibraryGrid({
   setupRequired,
 }: LibraryGridProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
-  const columns = resolveColumns(layout, cardsPerRowHint);
   // mame-curator-1144: rows are fixed in pixels and their text is in rem, so
   // they grow together or larger text is cut off by its row.
   const fontScale = useSyncExternalStore(subscribeTextSize, rootFontScale);
   const rowHeightPx = LAYOUT_DEFAULTS[layout].rowHeightPx * fontScale;
+  const columns = useGridColumns(
+    scrollRef,
+    layout,
+    cardsPerRowHint,
+    fontScale,
+    cards.length === 0,
+  );
   const rowCount = Math.ceil(cards.length / columns);
   const activeRow = useRef(0);
 
@@ -134,21 +112,26 @@ export function LibraryGrid({
   });
 
   // mame-curator-1156: rows grow with the text, so a scroll offset kept in
-  // pixels would show other games. Scale it with the rows. The spacer gets its
-  // new height first, or the browser would cut the offset to the old height.
+  // pixels would show other games. Scale it with the rows, and with how many
+  // games a row holds. The spacer gets its new height first, or the browser would cut the offset to the old height.
   const spacerRef = useRef<HTMLDivElement>(null);
-  const lastRowHeight = useRef(rowHeightPx);
+  const lastRows = useRef({ rowHeightPx, columns });
   useLayoutEffect(() => {
-    const before = lastRowHeight.current;
-    lastRowHeight.current = rowHeightPx;
+    const before = lastRows.current;
+    lastRows.current = { rowHeightPx, columns };
     const el = scrollRef.current;
-    if (el && spacerRef.current && before !== rowHeightPx) {
+    if (
+      el &&
+      spacerRef.current &&
+      (before.rowHeightPx !== rowHeightPx || before.columns !== columns)
+    ) {
       const top = el.scrollTop;
       spacerRef.current.style.height = `${rowCount * rowHeightPx}px`;
-      el.scrollTop = (top * rowHeightPx) / before;
+      el.scrollTop =
+        (((top / before.rowHeightPx) * before.columns) / columns) * rowHeightPx;
     }
     virtualizer.measure();
-  }, [virtualizer, rowHeightPx, rowCount]);
+  }, [virtualizer, rowHeightPx, rowCount, columns]);
 
   // mame-curator-1203: when the list empties while focus is in the grid, the
   // grid goes and focus would fall to the page. The empty-grid message takes

@@ -110,6 +110,13 @@ export function GameCard({
   // game must prefix it, or the two headings share an id.
   const titleId = `gamecard-title-${card.short_name}`;
 
+  // What a role="button" holds is not read out, so the marks describe it.
+  const marksId = `gamecard-marks-${card.short_name}`;
+  const marks = [
+    ...badges.map((b) => BADGE_LABELS[b]),
+    ...(reviewState === undefined ? [] : [REVIEW_BADGE_LABELS[reviewState]]),
+  ].join(", ");
+
   // The card is a role="button" div, not a native <button>, because it holds
   // a heading and a list, which a <button> may not. So it answers Enter and
   // Space itself.
@@ -130,6 +137,7 @@ export function GameCard({
         onClick={onOpen}
         onKeyDown={handleKeyDown}
         aria-labelledby={titleId}
+        aria-describedby={marks ? marksId : undefined}
         // The ring is in rem to grow with the text, and the row leaves it room.
         className="h-full rounded-xl text-left focus-visible:outline-none focus-visible:ring-[0.25rem] focus-visible:ring-ring"
       >
@@ -231,6 +239,11 @@ export function GameCard({
           </CardContent>
         </Card>
       </div>
+      {marks && (
+        <span id={marksId} hidden>
+          {marks}
+        </span>
+      )}
       <button
         type="button"
         tabIndex={tabStop ? 0 : -1}

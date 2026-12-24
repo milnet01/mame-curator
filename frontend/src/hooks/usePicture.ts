@@ -32,6 +32,9 @@ export function usePictureCandidates(shortName: string, further: boolean) {
       gcTime: 0,
       refetchOnWindowFocus: false,
       refetchOnReconnect: false,
+      // Asking further keeps the same game's list up, and the focus in it.
+      placeholderData: (previous, query) =>
+        query?.queryKey[1] === shortName ? previous : undefined,
     },
   );
 }

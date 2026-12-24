@@ -7,6 +7,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { returnFocus } from "@/lib/returnFocus";
 import { strings } from "@/strings";
 import type { DryRunReport } from "@/api/types";
 
@@ -49,7 +50,17 @@ export function DryRunModal({
   const { values, biosMissing } = readCounts(report);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent
+        className="max-w-lg"
+        // No Radix trigger opens this, so it names where focus goes back to.
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          returnFocus(
+            document.getElementById("cart-dry-run"),
+            document.getElementById("main"),
+          );
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{strings.copy.dryRunTitle}</DialogTitle>
           <DialogDescription>{strings.copy.dryRunHint}</DialogDescription>

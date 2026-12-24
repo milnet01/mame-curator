@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 import { DryRunModal } from "../DryRunModal";
@@ -102,5 +103,35 @@ describe("DryRunModal", () => {
     );
     await user.click(screen.getByRole("button", { name: /^copy/i }));
     expect(onConfirm).toHaveBeenCalledOnce();
+  });
+});
+
+// mame-curator-1305: no Radix trigger opens the preview.
+describe("DryRunModal closing", () => {
+  it("returns focus to the Dry-run button", async () => {
+    function Page() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button id="cart-dry-run" type="button" onClick={() => setOpen(true)}>
+            Dry-run
+          </button>
+          {open && (
+            <DryRunModal
+              open
+              onOpenChange={setOpen}
+              report={report}
+              onConfirm={() => {}}
+            />
+          )}
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    render(<Page />);
+    const opener = screen.getByRole("button", { name: "Dry-run" });
+    await user.click(opener);
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(opener).toHaveFocus());
   });
 });

@@ -197,3 +197,20 @@ describe("ArrowReorderList keyboard focus", () => {
     expect(screen.getByText(item).closest("li")).toHaveFocus();
   });
 });
+
+// mame-curator-1305: WCAG 2.5.8 asks for 24px, which is size-6 at any of the
+// app's text sizes.
+describe("ArrowReorderList button size", () => {
+  it("gives each reorder button a 24px target", () => {
+    render(
+      <ArrowReorderList
+        ariaLabel="Region priority"
+        items={["us", "eu"]}
+        onChange={() => {}}
+      />,
+    );
+    for (const button of screen.getAllByRole("button")) {
+      expect(button).toHaveClass("size-6");
+    }
+  });
+});

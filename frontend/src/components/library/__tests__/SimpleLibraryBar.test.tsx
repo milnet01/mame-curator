@@ -1,8 +1,10 @@
 /** mame-curator-1144 review — the simple Library's search box. */
+import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 
+import { strings } from "@/strings";
 import { SimpleLibraryBar } from "../SimpleLibraryBar";
 
 function bar(search: string, onSearch: (s: string) => void = () => {}) {
@@ -42,5 +44,33 @@ describe("SimpleLibraryBar search box", () => {
     rerender(bar("pa"));
     rerender(bar(""));
     expect(box).toHaveValue("");
+  });
+});
+
+// mame-curator-1305: Clear filters takes its own button away.
+describe("SimpleLibraryBar Clear filters", () => {
+  it("hands focus to the search box", () => {
+    function Bar() {
+      const [filtersOn, setFiltersOn] = useState(true);
+      return (
+        <MemoryRouter>
+          <SimpleLibraryBar
+            search=""
+            onSearch={() => {}}
+            filtersOn={filtersOn}
+            onClearFilters={() => setFiltersOn(false)}
+            total={1}
+            onMoreOptions={() => {}}
+          />
+        </MemoryRouter>
+      );
+    }
+    render(<Bar />);
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: strings.guide.simpleLibrary.clearFilters,
+      }),
+    );
+    expect(screen.getByRole("searchbox")).toHaveFocus();
   });
 });

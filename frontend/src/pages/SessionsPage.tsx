@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { shownGenres } from "@/lib/gameTypes";
@@ -44,10 +45,30 @@ export function SessionsPage({
 }: SessionsPageProps) {
   const names = Object.keys(sessions).sort();
 
+  // A deleted session takes its buttons with it, and Deactivate goes once no
+  // session is active. Focus lost that way goes to the heading.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const before = useRef({ count: names.length, active });
+  useEffect(() => {
+    const was = before.current;
+    before.current = { count: names.length, active };
+    const removed =
+      names.length < was.count || (was.active !== null && active === null);
+    const at = document.activeElement;
+    // The delete confirmation may still be closing over the page.
+    if (
+      removed &&
+      (at === document.body || at?.closest('[role="alertdialog"]'))
+    )
+      headingRef.current?.focus();
+  }, [names.length, active]);
+
   return (
     <section className="flex flex-col gap-4 p-4">
       <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{strings.sessions.pageTitle}</h1>
+        <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold">
+          {strings.sessions.pageTitle}
+        </h1>
         <div className="flex gap-2">
           {active !== null && (
             <Button variant="outline" onClick={onDeactivate}>
@@ -88,8 +109,10 @@ export function SessionsPage({
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => onActivate(name)}
-                        disabled={isActive}
+                        // Not `disabled`, which drops the focus it has.
+                        onClick={isActive ? undefined : () => onActivate(name)}
+                        aria-disabled={isActive || undefined}
+                        className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
                         aria-label={strings.sessions.actions.activateAriaLabel(
                           name,
                         )}

@@ -32,6 +32,8 @@ interface PictureChoiceStepProps {
   onChoose: (candidate: PictureCandidate) => void;
   onUseUsual: () => void;
   onLookFurther: () => void;
+  /** "Look in more places" has been pressed. */
+  further?: boolean;
   onBack?: () => void;
   back: unknown;
 }
@@ -44,7 +46,7 @@ function PictureList({
   onChoose,
   onUseUsual,
   onLookFurther,
-}: Omit<PictureChoiceStepProps, "list" | "onBack" | "back"> & {
+}: Omit<PictureChoiceStepProps, "list" | "onBack" | "back" | "further"> & {
   data: PictureCandidates;
   /** The list is being read again; it stays, so the user keeps their place. */
   looking: boolean;
@@ -106,8 +108,15 @@ export function PictureChoiceStep({
   list,
   onBack,
   back,
+  further,
   ...rest
 }: PictureChoiceStepProps) {
+  // The answer can take the pressed button away, when there is nowhere else
+  // to ask or the request failed. The heading then takes focus.
+  const moreAsked =
+    !!list.data &&
+    list.data.not_asked.length + list.data.not_answered.length === 0;
+  const gone = further && !list.isFetching && (list.isError || moreAsked);
   const body = (() => {
     if (!list.data && (list.isFetching || !list.isError)) {
       return (
@@ -134,6 +143,7 @@ export function PictureChoiceStep({
     <GuideStep
       heading={strings.guide.fix.picture.heading}
       onBack={onBack}
+      focusKey={gone ? 1 : 0}
       exitLabel={strings.guide.fix.toLibrary}
       exitState={back}
     >

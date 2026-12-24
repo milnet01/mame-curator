@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { strings } from "@/strings";
@@ -24,9 +25,28 @@ export function CartPanel({
   onRemove,
   onClearAll,
 }: CartPanelProps) {
+  const panelRef = useRef<HTMLElement>(null);
+  // Removing a row takes its ✕, which had focus. The ✕ now in its place takes
+  // it, or the panel once the cart is empty, as after Clear all too.
+  const removedAt = useRef<number | null>(null);
+  const count = useRef(items.length);
+  useEffect(() => {
+    const emptied = items.length === 0 && count.current > 0;
+    count.current = items.length;
+    const at = removedAt.current;
+    removedAt.current = null;
+    if (at === null && !emptied) return;
+    const buttons =
+      panelRef.current?.querySelectorAll<HTMLElement>("li button") ?? [];
+    const next = buttons[Math.min(at ?? 0, buttons.length - 1)];
+    (next ?? panelRef.current)?.focus();
+  }, [items.length]);
+
   if (!open) return null;
   return (
     <aside
+      ref={panelRef}
+      tabIndex={-1}
       // FP24-W: id anchors CartBar's aria-controls disclosure pattern.
       // DS02 C4: aria-label moved to the dedicated `a11y.cartLandmark`
       // namespace so the screen-reader copy travels with the other
@@ -37,7 +57,7 @@ export function CartPanel({
       className="max-h-80 overflow-y-auto border-t bg-background px-4 py-3"
     >
       <ul className="flex flex-col gap-1">
-        {items.map((item) => (
+        {items.map((item, index) => (
           <li
             key={item.shortName}
             className="flex items-center gap-2 rounded px-2 py-1 hover:bg-muted/40"
@@ -51,7 +71,10 @@ export function CartPanel({
             <Button
               size="icon"
               variant="ghost"
-              onClick={() => onRemove(item.shortName)}
+              onClick={() => {
+                removedAt.current = index;
+                onRemove(item.shortName);
+              }}
               aria-label={strings.library.cart.removeFromCart(item.shortName)}
               className="ml-auto h-6 w-6"
             >

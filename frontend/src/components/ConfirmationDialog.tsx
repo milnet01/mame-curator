@@ -9,6 +9,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useReturnFocus } from "@/hooks/useReturnFocus";
 import { cn } from "@/lib/utils";
 import { strings } from "@/strings";
 
@@ -56,6 +57,8 @@ export function ConfirmationDialog({
   large,
   busy,
 }: ConfirmationDialogProps) {
+  // No Radix trigger opens this, so it remembers what did.
+  const focusOpener = useReturnFocus(open);
   // Enforce design §8: destructive-action labels must be concrete (e.g.
   // "Delete 3 files from drive"), never generic. Throw at render time so
   // a regression in any caller fails loudly during dev / tests rather
@@ -85,7 +88,13 @@ export function ConfirmationDialog({
     "aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className="max-h-[90dvh] grid-cols-1 overflow-y-auto">
+      <AlertDialogContent
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          // Only where focus was lost: a caller may have placed it already.
+          if (document.activeElement === document.body) focusOpener();
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle className={words}>{title}</AlertDialogTitle>
           <AlertDialogDescription className={words}>

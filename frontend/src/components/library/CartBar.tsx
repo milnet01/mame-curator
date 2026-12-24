@@ -73,6 +73,8 @@ export function CartBar({
           </Button>
         )}
         <Button
+          // Where focus returns when the dry-run preview closes.
+          id="cart-dry-run"
           variant="outline"
           onClick={onDryRun}
           disabled={empty || copyDisabled}

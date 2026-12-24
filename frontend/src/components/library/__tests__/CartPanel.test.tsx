@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { strings } from "@/strings";
 import { CartPanel } from "@/components/library/CartPanel";
 
 const items = [
@@ -74,5 +76,47 @@ describe("CartPanel", () => {
     );
     await user.click(screen.getByRole("button", { name: /clear all/i }));
     expect(onClearAll).toHaveBeenCalled();
+  });
+});
+
+// mame-curator-1305: a removal takes the button that had focus.
+describe("CartPanel focus after a removal", () => {
+  function Cart() {
+    const [list, setList] = useState(items);
+    return (
+      <>
+        <CartPanel
+          open
+          items={list}
+          onRemove={(name) =>
+            setList((all) => all.filter((i) => i.shortName !== name))
+          }
+          onClearAll={() => {}}
+        />
+        <button type="button" onClick={() => setList([])}>
+          empty it
+        </button>
+      </>
+    );
+  }
+
+  it("goes to the next row, then to the empty panel", async () => {
+    const user = userEvent.setup();
+    render(<Cart />);
+    const remove = (name: string) =>
+      screen.getByRole("button", {
+        name: strings.library.cart.removeFromCart(name),
+      });
+    await user.click(remove("pacman"));
+    expect(remove("1942")).toHaveFocus();
+    await user.click(remove("1942"));
+    expect(screen.getByRole("region")).toHaveFocus();
+  });
+
+  it("goes to the panel when the whole cart is cleared", async () => {
+    const user = userEvent.setup();
+    render(<Cart />);
+    await user.click(screen.getByRole("button", { name: "empty it" }));
+    expect(screen.getByRole("region")).toHaveFocus();
   });
 });

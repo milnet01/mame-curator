@@ -411,3 +411,30 @@ describe("GameCard +Add", () => {
     expect(open).not.toContainElement(add);
   });
 });
+
+// mame-curator-1305: what a role="button" holds is not read out.
+describe("GameCard marks", () => {
+  const card = (over: Partial<GameCardType>, reviewState?: "skipped") => (
+    <GameCard
+      card={{ ...baseCard, ...over }}
+      inCart={false}
+      onOpen={() => {}}
+      onToggleCart={() => {}}
+      reviewState={reviewState}
+    />
+  );
+  const named = () =>
+    screen.getByRole("button", { name: baseCard.description });
+
+  it("describes the card with its badges and review mark", () => {
+    render(card({ badges: ["bios_missing"] }, "skipped"));
+    expect(named()).toHaveAccessibleDescription(
+      `${strings.library.badges.bios_missing}, ${strings.library.badges.skipped}`,
+    );
+  });
+
+  it("gives a card with no marks no description", () => {
+    render(card({}));
+    expect(named()).not.toHaveAttribute("aria-describedby");
+  });
+});

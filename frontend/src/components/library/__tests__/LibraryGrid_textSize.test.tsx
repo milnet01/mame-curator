@@ -76,3 +76,34 @@ describe("LibraryGrid scroll position", () => {
     expect(grid.scrollTop).toBe(10 * 96 * 2);
   });
 });
+
+// mame-curator-1305: a card too narrow for large text shows no title.
+describe("LibraryGrid columns", () => {
+  const columns = (rootPx: string, hint: "auto" | 5 = "auto") => {
+    document.documentElement.style.fontSize = rootPx;
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(960);
+    render(
+      <LibraryGrid
+        cards={cards}
+        layout="masonry"
+        cardsPerRowHint={hint}
+        onOpen={() => {}}
+        isInCart={() => false}
+        onToggleCart={() => {}}
+      />,
+    );
+    return screen.getByTestId("library-grid").getAttribute("data-columns");
+  };
+
+  it("keeps the layout's columns while the cards are wide enough", () => {
+    expect(columns("16px")).toBe("5");
+  });
+
+  it("draws fewer as the text grows", () => {
+    expect(columns("32px")).toBe("3");
+  });
+
+  it("keeps a number chosen in Settings", () => {
+    expect(columns("32px", 5)).toBe("5");
+  });
+});

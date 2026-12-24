@@ -72,6 +72,30 @@ for (const view of ["simple", "full"] as const) {
   });
 }
 
+test.describe("mame-curator-1305: a dialog in a small window", () => {
+  test.use({
+    viewport: { width: 640, height: 360 },
+    storageState: localStorageState({
+      [SEEN]: "true",
+      [SIZE]: "largest",
+      "mame-curator:cart:v1": JSON.stringify([{ shortName: "pacman" }]),
+    }),
+  });
+
+  test("scrolls, so its last button can be reached", async ({ page }) => {
+    await page.route("**/api/copy/dry-run", (route) =>
+      route.fulfill({ json: { counts: { new: 1 }, summary: {} } }),
+    );
+    await page.goto("/");
+    await page.getByRole("button", { name: "Dry-run" }).click();
+    const preview = page.getByRole("dialog", { name: /dry-run preview/i });
+    await expect(preview).toBeVisible();
+    const copy = preview.getByRole("button", { name: "Copy", exact: true });
+    await copy.scrollIntoViewIfNeeded();
+    await expect(copy).toBeInViewport({ ratio: 1 });
+  });
+});
+
 test.describe("INV-10: the guide at the largest size", () => {
   test.use({
     viewport: { width: 1280, height: 800 },

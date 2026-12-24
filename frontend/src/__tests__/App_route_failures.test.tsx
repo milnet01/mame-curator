@@ -374,3 +374,89 @@ describe("a session action that fails", () => {
     expect(screen.getByText("fighters")).toBeVisible();
   });
 });
+
+// mame-curator-1305: the buttons pressed here go, or become unusable.
+describe("focus after a session action", () => {
+  const actions = strings.sessions.actions;
+  const serve = (state: typeof LISTING) =>
+    server.use(http.get("/api/sessions", () => HttpResponse.json(state)));
+  const heading = () =>
+    screen.getByRole("heading", { name: strings.sessions.pageTitle });
+
+  it("stays on Activate once that session is active", async () => {
+    let active = "shooters";
+    server.use(
+      http.get("/api/sessions", () =>
+        HttpResponse.json({ ...LISTING, active }),
+      ),
+      http.post("/api/sessions/fighters/activate", () => {
+        active = "fighters";
+        return HttpResponse.json({ ...LISTING, active });
+      }),
+    );
+    const user = userEvent.setup();
+    renderAt("/sessions");
+    const name = actions.activateAriaLabel("fighters");
+    await user.click(await screen.findByRole("button", { name }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      ),
+    );
+    expect(screen.getByRole("button", { name })).toHaveFocus();
+  });
+
+  it("goes back to Delete when the confirmation is cancelled", async () => {
+    serve(LISTING);
+    const user = userEvent.setup();
+    renderAt("/sessions");
+    const name = actions.deleteAriaLabel("fighters");
+    await user.click(await screen.findByRole("button", { name }));
+    await user.click(
+      screen.getByRole("button", { name: strings.common.cancel }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name })).toHaveFocus(),
+    );
+  });
+
+  it("goes to the heading once the session is deleted", async () => {
+    let state = LISTING;
+    server.use(
+      http.get("/api/sessions", () => HttpResponse.json(state)),
+      http.delete("/api/sessions/fighters", () => {
+        state = {
+          active: "shooters",
+          sessions: { shooters: session },
+        } as never;
+        return HttpResponse.json(state);
+      }),
+    );
+    const user = userEvent.setup();
+    renderAt("/sessions");
+    await user.click(
+      await screen.findByRole("button", {
+        name: actions.deleteAriaLabel("fighters"),
+      }),
+    );
+    await user.click(
+      screen.getByRole("button", {
+        name: strings.destructive.deleteSession("fighters"),
+      }),
+    );
+    await waitFor(() => expect(heading()).toHaveFocus());
+  });
+});
+
+describe("page titles", () => {
+  it.each([
+    ["/", strings.nav.library],
+    ["/sessions", strings.nav.sessions],
+    ["/settings/setup", strings.nav.settings],
+    ["/fix/pacman", strings.pageTitle.fix],
+  ])("%s names the tab", async (path, name) => {
+    renderAt(path);
+    await waitFor(() => expect(document.title).toBe(`${name} - MAME Curator`));
+  });
+});

@@ -20,6 +20,7 @@ import { useHelpIndex } from "@/hooks/useHelp";
 import { useCart } from "@/hooks/useCart";
 import { useKeyboard } from "@/hooks/useKeyboard";
 import { isGuideSeen } from "@/lib/guideState";
+import { usePageTitle } from "@/lib/pageTitle";
 import { UpdateStartupToast } from "@/components/UpdateStartupToast";
 import { PAGES } from "@/components/layout/pages";
 import { strings } from "@/strings";
@@ -54,6 +55,7 @@ export function ShellWithPalette() {
   const cart = useCart();
   const navigate = useNavigate();
   const location = useLocation();
+  usePageTitle(location.pathname);
   // mame-curator-1144: the guide opens by itself only on this load's first
   // visit to /, so every later move to /, including leaving the guide, stays.
   const [guideDue, setGuideDue] = useState(

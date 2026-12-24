@@ -59,6 +59,7 @@ export function FixPictureGuide({ name, onBack, back }: FixPictureGuideProps) {
       onUseUsual={() => apply(null)}
       // A second press asks again: the places that did not answer may now.
       onLookFurther={() => (further ? void list.refetch() : setFurther(true))}
+      further={further}
       onBack={onBack}
       back={back}
     />

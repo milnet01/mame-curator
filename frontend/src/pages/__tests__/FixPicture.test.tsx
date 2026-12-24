@@ -4,7 +4,7 @@
  * INV-12 (what the screens offer).
  */
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
@@ -318,5 +318,36 @@ describe("the picture guide", () => {
     expect(
       screen.getByRole("link", { name: fix.toLibrary }),
     ).toBeInTheDocument();
+  });
+});
+
+// mame-curator-1305: asking further must not drop the focus.
+describe("the picture guide, looking further", () => {
+  const further = async (reply: Partial<PictureCandidates>) => {
+    serve({
+      reply: (url) =>
+        url.searchParams.get("further") === "true"
+          ? listing(reply)
+          : listing({ not_asked: ["arcadeDB"] }),
+    });
+    const user = userEvent.setup();
+    renderFix();
+    await user.click(
+      await screen.findByRole("button", { name: pic.lookFurther }),
+    );
+  };
+
+  it("keeps focus on the button while places are left to ask", async () => {
+    await further({ not_answered: ["mobyGames"] });
+    await screen.findByText(pic.notAnswered);
+    expect(screen.getByRole("button", { name: pic.lookFurther })).toHaveFocus();
+  });
+
+  it("moves to the heading when the button goes", async () => {
+    await further({});
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: pic.heading })).toHaveFocus(),
+    );
+    expect(screen.queryByRole("button", { name: pic.lookFurther })).toBeNull();
   });
 });

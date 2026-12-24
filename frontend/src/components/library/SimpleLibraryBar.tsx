@@ -63,6 +63,9 @@ export function SimpleLibraryBar({
             onClick={() => {
               setClears((n) => n + 1);
               onClearFilters();
+              // This button goes with the filters, so the search box takes
+              // focus.
+              document.getElementById("filters-search")?.focus();
             }}
           >
             {strings.guide.simpleLibrary.clearFilters}

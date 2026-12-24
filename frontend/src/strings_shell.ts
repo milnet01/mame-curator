@@ -56,6 +56,11 @@ export const shellStrings = {
   // a dedicated namespace so the audit can grep `strings.a11y.` and
   // know it's screen-reader-only copy; visual labels live in `nav` /
   // `library` / `help` per their domain.
+  /** The browser tab and window name, one per page. */
+  pageTitle: {
+    of: (page: string) => `${page} - MAME Curator`,
+    fix: "Change a game",
+  },
   a11y: {
     skipToMain: "Skip to main content",
     mainLandmark: "Main content",

@@ -88,7 +88,7 @@ export function ArrowReorderList({
                   disabled={isFirst}
                   onClick={(e) => move(i, i - 1, e.currentTarget.closest("li"))}
                   className={cn(
-                    "rounded p-0.5 hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "inline-flex size-6 items-center justify-center rounded hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     isFirst && "opacity-40",
                   )}
                 >
@@ -100,7 +100,7 @@ export function ArrowReorderList({
                   disabled={isLast}
                   onClick={(e) => move(i, i + 1, e.currentTarget.closest("li"))}
                   className={cn(
-                    "rounded p-0.5 hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "inline-flex size-6 items-center justify-center rounded hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     isLast && "opacity-40",
                   )}
                 >
