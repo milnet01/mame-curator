@@ -481,6 +481,8 @@ EXPECTED_PYTEST_DECLARATIONS = 1686
 # Bumped 2026-12-24 (mame-curator-1300): looking again asks past the cached replies. 1674 → 1677.
 # Bumped 2026-12-24 (mame-curator-1300): Ctrl-C cancels a command-line copy. 1677 → 1678.
 EXPECTED_PYTEST_DECLARATIONS = 1678
+# Bumped 2026-12-24 (mame-curator-1298): an OVERWRITE copy with no game. 1670 → 1674.
+EXPECTED_PYTEST_DECLARATIONS = 1674
 # Bumped 2026-05-17 (P14 chunk 7): +3 vitest declarations for the new
 # frontend/src/hooks/__tests__/useReviewState.test.tsx (optimistic
 # update + rollback + clear). 289 → 292.

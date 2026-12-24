@@ -70,6 +70,8 @@ class RunState:
     replaced_at_dst: set[Path] = field(default_factory=set)
     # Counted as files finish, so a cancel that recycles them keeps the total.
     bytes_copied: int = 0
+    # An OVERWRITE run that brought no game, so changed no playlist (mame-curator-1298).
+    nothing_copied: bool = False
 
 
 def _by_name(outcomes: list[CopyOutcome]) -> tuple[CopyOutcome, ...]:
@@ -233,7 +235,7 @@ def finish_report(
     finished_at = datetime.now(UTC)
     if cancelled:
         status = CopyReportStatus.CANCELLED
-    elif state.failed:
+    elif state.failed or state.nothing_copied:
         status = CopyReportStatus.PARTIAL_FAILURE
     else:
         status = CopyReportStatus.OK

@@ -21,6 +21,7 @@ from mame_curator.copy.paths import is_safe_short_name, zip_path
 from mame_curator.copy.playlist import write_lpl
 from mame_curator.copy.preflight import preflight
 from mame_curator.copy.run_playlist import (
+    any_game_arrived,
     build_playlist_entries,
     existing_playlist,
     should_cancel_for_playlist_conflict,
@@ -139,14 +140,30 @@ def _run_copy(
         if ctl.recycle_partial and not plan.dry_run:
             recycle_partial_copy(state, data_dir=data_dir)
     elif not plan.dry_run:
-        _write_playlist(plan, state, playlist_at_start)
-        # Old files go only after the new playlist is written, so a failed
-        # write leaves the old playlist naming files still there.
-        if plan.conflict_strategy is ConflictStrategy.OVERWRITE and plan.delete_existing_zips:
-            recycle_unwritten_zips(plan, state, data_dir=data_dir)
-        recycle_replaced_zips(plan, state, data_dir=data_dir)
+        _finish_files(plan, state, playlist_at_start, data_dir=data_dir)
 
     return finish_report(plan, state, plan_summary, cancelled=cancelled_mid, data_dir=data_dir)
+
+
+def _finish_files(
+    plan: CopyPlan, state: RunState, at_start: dict[str, Any] | None, *, data_dir: Path
+) -> None:
+    """Write the playlist, then recycle the old files the run asked to remove."""
+    overwriting = plan.conflict_strategy is ConflictStrategy.OVERWRITE
+    # mame-curator-1298: an unplugged source would otherwise empty the playlist,
+    # and recycle the old games with it.
+    if overwriting and plan.winners and not any_game_arrived(state.succeeded, state.skipped):
+        state.nothing_copied = True
+        state.warnings.append(
+            "No game was copied. The playlist was left as it was, and no old file was removed."
+        )
+        return
+    _write_playlist(plan, state, at_start)
+    # Old files go only after the new playlist is written, so a failed
+    # write leaves the old playlist naming files still there.
+    if overwriting and plan.delete_existing_zips:
+        recycle_unwritten_zips(plan, state, data_dir=data_dir)
+    recycle_replaced_zips(plan, state, data_dir=data_dir)
 
 
 def _write_playlist(plan: CopyPlan, state: RunState, at_start: dict[str, Any] | None) -> None:
@@ -162,7 +179,7 @@ def _write_playlist(plan: CopyPlan, state: RunState, at_start: dict[str, Any] | 
     replaced = frozenset(r.old_short for r in state.overwritten)
     old_items = playlist["items"] if playlist is not None else []
     entries, kept = build_playlist_entries(
-        plan, state.succeeded, state.skipped, old_items, replaced
+        plan, state.succeeded, state.skipped, state.failed, old_items, replaced
     )
     if current is not None and not entries and kept == old_items:
         return
