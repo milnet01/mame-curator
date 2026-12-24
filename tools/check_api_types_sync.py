@@ -3,14 +3,14 @@
 
 Per `docs/specs/P06-frontend-mvp.md` § "API contract surface": the frontend hand-mirrors
 Pydantic models from `mame_curator.api.schemas` (and re-exports) into
-`frontend/src/api/types.ts`. This script enforces field parity across both
+`frontend/src/api/types*.ts`. This script enforces field parity across both
 sides at PR time so a Pydantic-only field doesn't silently get dropped on
 the wire.
 
 Stdlib only — `ast` parses the Python side, regex parses the TS side.
 
 Rules:
-  - For every `export interface Foo` in the TS file there MUST be a matching
+  - For every `export interface Foo` in those TS files there MUST be a matching
     Pydantic class named `Foo` in one of the scanned modules.
   - Field sets MUST be identical for shared names (TS is required to mirror
     every Pydantic field; TS is not allowed to add fields).
@@ -62,8 +62,9 @@ PYTHON_SOURCES = (
     "src/mame_curator/media/wikipedia.py",
 )
 
-# Hand-mirrored TS interface dump.
-TS_TYPES_FILE = "frontend/src/api/types.ts"
+# The hand-mirrored TS interfaces: `types.ts` and the `types_*.ts` files it
+# re-exports. A glob, so a new one is checked without being listed here.
+TS_TYPES_GLOB = "frontend/src/api/types*.ts"
 
 
 def parse_python_models(path: Path) -> dict[str, set[str]]:
@@ -139,7 +140,7 @@ class TsParseError(Exception):
 def _strip_ts_comments(text: str) -> str:
     """Remove `/* … */` and `// …` comments.
 
-    String-literal blind, but no interface body in `types.ts` uses `//`
+    String-literal blind, but no interface body in `types*.ts` uses `//`
     inside a string literal today; if that ever changes, the gate will
     mis-strip and the resulting field drift will trip the parity check
     loudly — far better than a silent miss.
@@ -288,14 +289,15 @@ def main() -> int:
     except DuplicateModelError as exc:
         print(f"error: duplicate model: {exc}", file=sys.stderr)
         return 1
-    ts_path = REPO_ROOT / TS_TYPES_FILE
-    if not ts_path.is_file():
-        print(f"error: {TS_TYPES_FILE} not found", file=sys.stderr)
-        return 1
-    try:
-        ts_interfaces = parse_ts_interfaces(ts_path)
-    except TsParseError as exc:
-        print(f"error: TS parse failed: {exc}", file=sys.stderr)
+    ts_interfaces: dict[str, set[str]] = {}
+    for ts_path in sorted(REPO_ROOT.glob(TS_TYPES_GLOB)):
+        try:
+            ts_interfaces |= parse_ts_interfaces(ts_path)
+        except TsParseError as exc:
+            print(f"error: TS parse failed: {ts_path.name}: {exc}", file=sys.stderr)
+            return 1
+    if not ts_interfaces:
+        print(f"error: no TS interface found in {TS_TYPES_GLOB}", file=sys.stderr)
         return 1
     findings = find_drift(python_models, ts_interfaces)
     if findings:

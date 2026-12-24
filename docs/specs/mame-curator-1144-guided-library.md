@@ -221,11 +221,11 @@ When `useSetupCheck` reports `setup_required`, the first step says "MAME Curator
   *Breaks when:* the strategy stays `CANCEL`, which only the 409 path rejects, so the fixture must have a game not yet copied.
 
 - **INV-7** — A failed name fetch, start, dry run or folder save shows its reason on the current step in a `role="alert"` element, and the user can go Back once the step has its answer. A copy that finishes with `PARTIAL_FAILURE` never shows as complete.
-  *Test:* `GuidePage_steps.test.tsx`, with handlers returning 409 and 500 for each, and a stream ending in `job_finished` with `PARTIAL_FAILURE`.
+  *Test:* `GuidePage_failures.test.tsx`, with handlers returning 409 and 500 for each, and a stream ending in `job_finished` with `PARTIAL_FAILURE`.
   *Breaks when:* a failure leaves the step silently unchanged, or the hook drops the status.
 
 - **INV-8** — Start is not offered when the destination cannot be written, when there is too little free space, or when nothing is new and every game already on the drive is in the playlist. It is offered when every game is on the drive and some are not in the playlist (amended 2026-11-05, mame-curator-1154).
-  *Test:* `GuidePage_steps.test.tsx`, one fixture report per case, and one where `counts.new` is 0 and `counts.not_in_playlist` is not. `tests/api/test_mame_curator_1154_not_in_playlist.py` checks the dry run's count against a real playlist.
+  *Test:* `GuidePage_failures.test.tsx`, one fixture report per case, and one where `counts.new` is 0 and `counts.not_in_playlist` is not. `tests/api/test_mame_curator_1154_not_in_playlist.py` checks the dry run's count against a real playlist.
   *Breaks when:* any of the three refusing reports shows Start, or the not-in-playlist report hides it.
 
 - **INV-9** — The stored text size is applied before first paint, every size scales rem text, and an unknown stored value gives the default.
@@ -233,7 +233,7 @@ When `useSetupCheck` reports `setup_required`, the first step says "MAME Curator
   *Breaks when:* the size is applied in an effect, or a bad stored value reaches the style.
 
 - **INV-10** — At the largest size, in a window 1280 CSS pixels wide, the guide and the Library in both views scroll in one direction only, and no game card's title is cut off by its row.
-  *Test:* `frontend/e2e/guide-flow.spec.ts`, at `200%`, comparing `scrollWidth` with `clientWidth` on `#main`, the shell header and the grid scroller; each row's height with twice its height at `100%`; and each visible card title's bottom edge with its row's bottom edge.
+  *Test:* `frontend/e2e/large-and-narrow.spec.ts`, at `200%`, comparing `scrollWidth` with `clientWidth` on `#main`, the shell header and the grid scroller; each row's height with twice its height at `100%`; and each visible card title's bottom edge with its row's bottom edge.
   *Breaks when:* `rowHeightPx` is not scaled, or the nav does not wrap.
 
 - **INV-11** — In simple view, the items §4.7 hides are absent from the page, and full view renders everything it does today.
@@ -274,11 +274,11 @@ When `useSetupCheck` reports `setup_required`, the first step says "MAME Curator
 |---|---|
 | INV-1, INV-14 | `frontend/src/pages/__tests__/GuidePage_entry.test.tsx` |
 | INV-2 | `frontend/src/components/guide/__tests__/GuideStep.test.tsx` |
-| INV-3, INV-4, INV-7, INV-8, INV-13 | `frontend/src/pages/__tests__/GuidePage_steps.test.tsx` |
+| INV-3, INV-4, INV-7, INV-8, INV-13 | `frontend/src/pages/__tests__/GuidePage_steps.test.tsx`; `GuidePage_failures.test.tsx` for INV-7 and INV-8 |
 | INV-5 | `frontend/src/lib/__tests__/fetchGameNames.test.ts`, `GuidePage_steps.test.tsx` and `frontend/src/pages/__tests__/GuidePage_results.test.tsx` |
 | INV-6 | `GuidePage_steps.test.tsx` and `frontend/e2e/guide-flow.spec.ts` |
 | INV-9 | `frontend/src/lib/__tests__/textSize.test.ts` |
-| INV-10 | `frontend/e2e/guide-flow.spec.ts` |
+| INV-10 | `frontend/e2e/large-and-narrow.spec.ts` |
 | INV-11, INV-12 | `frontend/src/pages/__tests__/LibraryPage_view.test.tsx` |
 | INV-8 (the dry run's count) | `tests/api/test_mame_curator_1154_not_in_playlist.py` |
 
@@ -312,11 +312,11 @@ Each new test must be seen to fail before its code exists. `frontend/e2e` does n
 |------|----------------------|
 | INV-1, INV-14 | `GuidePage_entry.test.tsx` |
 | INV-2 | `GuideStep.test.tsx` |
-| INV-3, INV-4, INV-7, INV-8, INV-13 | `GuidePage_steps.test.tsx` |
+| INV-3, INV-4, INV-7, INV-8, INV-13 | `GuidePage_steps.test.tsx`; `GuidePage_failures.test.tsx` for INV-7 and INV-8 |
 | INV-5 | `fetchGameNames.test.ts`, `GuidePage_steps.test.tsx`, `GuidePage_results.test.tsx` |
 | INV-6 | Partial: `GuidePage_steps.test.tsx` catches a wrong strategy in CI; the real repeat copy is `guide-flow.spec.ts`, which no gate runs |
 | INV-9 | `textSize.test.ts` |
-| INV-10 | **nothing automatic** — `guide-flow.spec.ts` runs by hand, because no gate runs `frontend/e2e` |
+| INV-10 | **nothing automatic** — `large-and-narrow.spec.ts` runs by hand, because no gate runs `frontend/e2e` |
 | INV-11, INV-12 | `LibraryPage_view.test.tsx` |
 | INV-8 (the dry run's count) | `test_mame_curator_1154_not_in_playlist.py` |
 | Large text and the one-column layout read well for this user | **nothing** — only the user can judge this, on the running app |

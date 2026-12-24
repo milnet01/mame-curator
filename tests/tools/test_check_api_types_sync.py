@@ -12,6 +12,7 @@ sibling fires this test in the same commit).
 from __future__ import annotations
 
 import importlib.util
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -47,6 +48,13 @@ def test_script_exits_zero_at_head() -> None:
         f"stdout:\n{result.stdout}\n"
         f"stderr:\n{result.stderr}"
     )
+    # Every interface in the folder was compared, whichever file holds it.
+    api_dir = REPO_ROOT / "frontend" / "src" / "api"
+    declared = sum(
+        len(re.findall(r"^export interface ", path.read_text(encoding="utf-8"), re.MULTILINE))
+        for path in api_dir.rglob("*.ts")
+    )
+    assert f"{declared} TS interfaces" in result.stdout
 
 
 def test_python_sources_tuple_lists_every_schema_sibling() -> None:
