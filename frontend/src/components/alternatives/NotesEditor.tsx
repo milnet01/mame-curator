@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { NOTE_MAX_CHARS } from "@/api/types";
 import { Label } from "@/components/ui/label";
 import { toastApiError } from "@/lib/apiErrorToast";
 import { strings } from "@/strings";
@@ -39,6 +40,10 @@ export function NotesEditor({ initial, onSave }: NotesEditorProps) {
   const [draft, setDraft] = useState(initial);
   const [lastSaved, setLastSaved] = useState(initial);
   const [saveState, setSaveState] = useState<SaveState>("idle");
+  /** The last change was not taken: it would have passed the limit. */
+  const [refused, setRefused] = useState(false);
+  // By character, as the server counts: `maxLength` counts an emoji twice.
+  const used = [...draft].length;
 
   /** Text typed and not yet handed to `onSave`. */
   const unsaved = useRef<string | null>(null);
@@ -91,8 +96,14 @@ export function NotesEditor({ initial, onSave }: NotesEditorProps) {
       <textarea
         id="notes-editor"
         value={draft}
+        aria-describedby="notes-editor-count"
         onChange={(e) => {
           const text = e.target.value;
+          const length = [...text].length;
+          // Not cut to fit: a paste would lose its end with nobody told.
+          const over = length > NOTE_MAX_CHARS && length > used;
+          setRefused(over);
+          if (over) return;
           unsaved.current = text === lastSaved ? null : text;
           setDraft(text);
         }}
@@ -101,6 +112,14 @@ export function NotesEditor({ initial, onSave }: NotesEditorProps) {
         rows={4}
         className="w-full rounded border bg-background p-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       />
+      <p id="notes-editor-count" className="text-xs text-muted-foreground">
+        {strings.alternatives.notesCount(used, NOTE_MAX_CHARS)}
+      </p>
+      {/* Always there, so what appears in it is announced. */}
+      <p role="status" className="text-xs">
+        {(refused || used >= NOTE_MAX_CHARS) &&
+          strings.alternatives.notesFull(NOTE_MAX_CHARS)}
+      </p>
     </div>
   );
 }

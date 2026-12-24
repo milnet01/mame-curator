@@ -153,10 +153,15 @@ export const ExplanationSchema = z
   })
   .strict();
 
-export const NotesSchema = z.object({ notes: z.string().max(4096) }).strict();
+/** The server's NOTE_MAX_CHARS, counted in characters (code points). */
+export const NOTE_MAX_CHARS = 4096;
+
+export const NotesSchema = z
+  .object({ notes: z.string().max(NOTE_MAX_CHARS) })
+  .strict();
 
 export const NotesPutRequestSchema = z
-  .object({ notes: z.string().max(4096) })
+  .object({ notes: z.string().max(NOTE_MAX_CHARS) })
   .strict();
 
 export const StatsSchema = z

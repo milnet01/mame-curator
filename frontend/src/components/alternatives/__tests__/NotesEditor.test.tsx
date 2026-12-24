@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 
 import { toast } from "sonner";
 import { NotesEditor } from "../NotesEditor";
+import { NOTE_MAX_CHARS } from "@/api/types";
 import { _resetApiErrorToastDedupForTests } from "@/lib/apiErrorToast";
 import { strings } from "@/strings";
 
@@ -142,5 +143,41 @@ describe("NotesEditor gone before its save failed", () => {
     expect(toast.error).not.toHaveBeenCalled();
     await act(async () => fail());
     await waitFor(() => expect(toast.error).toHaveBeenCalledOnce());
+  });
+});
+
+// mame-curator-1303: the server refuses a longer note, so the box says where
+// the limit is instead of failing to save.
+describe("NotesEditor: the length limit", () => {
+  const box = () => screen.getByRole("textbox");
+  const full = strings.alternatives.notesFull(NOTE_MAX_CHARS);
+
+  function open(initial: string) {
+    render(<NotesEditor initial={initial} onSave={() => Promise.resolve()} />);
+    return userEvent.setup();
+  }
+
+  it("counts the characters as the server does", async () => {
+    const user = open("");
+    await user.type(box(), "hi😀");
+    expect(
+      screen.getByText(strings.alternatives.notesCount(3, NOTE_MAX_CHARS)),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(full)).not.toBeInTheDocument();
+  });
+
+  it("takes no more than the limit, and says so", async () => {
+    const user = open("x".repeat(NOTE_MAX_CHARS - 1));
+    await user.type(box(), "ab");
+    expect(box()).toHaveValue("x".repeat(NOTE_MAX_CHARS - 1) + "a");
+    expect(screen.getByText(full)).toBeInTheDocument();
+  });
+
+  it("adds none of a paste that would not fit", async () => {
+    const user = open("kept");
+    await user.click(box());
+    await user.paste("x".repeat(NOTE_MAX_CHARS));
+    expect(box()).toHaveValue("kept");
+    expect(screen.getByText(full)).toBeInTheDocument();
   });
 });

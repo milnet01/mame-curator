@@ -247,6 +247,10 @@ export const libraryStrings = {
     notesLoading: "Loading your notes…",
     notesLoadFailed: "Your notes for this game could not be loaded.",
     notesPlaceholder: "Notes (saved automatically when you click away)…",
+    notesCount: (used: number, max: number) =>
+      `${used.toLocaleString()} of ${max.toLocaleString()} characters`,
+    notesFull: (max: number) =>
+      `Notes can't be longer than ${max.toLocaleString()} characters.`,
     flyerAlt: (description: string) => `Box art for ${description}`,
     /** mame-curator-1143 — a game with no picture. The 7 days is the
      *  server's MISS_DAYS (media/misses.py). */

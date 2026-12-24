@@ -1,19 +1,24 @@
+import { useState } from "react";
+
 import { NotesEditor } from "@/components/alternatives/NotesEditor";
 import { WhyPickedPanel } from "@/components/alternatives/WhyPickedPanel";
 import { useExplanation, useNotes, useNotesSave } from "@/hooks/useGameNotes";
 import { strings } from "@/strings";
 
 /**
- * The notes box shows only once the saved notes have loaded, so a save never
+ * The notes box opens only on the notes the server holds now, so a save never
  * replaces notes the user has not seen. Keyed by game where it is used, so a
  * save made as it closes still goes to its own game.
  */
 function GameNotes({ shortName }: { shortName: string }) {
   const notes = useNotes(shortName);
   const save = useNotesSave(shortName);
+  // Once open it stays open, whatever a later reload does.
+  const [opened, setOpened] = useState(false);
+  if (!opened && notes.current && notes.data) setOpened(true);
   return (
     <>
-      {notes.data && (
+      {opened && notes.data && (
         <NotesEditor
           initial={notes.data.notes}
           onSave={async (text) => {
@@ -21,12 +26,12 @@ function GameNotes({ shortName }: { shortName: string }) {
           }}
         />
       )}
-      {notes.isPending && (
+      {!opened && !notes.isError && (
         <p className="text-sm text-muted-foreground">
           {strings.alternatives.notesLoading}
         </p>
       )}
-      {notes.isError && (
+      {!opened && notes.isError && (
         <p className="text-sm text-muted-foreground">
           {strings.alternatives.notesLoadFailed}
         </p>

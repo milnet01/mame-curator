@@ -126,3 +126,34 @@ describe("WinnerDetails: a game reopened while its notes are saving", () => {
     );
   });
 });
+
+// mame-curator-1303: a Backup import changes the notes under a cached answer.
+// An editor opened on the old text would save it over the imported note.
+describe("WinnerDetails: notes cached from earlier", () => {
+  function openWithCached(answer: () => Response) {
+    server.use(http.get("/api/games/:name/notes", answer));
+    const { wrapper, qc } = renderWithClient();
+    qc.setQueryData(["notes", "pacman"], { notes: "old" });
+    render(<WinnerDetails shortName="pacman" />, { wrapper });
+  }
+
+  it("opens on what the server holds now", async () => {
+    openWithCached(() => HttpResponse.json({ notes: "imported" }));
+    await waitFor(() =>
+      expect(screen.getByRole("textbox")).toHaveValue("imported"),
+    );
+  });
+
+  it("does not open on them when they cannot be loaded", async () => {
+    openWithCached(() =>
+      HttpResponse.json(
+        { code: "boom", detail: "no", fields: [] },
+        { status: 500 },
+      ),
+    );
+    expect(
+      await screen.findByText(strings.alternatives.notesLoadFailed),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+});
