@@ -20,7 +20,9 @@ const LAST_CALL_SECONDS = 20;
    toasts, and still clickable while a dialog has switched the page off. */
 const BAR =
   "pointer-events-auto fixed inset-x-0 bottom-0 z-[1000000000] max-h-[60dvh] overflow-y-auto border-t-2 border-foreground bg-background px-4 pt-4 text-foreground";
-const STRONG = "bg-foreground text-background hover:bg-foreground/85";
+// The outline variant's hover text colour is for its own hover fill, not this.
+const STRONG =
+  "bg-foreground text-background hover:bg-foreground/85 hover:text-background";
 
 interface ThemePreviewBarProps {
   ref: RefObject<HTMLDivElement | null>;

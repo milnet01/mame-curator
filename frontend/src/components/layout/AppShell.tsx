@@ -139,15 +139,18 @@ export function AppShell({
             size="sm"
             onClick={onCmdK}
             aria-keyshortcuts="Control+K Meta+K"
-            className="h-auto min-h-8 min-w-0 shrink gap-2 whitespace-normal text-left"
+            className="group h-auto min-h-8 min-w-0 shrink gap-2 whitespace-normal text-left"
           >
             <Search className="h-4 w-4" aria-hidden="true" />
-            <span className="text-xs text-muted-foreground max-sm:sr-only">
+            {/* mame-curator-1305: the hover fill is the accent, which some
+                themes make as light as the muted text. The key below keeps
+                its own fill, so it keeps the page's text colour. */}
+            <span className="text-xs text-muted-foreground group-hover:text-accent-foreground max-sm:sr-only">
               {strings.nav.commandPalette}
             </span>
             <kbd
               aria-hidden="true"
-              className="ml-auto hidden rounded border bg-muted px-1 py-0.5 text-[0.625rem] font-mono sm:inline"
+              className="ml-auto hidden rounded border bg-muted px-1 py-0.5 text-[0.625rem] font-mono text-foreground sm:inline"
             >
               {/* useKeyboard's `meta:true` takes Cmd or Ctrl on any
                   platform; the label shows the key this platform's
