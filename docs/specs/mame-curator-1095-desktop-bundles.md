@@ -465,6 +465,11 @@ them:
   "frontend" / "dist"`. A `datas=[("frontend/dist", ".")]` builds green
   and 404s every page. `docs/help` likewise lands at `docs/help`.
 
+**`packaging/entry.py` gives `LD_LIBRARY_PATH` back before the app starts**
+(mame-curator-1299). PyInstaller points it at the bundle, and every program
+the app starts, such as the browser opener and RetroArch, would inherit it.
+On openSUSE Tumbleweed that crashes `/bin/sh`.
+
 **No bundle build runs the frontend toolchain.** `frontend/dist/` is
 committed, and the pre-push gate fails a push whose committed build
 differs from a fresh one, so the bundles package the committed build.
