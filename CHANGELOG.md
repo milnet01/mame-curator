@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-24
+
+**Theme:** Make it yours, and copy more safely.
+
 ### 2026-12-23 Fixed — Copying is safer (mame-curator-1291)
 
 - **Copying again no longer resets your RetroArch playlist.** The core you chose for each game, the playlist's settings, and changes you make while a long copy runs are all kept, and so are entries the app does not understand. If your ROM folder has moved, an entry follows its game.
@@ -86,6 +90,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Linux download is built with a fixed, checked version of its start-up program.
 
 - **On the command line:** `copy --config` uses the app's own recycle folder and activity log, and `copy` says which data folder it uses. `copy --dry-run` writes nothing to the log. `refresh-inis` and `setup --force` leave the settings alone while the app runs. `setup` saves full paths. Damaged input files give one clear line.
+
+### 2026-12-24 Fixed — The Linux download can open your browser and RetroArch again (mame-curator-1299)
+
+- **On some Linux systems, such as openSUSE Tumbleweed, the AppImage could not open your browser or start RetroArch.** It passed its own copies of system files to every program it started, and those programs could crash. They now use the system's own files.
 
 ### 2026-12-23 Changed — Damaged or unusual files are refused (mame-curator-1291)
 
