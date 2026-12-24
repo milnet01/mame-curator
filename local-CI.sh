@@ -138,7 +138,7 @@ echo "Node:    $(node --version 2>/dev/null || echo '(node not found)') (CI: ${C
 echo "Secrets: gitleaks $(gitleaks version 2>/dev/null || echo '(not found)') (CI: ${CI_GITLEAKS})"
 
 # One task per check below: adding or removing a check changes these numbers.
-if [[ "$DOCS" -eq 1 ]]; then TASKS=2; else TASKS=15; fi
+if [[ "$DOCS" -eq 1 ]]; then TASKS=2; else TASKS=16; fi
 if [[ "$FRESH" -eq 1 ]]; then TASKS=$((TASKS + 2)); fi
 tasks "$TASKS"
 
@@ -160,13 +160,14 @@ if [[ "$DOCS" -eq 1 ]]; then
 else
     # --- Job 1: lint-types-test (backend) ----------------------------------------
     # Order matches ci.yml exactly: ruff check → ruff format --check → mypy →
-    # bandit → pytest → api-type-sync.
+    # bandit → zizmor → pytest → api-type-sync.
     run "Ruff check"                uv run ruff check
     run "Ruff format check"         uv run ruff format --check
     run "mypy"                      uv run mypy
     # ci.yml's Windows jobs read the code as Windows does.
     local_only_in . "mypy (as Windows)" uv run mypy --platform win32
     run "Bandit"                    uv run bandit -c pyproject.toml -r src
+    run "zizmor (workflow security)" uv run zizmor --offline .github/workflows
     run "pytest"                    uv run pytest
     run "API type sync (Python ↔ TS)" python3 tools/check_api_types_sync.py
 

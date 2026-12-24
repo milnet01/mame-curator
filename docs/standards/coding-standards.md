@@ -154,6 +154,7 @@ Spec template (kept short — it is documentation, not prose):
   - **Ruff** — Python linter + formatter (replaces black, flake8, isort, pyupgrade).
   - **mypy (strict)** — Python type checker. Astral's Ty was considered but not yet 1.0; revisit when it stabilizes. The migration is a tooling swap (config in `pyproject.toml`), not a code change.
   - **pytest** + `pytest-cov` + `hypothesis` + `respx`.
+  - **zizmor** — security linter for the GitHub Actions workflows, run offline, so its online audits do not run.
   - **Vite** + **React 19** + **TypeScript** + **Tailwind v4** + **shadcn/ui**.
   - **Vitest** + `@testing-library/react` + **Playwright** (browser tests).
   - **pre-commit** hooks: per commit, `ruff check`, `ruff format`, `mypy`, `bandit`, `gitleaks`, `pytest -q -x` (fast subset) and the API type-sync check; at push, the machine-wide hook's secret scan over the pushed commits, then `local-CI.sh` (the full CI mirror, which is where frontend `eslint`/`prettier` run) with uncommitted edits refused. Source of truth: `.pre-commit-config.yaml` per commit, `.ants/gate.conf` at push.
@@ -216,7 +217,7 @@ Spec template (kept short — it is documentation, not prose):
   - Lint: `ruff check`, `ruff format --check`, frontend `eslint` and `prettier --check`.
   - Types: `mypy`, `tsc -b` (inside the frontend `npm run build`).
   - Test: `pytest --cov`, `vitest run`. The Playwright browser tests are not in CI: `local-CI.sh` runs them before every push that changes more than documentation.
-  - Security (per push): `bandit -c pyproject.toml -r src`, `gitleaks`.
+  - Security (per push): `bandit -c pyproject.toml -r src`, `zizmor --offline .github/workflows` (the GitHub Actions linter), `gitleaks`.
   - Security (weekly scheduled — wired in Phase 9 polish): `pip-audit`, `npm audit`. Until Phase 9 these are not enforced; the standard exists so reviewers know the future gate.
   - Build: frontend `vite build` produces `dist/` (committed result must match for v1.0.0+).
 - **Pre-commit hooks** mirror the CI lint+type+fast-test gates.

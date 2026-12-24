@@ -60,6 +60,9 @@ jobs:
       - name: Bandit
         run: uv run bandit -c pyproject.toml -r src
 
+      - name: zizmor (workflow security)
+        run: uv run zizmor --offline .github/workflows
+
       - name: pytest
         run: uv run pytest
 
