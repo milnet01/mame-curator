@@ -5897,6 +5897,9 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
     schemas.ts, types.ts, strings_internal.ts and two test files are over.
   - zizmor on the workflows, in ci.yml and local-CI.sh.
   - ruff's BLE rule (a broad except that drops the cause).
+  2026-12-24: the workflow check (zizmor), the AppImage task count, the
+  file split and the accessibility scan are built on branches n-py and
+  n-fe, waiting to merge.
   **Layman:** Four checks that would catch accessibility slips, oversized files and unsafe release steps by themselves.
   Kind: test.
   Source: review-code-2026-12-07.
@@ -5986,10 +5989,13 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   lost. Commit 6d1430a says both test failures were reproduced; only this one
   was. The other ("Response has been disposed") did not come back in a scratch
   test, with or without the clean-up.
+  2026-12-24: "Response has been disposed" did come back, in
+  library-keyboard.spec.ts on two branches cut before 6d1430a, so that
+  commit covers a real fault too.
   **Layman:** On a slow computer a message appears late and moves the games, so a click can miss.
   Kind: ux.
   Source: review-code-2026-12-23.
-  Priority: 3 — a click can land on the wrong thing.
+  Priority: 2 — at the largest text the banner hides every game.
   Lanes: frontend.
 
 - 📋 [mame-curator-1303] **Quick edits and late saves must not lose what the user just chose.**
