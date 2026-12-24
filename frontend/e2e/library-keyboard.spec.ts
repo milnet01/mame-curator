@@ -56,6 +56,22 @@ async function serveMany(page: Page, count: number) {
   });
 }
 
+/**
+ * Opens the Library and waits for what loads last. The fixture has no listxml,
+ * so its banner always comes, and it pushes the games down: a click made
+ * before that can land on the banner instead of the game.
+ */
+async function openLibrary(page: Page) {
+  await page.goto("/");
+  await expect(page.getByRole("link", { name: "Open Settings" })).toBeVisible();
+  await expect(card(page, 0)).toBeVisible();
+}
+
+// A request the page made last may still be on its way when a test ends.
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
 const card = (page: Page, i: number) =>
   page.getByRole("button", { name: `Game ${i}`, exact: true });
 const add = (page: Page, i: number) =>
@@ -78,8 +94,7 @@ test.describe("the grid by keyboard", () => {
 
   test.beforeEach(async ({ page }) => {
     await serveMany(page, 60);
-    await page.goto("/");
-    await expect(card(page, 0)).toBeVisible();
+    await openLibrary(page);
   });
 
   test("arrows move real focus and a plain ring, and bring the card into view", async ({
@@ -203,7 +218,7 @@ test.describe("the versions panel at the largest size", () => {
     page,
   }) => {
     await serveMany(page, 15);
-    await page.goto("/");
+    await openLibrary(page);
     await card(page, 0).click();
     const panel = page.getByRole("dialog");
     await expect(panel).toBeVisible();
