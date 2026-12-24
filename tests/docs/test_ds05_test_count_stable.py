@@ -739,7 +739,8 @@ EXPECTED_PYTEST_DECLARATIONS = 1706
 # Bumped 2026-12-24 (mame-curator-1304: a copy is followed by its job). 1086 → 1090.
 # Bumped 2026-12-24 (mame-curator-1304: the guide begins again). 1090 → 1092.
 # Bumped 2026-12-24 (mame-curator-1304: the two left from 1303). 1092 → 1094.
-EXPECTED_VITEST_DECLARATIONS = 1094
+# Bumped 2026-12-24 (mame-curator-1305): controls in reach and read out. 1094 → 1110.
+EXPECTED_VITEST_DECLARATIONS = 1110
 
 # Match both ``def test_…`` and ``async def test_…`` so async tests can't
 # be silently dropped without firing this guard.

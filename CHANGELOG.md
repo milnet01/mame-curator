@@ -49,6 +49,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **"Keep this theme" and the search button can be read** while the pointer is over them.
 
+### 2026-12-24 Fixed — Everything in reach at the largest text (mame-curator-1305)
+
+- **Windows scroll when they are taller than the screen,** so their buttons can always be reached.
+
+- **Large text shows fewer, wider games in a row,** so titles stay readable. A number you set in Settings stays.
+
+- **Screen readers read out a game's warnings and review marks,** and each page has its own title.
+
+- **Keyboard focus stays where you were** after you remove a game from the cart, clear the filters, delete a session or close the copy preview.
+
 ### 2026-12-24 Changed — Easier to read (mame-curator-1296)
 
 - **Words and failure messages stand out better** in five of the six themes. Every main page is now checked for reading and contrast faults before each release.
