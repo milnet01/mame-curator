@@ -6,12 +6,14 @@ import { loadFailed } from "@/lib/queryFailure";
 import { strings } from "@/strings";
 
 /** The games list's error panel or loading line, or, once games have
- *  loaded, `children` (the grid). */
+ *  loaded and nothing holds them back, `children` (the grid). */
 export function LibraryGamesState({
   games,
+  holding = false,
   children,
 }: {
   games: ReturnType<typeof useGamesList>;
+  holding?: boolean;
   children: ReactNode;
 }) {
   // FP20-I: query failure surfaces as an inline alert with a
@@ -32,7 +34,8 @@ export function LibraryGamesState({
   // default, so the grid would claim nothing matched. isPending, not
   // isFetching: a background refetch of data already on screen must not
   // blank the grid.
-  if (games.isPending) {
+  // mame-curator-1302: or they wait for what is shown above them.
+  if (games.isPending || holding) {
     return <LoadingStatus message={strings.loading.library} />;
   }
   return children;

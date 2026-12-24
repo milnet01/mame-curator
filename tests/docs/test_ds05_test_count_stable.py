@@ -731,7 +731,8 @@ EXPECTED_PYTEST_DECLARATIONS = 1705
 # Bumped 2026-12-24 (mame-curator-1303: a version changed during a copy stays). 1074 → 1075.
 # Bumped 2026-12-24 (mame-curator-1303: an emptied required path is refused). 1075 → 1076.
 # Bumped 2026-12-24 (mame-curator-1305: words under the pointer). 1076 → 1078.
-EXPECTED_VITEST_DECLARATIONS = 1078
+# Bumped 2026-12-24 (mame-curator-1302: games wait for the setup check). 1078 → 1081.
+EXPECTED_VITEST_DECLARATIONS = 1081
 
 # Match both ``def test_…`` and ``async def test_…`` so async tests can't
 # be silently dropped without firing this guard.

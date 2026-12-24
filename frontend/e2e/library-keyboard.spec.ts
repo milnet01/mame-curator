@@ -57,9 +57,9 @@ async function serveMany(page: Page, count: number) {
 }
 
 /**
- * Opens the Library and waits for what loads last. The fixture has no listxml,
- * so its banner always comes, and it pushes the games down: a click made
- * before that can land on the banner instead of the game.
+ * Opens the Library and waits for its banner and its games. The fixture has no
+ * listxml, so the banner always comes; the games wait for it
+ * (mame-curator-1302).
  */
 async function openLibrary(page: Page) {
   await page.goto("/");

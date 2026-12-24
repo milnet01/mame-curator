@@ -22,6 +22,7 @@ import { DEFAULT_FILTERS } from "./libraryPageHelpers";
 import { useCopyWindow } from "./useCopyWindow";
 import { useLibraryController } from "./useLibraryController";
 import { useLibraryViewSwitch } from "./useLibraryViewSwitch";
+import { useSetupCheckHold } from "./useSetupCheckHold";
 
 interface LibraryPageProps {
   cart: UseCartResult;
@@ -100,6 +101,13 @@ export function LibraryPage({
   const { simple, changeView, viewButtonRef } = useLibraryViewSwitch();
 
   const filtersOn = JSON.stringify(filters) !== JSON.stringify(DEFAULT_FILTERS);
+  const setupHold = useSetupCheckHold(setupCheck);
+  const listxmlBanner = !setupCheck.data?.setup_required && (
+    <ListxmlBanner
+      exists={setupCheck.data?.reference_files.listxml.exists}
+      cloneofMapSize={setupCheck.data?.cloneof_map_size}
+    />
+  );
   // The button pressed goes with the empty grid, so focus moves to the heading.
   const resetFilters = () => {
     clearFilters();
@@ -186,14 +194,9 @@ export function LibraryPage({
             />
           </>
         )}
-        {!setupCheck.data?.setup_required && (
-          <ListxmlBanner
-            exists={setupCheck.data?.reference_files.listxml.exists}
-            cloneofMapSize={setupCheck.data?.cloneof_map_size}
-          />
-        )}
+        {!setupHold.late && listxmlBanner}
         <ErrorBoundary>
-          <LibraryGamesState games={games}>
+          <LibraryGamesState games={games} holding={setupHold.holding}>
             <LibraryGrid
               cards={cards}
               layout={simple ? "covers" : layout}
@@ -222,6 +225,8 @@ export function LibraryPage({
             />
           </LibraryGamesState>
         </ErrorBoundary>
+        {/* Answered after the games showed: below them, so they stay put. */}
+        {setupHold.late && listxmlBanner}
       </div>
 
       {openedWinner && (
