@@ -6055,6 +6055,10 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
     stays "in progress"; blank bars in Stats; the add-a-game hint is wrong;
     saving a session over another asks nothing.
   - P06 and design.md promise a session editor and copy history that do not exist.
+  2026-12-24, seen while filming 1.6.0: Settings > Media shows backticks
+  round refresh-snaps; the copy preview says "Review the diff"; Settings
+  tells people to set paths.retroarch, an internal name; Hyper Street
+  Fighter II gets a PlayStation 2 cover.
   **Layman:** Several messages are wrong, such as "already up to date" when every download failed.
   Kind: fix.
   Source: review-code-2026-12-24.
