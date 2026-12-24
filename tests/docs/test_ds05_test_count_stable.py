@@ -725,7 +725,7 @@ EXPECTED_PYTEST_DECLARATIONS = 1704
 # Bumped 2026-12-23 (mame-curator-1291): `it.each` counts too, less one test. 1008 → 1047.
 # Bumped 2026-12-23 (mame-curator-1260): the picture cache's size and clear. 1047 → 1052.
 # Bumped 2026-12-23 (mame-curator-1261): the setup questions again. 1052 → 1059.
-EXPECTED_VITEST_DECLARATIONS = 1059
+EXPECTED_VITEST_DECLARATIONS = 1064
 
 # Match both ``def test_…`` and ``async def test_…`` so async tests can't
 # be silently dropped without firing this guard.

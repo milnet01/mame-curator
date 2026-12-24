@@ -27,23 +27,28 @@ export function MediaTab({ media, onChange }: MediaTabProps) {
   const [packOpen, setPackOpen] = useState(false);
 
   const { data: readiness } = useMediaSources();
+  // The switches and the two lists follow the sources as chosen here, which
+  // can be ahead of the server's answer (mame-curator-1303).
+  const rows = useMemo(
+    () =>
+      (readiness?.sources ?? []).map((r) =>
+        r.name === BASELINE_SOURCE
+          ? r
+          : { ...r, in_chain: media.sources.includes(r.name) },
+      ),
+    [readiness, media.sources],
+  );
   const readinessByName = useMemo(
     () =>
       Object.fromEntries(
-        (readiness?.sources ?? []).map((r): [string, SourceReadinessRow] => [
-          r.name,
-          r,
-        ]),
+        rows.map((r): [string, SourceReadinessRow] => [r.name, r]),
       ),
-    [readiness],
+    [rows],
   );
   // mame-curator-1084 — known sources the user has turned off (not in the
   // fallback chain). The backend readiness surface returns them in_chain=false,
   // already alphabetised; we render them below the reorderable list.
-  const unconfigured = useMemo(
-    () => (readiness?.sources ?? []).filter((r) => !r.in_chain),
-    [readiness],
-  );
+  const unconfigured = useMemo(() => rows.filter((r) => !r.in_chain), [rows]);
 
   // Add/remove a source from the media.sources fallback chain (PATCH via
   // onChange). Toggling on appends to the end (lowest priority); reorder moves

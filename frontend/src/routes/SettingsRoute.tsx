@@ -7,6 +7,7 @@ import {
   useConfigExport,
   useConfigImport,
   useConfigPatch,
+  useConfigWithPending,
   useSnapshotRestore,
   useSnapshots,
 } from "@/hooks/useConfig";
@@ -33,6 +34,8 @@ import { SettingsPage } from "./lazyPages";
 export function SettingsRoute() {
   const config = useConfig();
   const configPatch = useConfigPatch();
+  // What the page shows, and builds the next change from.
+  const shownConfig = useConfigWithPending(config.data);
   const snapshots = useSnapshots();
   const restore = useSnapshotRestore();
   const exportConfig = useConfigExport();
@@ -103,13 +106,13 @@ export function SettingsRoute() {
       />
     );
   }
-  if (!config.data) {
+  if (!shownConfig) {
     return <LoadingStatus message={strings.loading.settings} />;
   }
 
   return (
     <SettingsPage
-      config={config.data}
+      config={shownConfig}
       onPatch={(patch) => configPatch.mutate(patch)}
       snapshots={snapshots.data?.items ?? []}
       snapshotsLoading={snapshots.isLoading}

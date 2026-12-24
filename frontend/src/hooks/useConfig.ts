@@ -1,5 +1,6 @@
 import {
   useMutation,
+  useMutationState,
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
@@ -18,6 +19,9 @@ import { strings } from "@/strings";
 import { useApiQuery } from "./useApi";
 import { MEDIA_SOURCES_KEY } from "./useMediaSources";
 
+/** The scope every `useConfigPatch` save is made in. */
+export const CONFIG_SAVE_SCOPE = "config-patch";
+
 const KEY = ["config"] as const;
 const SNAPSHOTS_KEY = ["config", "snapshots"] as const;
 
@@ -32,6 +36,38 @@ type ConfigSection =
 export type ConfigPatch = {
   [S in ConfigSection]?: Partial<AppConfigResponse[S]>;
 };
+
+function applyPatch(
+  config: AppConfigResponse,
+  patch: ConfigPatch,
+): AppConfigResponse {
+  const changed = Object.entries(patch) as [ConfigSection, object][];
+  return {
+    ...config,
+    ...Object.fromEntries(
+      changed.map(([name, keys]) => [name, { ...config[name], ...keys }]),
+    ),
+  };
+}
+
+/**
+ * `saved` with every settings save still under way laid over it, in the order
+ * made. A control that sends a whole list builds it from this, so a second
+ * change made before the first is saved keeps the first. A save that fails
+ * drops out, so the saved value shows again (mame-curator-1303).
+ */
+export function useConfigWithPending(
+  saved: AppConfigResponse | undefined,
+): AppConfigResponse | undefined {
+  const pending = useMutationState({
+    filters: {
+      status: "pending",
+      predicate: ({ options }) => options.scope?.id === CONFIG_SAVE_SCOPE,
+    },
+    select: (mutation) => mutation.state.variables as ConfigPatch,
+  });
+  return saved && pending.reduce(applyPatch, saved);
+}
 
 /**
  * Reload everything the filters decide: the games, the Library's facets, the
@@ -106,7 +142,7 @@ export function useConfigPatch({ quiet = false }: { quiet?: boolean } = {}) {
     // Saves go one at a time, in the order made, from every caller, so the
     // server keeps the latest choice and the last reply stored is the newest
     // (mame-curator-1281).
-    scope: { id: "config-patch" },
+    scope: { id: CONFIG_SAVE_SCOPE },
     mutationFn: (patch: ConfigPatch) =>
       apiRequest<AppConfigResponse>("/api/config", AppConfigResponseSchema, {
         method: "PATCH",

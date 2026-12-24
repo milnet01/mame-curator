@@ -7,7 +7,7 @@ import { useIsMutating } from "@tanstack/react-query";
 import { GuideStep } from "../GuideStep";
 import { useTellFailureIfLeft } from "../useTellFailureIfLeft";
 import type { AppConfigResponse } from "@/api/types";
-import type { ConfigPatch } from "@/hooks/useConfig";
+import { CONFIG_SAVE_SCOPE, type ConfigPatch } from "@/hooks/useConfig";
 import { strings } from "@/strings";
 
 /** A choice made on a topic's screen, and the words that say what it did. */
@@ -29,7 +29,7 @@ export interface TopicProps {
 /** Is a settings save under way? By the scope `useConfigPatch` gives each. */
 const useSavingSettings = () =>
   useIsMutating({
-    predicate: ({ options }) => options.scope?.id === "config-patch",
+    predicate: ({ options }) => options.scope?.id === CONFIG_SAVE_SCOPE,
   }) > 0;
 
 /** A guide screen whose way out leads back to Settings. */
