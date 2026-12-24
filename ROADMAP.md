@@ -6070,6 +6070,9 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   Waiting-on: user (Publish 1.6.1 with the fixes since 1.6.0?,
   2026-12-24). Recommended: yes, once this item is in, since it stops
   lost choices and skipped games.
+  2026-12-24: all listed points pushed as 7a5f776, not yet released.
+  Still open here: closing the copy window can lose keyboard focus, and
+  a review mark changed with a shortcut key is not announced.
   **Layman:** Some buttons lose their words under the mouse, tall windows cut off their buttons at the largest text, and screen readers miss card warnings.
   Kind: accessibility.
   Source: review-code-2026-12-24.
