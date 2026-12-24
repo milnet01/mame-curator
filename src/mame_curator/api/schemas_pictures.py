@@ -52,3 +52,21 @@ class PictureChoiceView(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
     short_name: str
     chosen: PictureChoice | None
+
+
+class MediaCacheUsage(BaseModel):
+    """mame-curator-1260: the files the app has downloaded, and where they are."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    folder: str
+    files: int
+    bytes: int
+
+
+class MediaCacheCleared(BaseModel):
+    """What a clear deleted; ``failed`` counts the files that would not go."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    files: int
+    bytes: int
+    failed: int

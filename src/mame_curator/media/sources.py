@@ -264,7 +264,8 @@ class ArcadeDBSource:
         self.disabled_reason: str | None = None
 
     @staticmethod
-    def _scraper_url(machine: Machine) -> str:
+    def scraper_url(machine: Machine) -> str:
+        """The lookup address for ``machine``; its reply's cache slot is named from it."""
         return f"{_ARCADEDB_SCRAPER_BASE}?ajax=query_mame&game_name={quote(machine.name, safe='')}"
 
     async def prepare(
@@ -283,7 +284,7 @@ class ArcadeDBSource:
         # A non-JSON or non-object body raises MediaFetchError after its slot is
         # dropped; resolve_image swallows it and moves to the next source.
         data = await fetch_json_object(
-            self._scraper_url(machine),
+            self.scraper_url(machine),
             self._cache_dir,
             client=client,
             before_network=token.spend,

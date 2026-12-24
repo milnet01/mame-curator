@@ -246,6 +246,13 @@ class MediaUpstreamNotFoundError(ApiException):
     status_code = 404
 
 
+class MediaCacheUnreadableError(ApiException):
+    """502 — the picture cache folder is there but cannot be read (mame-curator-1260)."""
+
+    code = "media_cache_unreadable"
+    status_code = 502
+
+
 class MediaSourceUnknownError(ApiException):
     """422 — a media source name the route cannot use.
 

@@ -37,6 +37,7 @@ from mame_curator.media import (
     WikipediaExtract,
     build_all_sources,
     build_registry,
+    forget_lookups,
     forget_misses,
     mobygames_key_path,
     resolve_image_remembered,
@@ -248,6 +249,7 @@ async def media_retry(
         raise GameNotFoundError(f"game not found: {name!r}")
     cache_dir = world.config.media.cache_dir
     forget_misses(cache_dir, name)
+    forget_lookups(cache_dir, machine)
     registry = request_registry(request, world)
     client = request.app.state.media_client
     path, _ = await _serve_boxart(

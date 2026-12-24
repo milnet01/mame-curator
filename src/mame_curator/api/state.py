@@ -364,11 +364,12 @@ def retry_setup(world: WorldState) -> WorldState:
 
 
 # The config paths read only by `build_world`; a save changing one re-reads them.
-REFERENCE_PATHS = ("listxml", "catver", "languages", "bestgames", "mature", "series")
+# The game list is one since mame-curator-1261: a new one used to wait for a restart.
+REFERENCE_PATHS = ("source_dat", "listxml", "catver", "languages", "bestgames", "mature", "series")
 
 
 def references_changed(old: AppConfig, new: AppConfig) -> bool:
-    """Does `new` name a different listxml or reference INI than `old`?"""
+    """Does `new` name a different game list, listxml or reference INI than `old`?"""
     return any(getattr(old.paths, n) != getattr(new.paths, n) for n in REFERENCE_PATHS)
 
 

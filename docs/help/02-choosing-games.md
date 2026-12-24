@@ -58,6 +58,16 @@ days, so it does not ask again each time the game comes into view. To
 look sooner, open the game's drawer and press **Look for a picture
 again**. Changing a picture setting in Settings also looks again.
 
+## How much space the pictures take
+
+The app keeps each picture it downloads, so it is fetched only once.
+**Settings → Media** shows how much space they take. **Delete downloaded
+pictures** there frees that space, after asking you first. The app downloads
+each picture again when it next needs it.
+
+Only files the app downloaded are deleted. Your own picture folders, the
+pictures you chose for games, and any other files stay as they are.
+
 ## Sessions
 
 A session saves what the Library is showing: its year range, and the

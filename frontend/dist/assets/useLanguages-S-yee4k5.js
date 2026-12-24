@@ -1,0 +1,1 @@
+import{I as e,t}from"./useApi-DaykFflk.js";function n(){return t([`languages`],`/api/languages`,e,{staleTime:6e4})}export{n as t};

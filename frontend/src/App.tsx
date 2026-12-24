@@ -30,6 +30,7 @@ import {
   GuidePage,
   LibraryPage,
   SettingsGuidePage,
+  SetupAgainPage,
 } from "@/routes/lazyPages";
 import { SessionsRoute } from "@/routes/SessionsRoute";
 import { SettingsRoute } from "@/routes/SettingsRoute";
@@ -164,6 +165,7 @@ export function ShellWithPalette() {
               <Route path="/stats" element={<StatsRoute />} />
               <Route path="/settings" element={<SettingsRoute />} />
               <Route path="/settings/guide" element={<SettingsGuidePage />} />
+              <Route path="/settings/setup" element={<SetupAgainPage />} />
               <Route path="/help" element={<HelpRoute />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

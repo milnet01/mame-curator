@@ -73,7 +73,7 @@ Source files under `src/mame_curator/media/`:
 | `wikipedia.py` | `WikipediaExtract` (frozen), `resolve_wikipedia_extract`. |
 | `wikipedia_titles.py` | `candidate_titles`, `is_game_page`, `_canonicalise_wikipedia_title`, `summary_url`: which page is a game's, for both Wikipedia lookups (mame-curator-1140). Own file for the same size cap. |
 | `resolve.py` | `resolve_image` (orchestrator), `answer_from` (one prepared source's answer), `SourceDeps`, `build_registry`, `build_all_sources`. The composition root — constructs concrete sources with injected deps. |
-| `misses.py` | `resolve_image_remembered`, `forget_misses`, `miss_marker`, `MISS_DAYS` (mame-curator-1143). |
+| `misses.py` | `resolve_image_remembered`, `forget_misses`, `forget_lookups`, `miss_marker`, `MISS_DAYS` (mame-curator-1143). |
 | `candidates.py` | `resolve_pair`, `resolve_image_found`, `list_candidates`, `LIMITED_SOURCES`, `Found`, `CandidateList`, `file_digest` (mame-curator-1146). |
 | `__init__.py` | Re-exports the public surface; defines `_build_user_agent`. |
 
@@ -99,6 +99,7 @@ Re-exported from `mame_curator.media.__init__` (`__all__`):
 | `list_candidates` | async function | `candidates.py` |
 | `LIMITED_SOURCES` | `frozenset[str]` | `candidates.py` |
 | `resolve_image_remembered` | async function | `misses.py` |
+| `forget_lookups` | function | `misses.py` |
 | `forget_misses` | function | `misses.py` |
 | `MISS_DAYS` | `int` | `misses.py` |
 | `Found` / `CandidateList` | frozen dataclasses | `candidates.py` |
@@ -345,8 +346,21 @@ The per-source step all three share is `resolve.answer_from`.
 - A miss is remembered only when every source in the chain answered with no picture. A source that raised `MediaRateLimited` or `MediaFetchError`, or switched itself off during the walk (a rejected MobyGames key), may hold one, so that miss is not saved.
 - The marker is `<cache_dir>/misses/<kind>/<sha256(name)>.miss`. It holds a fingerprint of the chain's source names and the caller's `settings` text. A different fingerprint asks again.
 - A marker counts while younger than `MISS_DAYS` (7 days, the user's choice of 2026-11-12) by its modified time. An older one, or one dated in the future, asks again.
+- A source's reply saying it has no picture is cached like any other, so a second look first drops the game's cached replies (`forget_lookups(cache_dir, machine)`: ArcadeDB's, Wikipedia's and MobyGames'; pictures stay). It runs from the retry button, and when a saved marker no longer counts, which also deletes that marker (mame-curator-1300).
 - A marker that cannot be read or written is no miss: the sources are asked, and the view never fails.
 - `forget_misses(cache_dir, name)` deletes the game's markers for every kind. One that cannot be deleted is logged and stays.
+
+### Clearing the cache: `cache_size`, `clear_cache` (mame-curator-1260)
+
+- `cache_size(cache_dir) -> CacheSize(files, bytes)` counts the downloaded files. A folder not made yet holds none.
+- `clear_cache(cache_dir) -> CacheCleared(files, bytes, failed)` deletes them, and every remembered miss, which it does not count.
+- **Only the cache's own files are touched**, because the user can point `cache_dir` at a folder holding other files. A file is the cache's when it sits where the cache writes it (§ Cache layout) and its whole name is one the cache makes: 64 lower-case hex digits, then a picture suffix or none in the folder itself, `.json` in `mobygames/`, `.miss` in `misses/<kind>/`. A user's file named exactly so in one of those places cannot be told apart.
+- **No link inside the cache is followed or deleted.** `cache_dir` itself may be a link, as it may for a download.
+- **No folder is deleted**, so a download running during a clear still saves its picture. Its `.tmp` file is skipped and not counted until it is `STALE_PART_S` (an hour) old, when only a crash can have left it.
+- Everything is listed before anything is deleted. A folder that cannot be read raises `MediaCacheError`, with nothing deleted.
+- A file that cannot be deleted is logged, stays, and counts in `failed`.
+- A picture deleted between its lookup and its serving fails that one view. The next view downloads it again.
+- Both read the disk, so a caller runs them off the event loop.
 
 ### `async resolve_wikipedia_extract(machine, *, cache_dir, client, limiter) -> WikipediaExtract | None`
 
@@ -531,7 +545,8 @@ key is available to this project.
   `os.replace` → `fsync_parent_dir`. In-filesystem rename, so EXDEV never
   applies.
 - **Read:** `Path.exists()` → return. No mtime / checksum / LRU. The cache is
-  permanent by design; a 404 is never written as a picture.
+  permanent by design until the user clears it (§ Clearing the cache); a 404
+  is never written as a picture.
 - **Subfolders:** `mobygames/` holds MobyGames' JSON bodies; `misses/`
   holds the remembered misses (§ Remembered misses).
 
@@ -587,12 +602,14 @@ The following are **caller-side** and live outside `media/`:
 
 - **Route wiring** — `GET /media/{name}/{kind}` (calls
   `resolve_image_remembered`; `None` → 404), `POST /api/media/{name}/retry`
-  (calls `forget_misses`, then looks for the card's picture), `GET /media/{name}/wiki` (calls `resolve_wikipedia_extract`;
+  (calls `forget_misses` and `forget_lookups`, then looks for the card's picture), `GET /media/{name}/wiki` (calls `resolve_wikipedia_extract`;
   catches `MediaError` → `null`), `GET /api/media/sources` (readiness),
   `PUT /api/media/sources/{name}/secret` (paste-key write) — all in
   `api/routes/media.py`. **A single source's 5xx / transport failure no longer
   maps to a `502`** — `resolve_image` swallows it and advances the chain; a
   whole-chain miss is the existing `404 media_upstream_not_found`.
+- **The size and the clear button** — `GET` and `DELETE /api/media/cache`, in
+  `api/routes/media_cache.py`.
 - **`MediaConfig` schema** (`fetch_videos`, `cache_dir`, `snaps_dir`, `sources`,
   `arcadedb_rate_limit_per_min`, `mobygames_rate_limit_per_min`) + the
   `SourceReadinessRow` / `SourceReadiness` / `SourceSecret` wire models —

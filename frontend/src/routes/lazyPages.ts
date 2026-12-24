@@ -57,3 +57,11 @@ export const SettingsGuidePage = lazy(
     })),
   ),
 );
+
+export const SetupAgainPage = lazy(
+  reloadOnceIfMissing(() =>
+    import("@/pages/SetupAgainPage").then((m) => ({
+      default: m.SetupAgainPage,
+    })),
+  ),
+);

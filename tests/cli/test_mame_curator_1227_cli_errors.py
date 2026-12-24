@@ -31,7 +31,7 @@ def test_purge_recycle_cannot_be_combined_with_dry_run(
 ) -> None:
     """RL-28: `--dry-run` reads as a preview, so it must not reach a real purge."""
     inputs = ["--dat", "x", "--listxml", "x", "--filter-report", "x"]
-    inputs += ["--source", str(tmp_path), "--dest", str(tmp_path)]
+    inputs += ["--source", str(tmp_path), "--dest", str(tmp_path / "dest")]
     with pytest.raises(SystemExit) as exited:
         _parse("copy", "--purge-recycle", "--dry-run", *inputs)
     assert exited.value.code == 2

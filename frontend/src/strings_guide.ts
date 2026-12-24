@@ -53,6 +53,15 @@ export const guideStrings = {
     sameFolder:
       "Please choose a different folder from the one holding your games.",
   },
+  /** mame-curator-1261: the same questions, run again from Settings. */
+  setupAgain: {
+    entry: "Answer the setup questions again",
+    intro:
+      "Your answers now are filled in. Keep each one, or choose another. Nothing is saved until you finish the last question.",
+    saved: "Your answers are saved.",
+    savedHelp: "They are in use now. You do not need to restart anything.",
+    unchangedHelp: "You kept every answer you already had.",
+  },
   /**
    * Helper files setup does not ask for. "listxml" and "reference files" match
    * the Settings labels, so the page each link opens uses the same words.

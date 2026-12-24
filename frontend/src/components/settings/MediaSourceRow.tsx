@@ -39,7 +39,7 @@ export function MediaSourceRow({
   const inChain = locked || row.in_chain;
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <span
           data-state={active ? "active" : "disabled"}
           aria-hidden="true"
@@ -54,13 +54,13 @@ export function MediaSourceRow({
             ? strings.settings.mediaSources.statusActive
             : strings.settings.mediaSources.statusDisabled}
         </span>
-        <span className="ml-2 truncate text-xs text-muted-foreground">
+        <span className="ml-2 min-w-0 text-xs text-muted-foreground">
           {row.kinds.join(", ")}
         </span>
         {/* Inner controls must not let ArrowUp/Down bubble to the row-level
             reorder handler (ArrowReorderList <li> onKeyDown). */}
         <div
-          className="ml-auto flex shrink-0 items-center gap-2"
+          className="ml-auto flex flex-wrap items-center justify-end gap-2"
           onKeyDown={(e) => e.stopPropagation()}
         >
           {showConfigure && (

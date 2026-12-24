@@ -5,6 +5,7 @@ import { ConfigureSourceKeyModal } from "@/components/settings/ConfigureSourceKe
 import { DownloadPackModal } from "@/components/settings/DownloadPackModal";
 import { ArrowReorderList } from "@/components/settings/ArrowReorderList";
 import { PathField } from "@/components/settings/PathField";
+import { MediaCacheSection } from "@/components/settings/MediaCacheSection";
 import { MediaSourceRow } from "@/components/settings/MediaSourceRow";
 import { useMediaSources } from "@/hooks/useMediaSources";
 import { strings } from "@/strings";
@@ -68,6 +69,7 @@ export function MediaTab({ media, onChange }: MediaTabProps) {
         value={media.cache_dir}
         onCommit={(v) => onChange("cache_dir", v)}
       />
+      <MediaCacheSection cacheDir={media.cache_dir} />
       {/* mame-curator-1081 — progettoSnaps pack folder; kept in sync with the
           folder `refresh-snaps` downloads into so the source can't miss it. */}
       <PathField

@@ -62,7 +62,7 @@ def test_the_backtick_is_escaped_for_libretro() -> None:
 
 
 def test_arcadedb_quotes_the_game_name() -> None:
-    url = ArcadeDBSource._scraper_url(_machine(name="a&b#c=d"))
+    url = ArcadeDBSource.scraper_url(_machine(name="a&b#c=d"))
     assert url.endswith("game_name=a%26b%23c%3Dd")
 
 

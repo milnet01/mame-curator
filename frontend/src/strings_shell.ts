@@ -106,8 +106,6 @@ export const shellStrings = {
 
   destructive: {
     // Concrete labels per design §8 / spec § ConfirmationDialog rule.
-    clearMediaCache: (entries: number) =>
-      `Clear ${entries} cached image${entries === 1 ? "" : "s"}`,
     deleteSession: (name: string) => `Delete session "${name}"`,
     revokeRoot: (path: string) => `Stop using ${path}`,
   },

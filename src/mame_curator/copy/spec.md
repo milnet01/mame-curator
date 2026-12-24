@@ -173,15 +173,19 @@ The writer routes through **`_atomic.atomic_write_text`** (FP20-B): unique tmp n
 
 ### Which winners become entries
 
-`run_copy` includes a winner in `mame.lpl` only when the `.zip` is **definitely present at the destination** after the run:
+`run_copy` includes a winner in `mame.lpl` only when its `.zip` is **present at the destination** after the run:
 
 | `CopyOutcome.status` | In `mame.lpl`? | Why |
 |---|---|---|
 | `SUCCEEDED` | Yes | Just-written; dst exists. |
 | `SKIPPED_IDEMPOTENT` | Yes | Already at dst with matching size+mtime. |
 | `SKIPPED_EXISTING_VERSION` | No | KEEP_EXISTING was chosen; the **existing** entry stays in the playlist (carried over unchanged); the new winner's `dst` was never written. |
-| `SKIPPED_MISSING_SOURCE` | No | Source `.zip` was missing; nothing copied; `dst` does not exist. |
-| `FAILED` | No | Copy raised; `dst` does not exist. |
+| `SKIPPED_MISSING_SOURCE` | Only under `OVERWRITE`, when an older copy is at `dst` | Source `.zip` was missing; nothing copied. |
+| `FAILED` | Only under `OVERWRITE`, when an older copy is at `dst` | Copy raised; an older file at `dst` is left whole. |
+
+**`OVERWRITE` drops the old playlist**, so a winner that did not arrive but has an older copy at `dst` is listed, and playable.
+
+**An `OVERWRITE` run that brought no game changes nothing** (mame-curator-1298): when no winner is `SUCCEEDED` or `SKIPPED_IDEMPOTENT`, as with the source drive unplugged, the playlist is not written, no old file is recycled, the report is `PARTIAL_FAILURE` and a warning says that no game was copied. This holds even when older copies are at the destination. BIOS files that did arrive stay.
 
 **What APPEND and CANCEL keep.** Each entry of the existing playlist is written back exactly as read, its core, CRC and other fields included, and so are the playlist's own top-level settings. An entry that names no file, or is not an object, is kept too. A winner already listed keeps its old entry, and only a winner with none gets a new one. An old entry is dropped only when an APPEND replacement for it arrived (`CopyReport.overwritten`; mame-curator-1230).
 
@@ -401,7 +405,7 @@ class CopyReportStatus(StrEnum):
     OK = "OK"
     CANCELLED = "CANCELLED"
     CANCELLED_PLAYLIST_CONFLICT = "CANCELLED_PLAYLIST_CONFLICT"
-    PARTIAL_FAILURE = "PARTIAL_FAILURE"
+    PARTIAL_FAILURE = "PARTIAL_FAILURE"               # a file failed, or an OVERWRITE run brought no game
     ERROR = "ERROR"                                   # an unexpected exception stopped the run part-way (§ Errors)
 
 class CopyReport(BaseModel):
@@ -419,7 +423,7 @@ class CopyReport(BaseModel):
     bios_included: tuple[str, ...]                    # transitive BIOS set (sorted)
     chd_missing: tuple[str, ...]                      # winners flagged CHD-required by parser; copied but unplayable
     bytes_copied: int
-    warnings: tuple[str, ...]                         # BIOS names the listxml lacks, files that could not be recycled or replaced, an unwritten activity entry
+    warnings: tuple[str, ...]                         # BIOS names the listxml lacks, files that could not be recycled or replaced, no game copied, an unwritten activity entry
 ```
 
 **Completeness invariant** (testable per `test_copy_report_completeness`): every entry of `plan.winners | bios_set` appears in exactly one of `succeeded`, `skipped`, or `failed`. The lists are disjoint and their union covers the plan. Two exceptions: an `ERROR` report lists only the files finished before the crash, and a cancelled report (`CANCELLED`, `CANCELLED_PLAYLIST_CONFLICT`) only the files reached, less those a `recycle_partial` cancel moved, which are in `recycled`.
@@ -490,9 +494,13 @@ The CLI catches `CopyError` at the boundary and exits 1 with `error: ...` to std
 | `--apply` | Run the full copy. |
 | `--purge-recycle` | Delete recycle entries older than 30 days from the data folder, `./data` or that of `--config` (`cli/spec.md`), print that folder and what was freed, and exit 0 without copying; 1 when the purge raised `OSError` or `--config` names no file. It takes none of the flags below but `--config`. Being its own mode, it cannot be combined with `--dry-run`, which would otherwise read as a preview and still delete (mame-curator-1227). |
 
+Ctrl-C cancels the run through its `CopyController` with `recycle_partial=False`: the file being copied finishes, no more are started, no playlist is written, and the exit code is 130. A second Ctrl-C interrupts at once and also exits 130, leaving what `KeyboardInterrupt` leaves (§ Pause / resume / cancel; mame-curator-1300).
+
 Exit codes (`--dry-run` and `--apply`): 0 on `OK`, 130 on `CANCELLED`, 3 on `CANCELLED_PLAYLIST_CONFLICT`, 1 otherwise.
 
 A filter report with no winners exits 1 before anything is written, in both modes: `--conflict overwrite` would otherwise empty `mame.lpl` (mame-curator-1182). The API refuses an empty selection the same way (`api/spec.md`).
+
+`--source` and `--dest` naming one folder, by any path to it, exits 1 before anything is read, in both modes: `--delete-existing-zips` would otherwise recycle the user's own games (mame-curator-1300). The app refuses the same when its settings are saved.
 
 So does a filter report naming a winner the DAT does not hold, since that game would be copied with no playlist entry; the line names the first few (mame-curator-1227). The report was most likely made from another DAT.
 

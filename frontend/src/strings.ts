@@ -12,6 +12,7 @@ import { errorStrings } from "./strings_errors";
 import { folderPickerStrings } from "./strings_folder_picker";
 import { guideStrings } from "./strings_guide";
 import { libraryStrings } from "./strings_library";
+import { mediaCacheStrings } from "./strings_media_cache";
 import { pageStrings } from "./strings_pages";
 import { settingsStrings } from "./strings_settings";
 import { settingsBackupStrings } from "./strings_settings_backup";
@@ -30,6 +31,7 @@ export const strings = {
   copy: copyStrings,
   errors: errorStrings,
   guide: guideStrings,
+  mediaCache: mediaCacheStrings,
   themeFiles: themeStrings,
 };
 

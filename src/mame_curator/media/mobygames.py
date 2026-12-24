@@ -226,10 +226,6 @@ class MobyGamesSource:
         """Replace the API key in ``url`` with ``***`` for safe logging."""
         return url.replace(self._api_key, "***") if self._api_key else url
 
-    def _cache_file(self, name: str) -> Path:
-        digest = hashlib.sha256(name.encode("utf-8")).hexdigest()
-        return self._cache_dir / "mobygames" / f"{digest}.json"
-
     async def _get_json(
         self, url: str, cache_name: str, machine: Machine, *, client: httpx.AsyncClient
     ) -> object | None:
@@ -242,7 +238,7 @@ class MobyGamesSource:
         ``DOWNLOAD_DEADLINE_S``, or a body that is not
         JSON. Only a parsed body is cached.
         """
-        cache_file = self._cache_file(cache_name)
+        cache_file = _cache_file(self._cache_dir, cache_name)
         try:
             cached: object = json.loads(cache_file.read_text(encoding="utf-8"))
             return cached
@@ -312,7 +308,7 @@ class MobyGamesSource:
         return out.getvalue()
 
     def _store(self, cache_name: str, body: object) -> None:
-        cache_file = self._cache_file(cache_name)
+        cache_file = _cache_file(self._cache_dir, cache_name)
         try:
             atomic_write_text(cache_file, json.dumps(body))
         except OSError:
@@ -337,7 +333,7 @@ class MobyGamesSource:
         if self.disabled_reason is not None:
             return  # registry already filters these out; defensive no-op
 
-        search_name = f"search:{machine.description}"
+        search_name = _search_name(machine.description)
         search = await self._get_json(
             self._lookup_url(machine), search_name, machine, client=client
         )
@@ -352,7 +348,7 @@ class MobyGamesSource:
         if arcade is None:
             return
         game_id, platform_id = arcade
-        covers_name = f"covers:{game_id}:{platform_id}"
+        covers_name = _covers_name(game_id, platform_id)
         covers_url = (
             f"{_MOBYGAMES_API_BASE}/{game_id}/platforms/{platform_id}/covers"
             f"?api_key={self._api_key}"
@@ -378,6 +374,36 @@ class MobyGamesSource:
         if kind != "boxart":
             return None
         return self._url_cache.get(machine.name)
+
+
+def _search_name(description: str) -> str:
+    return f"search:{description}"
+
+
+def _covers_name(game_id: int, platform_id: int) -> str:
+    return f"covers:{game_id}:{platform_id}"
+
+
+def _cache_file(cache_dir: Path, name: str) -> Path:
+    digest = hashlib.sha256(name.encode("utf-8")).hexdigest()
+    return cache_dir / "mobygames" / f"{digest}.json"
+
+
+def cached_lookups(cache_dir: Path, description: str) -> list[Path]:
+    """The slots holding MobyGames' replies for one game, whether or not they exist.
+
+    The covers slot is named from the cached search reply.
+    """
+    search = _cache_file(cache_dir, _search_name(description))
+    try:
+        body = json.loads(search.read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return [search]
+    games = body.get("games") if isinstance(body, dict) else None
+    arcade = _arcade_platform(games) if isinstance(games, list) else None
+    if arcade is None:
+        return [search]
+    return [search, _cache_file(cache_dir, _covers_name(*arcade))]
 
 
 def _arcade_platform(games: list[object]) -> tuple[int, int] | None:

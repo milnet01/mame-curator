@@ -1,4 +1,4 @@
-"""Reading ``data/notes.json``, the user's notes on each game.
+"""Reading and writing ``data/notes.json``, the user's notes on each game.
 
 One reader for start-up and snapshot restore (mame-curator-1229). An
 unreadable file is renamed aside and logged, never read as empty and left in
@@ -11,6 +11,8 @@ import json
 import logging
 from datetime import UTC, datetime
 from pathlib import Path
+
+from mame_curator.api.persist import snapshot_files, write_json_atomic
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +36,14 @@ def load_notes(path: Path) -> dict[str, str]:
     if not isinstance(raw, dict):
         raise NotesUnreadableError(f"{str(path)!r} is not a JSON object")
     return {str(k): str(v) for k, v in raw.items()}
+
+
+def write_notes(data_dir: Path, notes: dict[str, str]) -> None:
+    """Snapshot the current ``notes.json``, when there is one, then write ``notes``."""
+    path = data_dir / "notes.json"
+    if path.exists():
+        snapshot_files(data_dir / "snapshots", {"notes.json": path})
+    write_json_atomic(path, notes)
 
 
 def load_notes_or_set_aside(path: Path) -> dict[str, str]:

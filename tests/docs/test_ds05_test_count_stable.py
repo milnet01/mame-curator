@@ -473,9 +473,17 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # Bumped 2026-12-23 (mame-curator-1294): the setup and guide rough edges. 1662 → 1667.
 # Bumped 2026-12-24 (mame-curator-1292): a save keeps the themes it cannot read. 1667 → 1668.
 # Bumped 2026-12-24 (mame-curator-1299): the bundle gives the library path back. 1668 → 1669.
-EXPECTED_PYTEST_DECLARATIONS = 1669
-# Bumped 2026-12-24 (mame-curator-1296): the AppImage build counts its stages. 1667 → 1668.
-EXPECTED_PYTEST_DECLARATIONS = 1668
+# Bumped 2026-12-24 (mame-curator-1296): the AppImage build counts its stages. 1669 → 1670.
+# Bumped 2026-12-23 (mame-curator-1260): the picture cache's size and clear. 1670 → 1684.
+# Bumped 2026-12-23 (mame-curator-1261): the setup questions again. 1684 → 1689.
+# Bumped 2026-12-24 (mame-curator-1297): an import keeps the RetroArch paths. 1689 → 1692.
+# Bumped 2026-12-24 (mame-curator-1300): a note save keeps a snapshot. 1692 → 1693.
+# Bumped 2026-12-24 (mame-curator-1300): a restore refuses damaged themes or pictures. 1693 → 1695.
+# Bumped 2026-12-24 (mame-curator-1300): copy refuses one folder as both. 1695 → 1696.
+# Bumped 2026-12-24 (mame-curator-1300): looking again asks past the cached replies. 1696 → 1699.
+# Bumped 2026-12-24 (mame-curator-1300): Ctrl-C cancels a command-line copy. 1699 → 1700.
+# Bumped 2026-12-24 (mame-curator-1298): an OVERWRITE copy with no game. 1700 → 1704.
+EXPECTED_PYTEST_DECLARATIONS = 1704
 # Bumped 2026-05-17 (P14 chunk 7): +3 vitest declarations for the new
 # frontend/src/hooks/__tests__/useReviewState.test.tsx (optimistic
 # update + rollback + clear). 289 → 292.
@@ -715,7 +723,9 @@ EXPECTED_PYTEST_DECLARATIONS = 1668
 # Bumped 2026-12-23 (mame-curator-1291): the rest of the 2026-12-07 review. 930 → 992.
 # Bumped 2026-12-23 (mame-curator-1294): the setup and guide rough edges. 992 → 1008.
 # Bumped 2026-12-23 (mame-curator-1291): `it.each` counts too, less one test. 1008 → 1047.
-EXPECTED_VITEST_DECLARATIONS = 1047
+# Bumped 2026-12-23 (mame-curator-1260): the picture cache's size and clear. 1047 → 1052.
+# Bumped 2026-12-23 (mame-curator-1261): the setup questions again. 1052 → 1059.
+EXPECTED_VITEST_DECLARATIONS = 1059
 
 # Match both ``def test_…`` and ``async def test_…`` so async tests can't
 # be silently dropped without firing this guard.

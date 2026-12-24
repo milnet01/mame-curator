@@ -155,6 +155,9 @@ export function SettingsPage({
       <GuideAction primary to="/settings/guide">
         {strings.guide.settings.entry}
       </GuideAction>
+      <GuideAction to="/settings/setup">
+        {strings.guide.setupAgain.entry}
+      </GuideAction>
 
       {/* FP11 § B3 + FP16 § C: read-only Setup banner driven by R35.
           FP16 enriches the original binary "ready / incomplete" with
@@ -220,7 +223,8 @@ export function SettingsPage({
       )}
 
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList>
+        {/* Wraps: at the largest text one row is wider than the window. */}
+        <TabsList className="max-w-full flex-wrap justify-start group-data-[orientation=horizontal]/tabs:h-auto">
           {SECTION_KEYS.map((key) => (
             <TabsTrigger key={key} value={key}>
               {strings.settings.sections[key]}

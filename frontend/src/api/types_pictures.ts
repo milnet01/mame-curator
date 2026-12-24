@@ -67,3 +67,16 @@ export interface PictureChoiceView {
   short_name: string;
   chosen: PictureChoice | null;
 }
+
+// mame-curator-1260 — the download cache's size, and what a clear deleted.
+export interface MediaCacheUsage {
+  folder: string;
+  files: number;
+  bytes: number;
+}
+
+export interface MediaCacheCleared {
+  files: number;
+  bytes: number;
+  failed: number;
+}

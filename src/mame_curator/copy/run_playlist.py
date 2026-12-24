@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,16 @@ from mame_curator.copy.types import (
     PlaylistEntry,
     PreflightResult,
 )
+
+# A winner with one of these is at its destination.
+_ARRIVED = frozenset({CopyOutcomeStatus.SUCCEEDED, CopyOutcomeStatus.SKIPPED_IDEMPOTENT})
+# A winner with one of these did not arrive; an older copy may still be there.
+_NOT_ARRIVED = frozenset({CopyOutcomeStatus.SKIPPED_MISSING_SOURCE, CopyOutcomeStatus.FAILED})
+
+
+def any_game_arrived(succeeded: list[CopyOutcome], skipped: list[CopyOutcome]) -> bool:
+    """Is at least one winner at its destination after this run?"""
+    return any(o.role == "winner" and o.status in _ARRIVED for o in (*succeeded, *skipped))
 
 
 def _entry_path(item: Any) -> str:
@@ -77,21 +88,27 @@ def build_playlist_entries(
     plan: CopyPlan,
     succeeded: list[CopyOutcome],
     skipped: list[CopyOutcome],
+    failed: list[CopyOutcome],
     existing_items: list[Any],
     replaced_shorts: frozenset[str],
 ) -> tuple[list[PlaylistEntry], list[Any]]:
     """Compose mame.lpl: ``(new entries, old items kept)``.
 
-    Only winners *definitely present at dst* become entries (SUCCEEDED or
-    SKIPPED_IDEMPOTENT); SKIPPED_MISSING_SOURCE / SKIPPED_EXISTING_VERSION
-    / FAILED outcomes have no file at ``dst`` per spec § "Which winners
-    become entries". ``replaced_shorts`` names only replacements that
+    Only winners present at ``dst`` become entries, per spec § "Which winners
+    become entries": the ones that arrived, and under OVERWRITE also the ones
+    that did not but have an older copy there, as the old playlist is dropped
+    (mame-curator-1298). ``replaced_shorts`` names only replacements that
     arrived (mame-curator-1230).
     """
+    present = [o for o in (*succeeded, *skipped) if o.status in _ARRIVED]
+    if plan.conflict_strategy is ConflictStrategy.OVERWRITE:
+        # os.path.isfile answers False, not an error, for a file it cannot see.
+        present += [
+            o for o in (*skipped, *failed) if o.status in _NOT_ARRIVED and os.path.isfile(o.dst)
+        ]
     entries: list[PlaylistEntry] = []
-    present_statuses = {CopyOutcomeStatus.SUCCEEDED, CopyOutcomeStatus.SKIPPED_IDEMPOTENT}
-    for o in (*succeeded, *skipped):
-        if o.role != "winner" or o.status not in present_statuses:
+    for o in present:
+        if o.role != "winner":
             continue
         machine = plan.machines.get(o.short_name)
         if machine is None:

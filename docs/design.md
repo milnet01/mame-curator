@@ -191,7 +191,7 @@ For each machine, construct URLs to:
 
 The browser fetches images directly via `<img src>` — no Python proxy needed for hits. A small `/media/<name>` proxy endpoint exists for **fallback only**: if libretro doesn't have a thumbnail, the proxy tries alternate sources (progettoSnaps mirrors) and caches the result to `data/media-cache/`.
 
-**Cache is permanent by default.** Once an image is cached, it is never re-downloaded. The cache filename is `sha256(url).<ext>` — i.e. the cache key is the URL, not the response bytes. This means a hit can be answered without contacting the network, and any URL change (e.g. a description change after a DAT version bump) naturally produces a new cache entry without invalidating the old one. Old entries remain valid for any user still on the previous DAT version. The user can clear the cache from the Settings page (one click) or by deleting `data/media-cache/`. A cache-size indicator is shown in Settings so the user always knows the disk footprint.
+**Cache is permanent by default.** Once an image is cached, it is not downloaded again unless the user clears the cache. The cache filename is `sha256(url).<ext>` — i.e. the cache key is the URL, not the response bytes. This means a hit can be answered without contacting the network, and any URL change (e.g. a description change after a DAT version bump) naturally produces a new cache entry without invalidating the old one. Old entries remain valid for any user still on the previous DAT version. Settings → Media shows how much space the downloads take, and a button there deletes them after asking (`src/mame_curator/media/spec.md` § Clearing the cache). Deleting `data/media-cache/` by hand works too.
 
 ### 6.4 `copy/`
 
@@ -289,6 +289,8 @@ POST   /api/updates/apply               apply available updates
 
 # Media
 GET    /media/{name}/{kind}             proxy/fallback for media images
+GET    /api/media/cache                 how much space downloaded pictures take
+DELETE /api/media/cache                 delete the downloaded pictures
 
 # Help / docs (served from bundled markdown)
 GET    /api/help/index                  table of contents
@@ -308,7 +310,7 @@ There is no `setup/` package. Setup happens in two places.
 
 `serve` picks its host and port, and opens the browser once the port accepts connections: [`cli/spec.md` § `serve` host, port and browser resolution](../src/mame_curator/cli/spec.md#serve-host-port-and-browser-resolution). It does not look for another port when its own is taken. A second launch on the same data folder opens the running copy instead: [`cli/spec.md` § One copy per data folder](../src/mame_curator/cli/spec.md#one-copy-per-data-folder).
 
-**The first-run wizard.** In setup mode the browser shows the wizard of [mame-curator-1145](specs/mame-curator-1145-setup-wizard.md): three questions in large text, saved together at the end, and then the Library works without a restart. The desktop bundles reach it too, through the starter configuration `ensure_starter_config` writes.
+**The first-run wizard.** In setup mode the browser shows the wizard of [mame-curator-1145](specs/mame-curator-1145-setup-wizard.md): three questions in large text, saved together at the end, and then the Library works without a restart. The desktop bundles reach it too, through the starter configuration `ensure_starter_config` writes. Settings → **Answer the setup questions again** runs it later, with the answers in use filled in.
 
 ### 6.7 `updates/` — self-update and INI refresh
 
@@ -514,7 +516,7 @@ Quick visual overview: total games / total size, breakdown by genre (donut), by 
 
 #### Settings page
 
-Sections: Paths, Filters, Picker, UI (theme + layout + sort), Updates, Media (cache size + clear), Snapshots (rollback config/overrides/sessions), Export/Import settings, Re-run wizard, About (version, license, links).
+Sections: Paths, Filters, Picker, UI (theme + layout + sort), Updates, Media (cache size + clear), Snapshots (rollback config/overrides/sessions), Export/Import settings, About (version, license, links). Two large links above them lead to the step-by-step settings guide and to the setup questions again (§ 6.6).
 
 ### UI controls — switches over checkboxes
 

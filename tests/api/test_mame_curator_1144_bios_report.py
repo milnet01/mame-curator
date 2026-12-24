@@ -18,7 +18,7 @@ import pytest
 from tests.api.conftest import LOCAL_URL
 
 # In tests/api/fixtures/api_listxml.xml, kof94 runs on the neogeo BIOS.
-REQUEST = {"selected_names": ["kof94"], "conflict_strategy": "OVERWRITE"}
+REQUEST = {"selected_names": ["kof94"], "conflict_strategy": "APPEND"}
 
 
 @pytest.fixture

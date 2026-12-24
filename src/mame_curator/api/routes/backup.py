@@ -140,11 +140,16 @@ def _check_bundle(bundle: ConfigExportBundle, world: WorldState) -> _Bundle:
         raw_config = normalise_raw_config(dict(bundle.config), "config import")
     except ValueError as exc:
         raise ConfigError(f"config import: {exc}") from exc
+    imported = _validated(AppConfig, raw_config, "config")
+    # mame-curator-1297: Launch runs these two, so a file from elsewhere never
+    # sets them; the ones in use stay.
+    in_use = world.config.paths
+    paths = imported.paths.model_copy(
+        update={"retroarch": in_use.retroarch, "retroarch_core": in_use.retroarch_core}
+    )
     # mame-curator-1225 (user decision 2026-11-11): a restore never grants
     # folder access; the grants in force stay, and the user approves again.
-    new_config = _validated(AppConfig, raw_config, "config").model_copy(
-        update={"fs": world.config.fs}
-    )
+    new_config = imported.model_copy(update={"fs": world.config.fs, "paths": paths})
     new_overrides = _validated(Overrides, bundle.overrides, "overrides")
     new_sessions = _validated(Sessions, bundle.sessions, "sessions")
     # Absent means no choices (1146 §4.7).

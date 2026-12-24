@@ -73,8 +73,10 @@ export async function refreshEverything(qc: QueryClient): Promise<void> {
   }
 }
 
-/** Paths the server reads again on a save, changing the games (mame-curator-1257). */
+/** Paths the server reads again on a save, changing the games
+ *  (mame-curator-1257, and the game list since mame-curator-1261). */
 const REFERENCE_PATHS = [
+  "source_dat",
   "listxml",
   "catver",
   "languages",
@@ -140,7 +142,8 @@ export function useConfigPatch({ quiet = false }: { quiet?: boolean } = {}) {
       // mame-curator-1145 §4.3: a save that ended setup mode changed every
       // answer the page holds. Waiting keeps the mutation pending until they
       // are fresh. The reply says so, because a cached answer can be out of date.
-      // A new listxml or reference INI is read by the save, so the same holds.
+      // A new game list, listxml or reference INI is read by the save, so the
+      // same holds.
       const newReference = REFERENCE_PATHS.some(
         (name) => patch.paths?.[name] !== undefined,
       );

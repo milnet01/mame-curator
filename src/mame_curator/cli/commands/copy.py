@@ -9,15 +9,18 @@ from pathlib import Path
 from rich.console import Console
 from rich.markup import escape
 
+from mame_curator.cli.commands._interrupt import cancel_on_ctrl_c
 from mame_curator.cli.commands._text import shown_path
 from mame_curator.copy import (
     ConflictStrategy,
+    CopyController,
     CopyError,
     CopyPlan,
     CopyReportStatus,
     purge_recycle,
     run_copy,
 )
+from mame_curator.copy.paths import is_same_file
 from mame_curator.parser import ParserError, parse_dat
 from mame_curator.parser.listxml import parse_listxml
 
@@ -107,6 +110,13 @@ def _cmd_copy(args: argparse.Namespace) -> int:
         # able to require these in some modes only.
         err_console.print(f"[red]error:[/red] --dry-run and --apply need {', '.join(missing)}")
         return 2
+    # mame-curator-1300: `--delete-existing-zips` would recycle the originals.
+    if is_same_file(args.source, args.dest):
+        err_console.print(
+            "[red]error:[/red] --source and --dest are one folder; choose a --dest other "
+            "than the folder holding your games"
+        )
+        return 1
 
     try:
         machines = parse_dat(args.dat)
@@ -152,8 +162,13 @@ def _cmd_copy(args: argparse.Namespace) -> int:
     )
 
     console.print(data_dir_line)
+    controller = CopyController()
     try:
-        report = run_copy(plan, data_dir=data_dir)
+        with cancel_on_ctrl_c(controller):
+            report = run_copy(plan, controller=controller, data_dir=data_dir)
+    except KeyboardInterrupt:  # the second Ctrl-C
+        err_console.print("[red]error:[/red] copy stopped at once, part-way")
+        return 130
     except CopyError as exc:
         err_console.print(f"[red]error:[/red] copy failed: {escape(str(exc))}")
         return 1
@@ -168,6 +183,8 @@ def _cmd_copy(args: argparse.Namespace) -> int:
     console.print(f"  bytes copied: {report.bytes_copied}")
     if args.dry_run:
         console.print("  [yellow](dry-run — no files written)[/yellow]")
+    for warning in report.warnings:
+        err_console.print(f"[yellow]warning:[/yellow] {escape(warning)}")
 
     # FP05 B10: distinct exit codes per CopyReportStatus.
     # OK: 0 (clean run).

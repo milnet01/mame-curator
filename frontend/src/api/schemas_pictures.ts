@@ -84,3 +84,19 @@ export const PictureChoiceViewSchema = z
     chosen: PictureChoiceSchema.nullable(),
   })
   .strict();
+
+export const MediaCacheUsageSchema = z
+  .object({
+    folder: z.string(),
+    files: z.number().int().nonnegative(),
+    bytes: z.number().int().nonnegative(),
+  })
+  .strict();
+
+export const MediaCacheClearedSchema = z
+  .object({
+    files: z.number().int().nonnegative(),
+    bytes: z.number().int().nonnegative(),
+    failed: z.number().int().nonnegative(),
+  })
+  .strict();

@@ -81,6 +81,8 @@ export const errorStrings = {
     theme_not_found: "That theme is no longer saved.",
     help_topic_not_found: "That help topic is unavailable.",
     media_kind_invalid: "That media kind is not supported.",
+    media_cache_unreadable:
+      "The folder that holds downloaded pictures could not be read. Nothing was deleted. Check that its drive is connected and that you are allowed to open it.",
     media_source_unknown:
       "That media source does not accept a configuration key.",
     media_upstream_not_found:

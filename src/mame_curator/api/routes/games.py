@@ -16,7 +16,7 @@ from mame_curator.api.errors import (
     RomFileNotFoundError,
 )
 from mame_curator.api.library_order import library_order
-from mame_curator.api.persist import write_json_atomic
+from mame_curator.api.notes import write_notes
 from mame_curator.api.routes._deps import get_world, set_world
 from mame_curator.api.schemas import (
     Alternatives,
@@ -441,7 +441,7 @@ async def put_notes(
             notes[name] = body.notes
         else:
             notes.pop(name, None)
-        write_json_atomic(world.data_dir / "notes.json", notes)
+        write_notes(world.data_dir, notes)
         new_world = replace_world(base=world, notes=notes)
         set_world(request, new_world)
         return Notes(notes=body.notes)

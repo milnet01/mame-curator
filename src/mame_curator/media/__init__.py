@@ -87,7 +87,15 @@ mame-curator-1143 (remembered misses — lives in ``misses.py``):
 
 - ``resolve_image_remembered`` — ``resolve_image``, but a game with no
   picture is not asked again for ``MISS_DAYS``.
+- ``forget_lookups`` — drop the sources' cached replies about a game.
 - ``forget_misses`` — drop a game's remembered misses at once.
+
+mame-curator-1260 (the cache's size — lives in ``cache_clear.py``):
+
+- ``cache_size`` / ``clear_cache`` — measure and empty the download cache,
+  touching only files the cache itself named.
+- ``CacheSize`` / ``CacheCleared`` / ``MediaCacheError`` — what those return
+  and raise.
 """
 
 from __future__ import annotations
@@ -98,6 +106,13 @@ from mame_curator.media.cache import (
     cache_path_for,
     fetch_with_cache,
     refuse_private_hosts,
+)
+from mame_curator.media.cache_clear import (
+    CacheCleared,
+    CacheSize,
+    MediaCacheError,
+    cache_size,
+    clear_cache,
 )
 from mame_curator.media.cache_text import (
     DEFAULT_TEXT_MAX_BYTES,
@@ -113,7 +128,12 @@ from mame_curator.media.candidates import (
     resolve_pair,
 )
 from mame_curator.media.local_folders import EsdeSource, RetroArchThumbnailsSource
-from mame_curator.media.misses import MISS_DAYS, forget_misses, resolve_image_remembered
+from mame_curator.media.misses import (
+    MISS_DAYS,
+    forget_lookups,
+    forget_misses,
+    resolve_image_remembered,
+)
 from mame_curator.media.mobygames import (
     MobyGamesSource,
     SourceDisabledFlag,
@@ -156,11 +176,14 @@ __all__ = [
     "LIMITED_SOURCES",
     "MISS_DAYS",
     "ArcadeDBSource",
+    "CacheCleared",
+    "CacheSize",
     "CandidateList",
     "EsdeSource",
     "Found",
     "Kind",
     "LibretroSource",
+    "MediaCacheError",
     "MediaError",
     "MediaFetchError",
     "MediaRateLimited",
@@ -179,10 +202,13 @@ __all__ = [
     "build_all_sources",
     "build_registry",
     "cache_path_for",
+    "cache_size",
+    "clear_cache",
     "escape_libretro",
     "fetch_text_with_cache",
     "fetch_with_cache",
     "file_digest",
+    "forget_lookups",
     "forget_misses",
     "list_candidates",
     "mobygames_key_path",

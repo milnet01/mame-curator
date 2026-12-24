@@ -368,6 +368,7 @@ describe("useConfigPatch after a save naming a new reference file", () => {
   }
 
   it.each([
+    ["source_dat", "/mame/mame.xml"],
     ["listxml", "/mame/listxml.xml"],
     ["listxml", null],
     ["catver", "/ini/catver.ini"],

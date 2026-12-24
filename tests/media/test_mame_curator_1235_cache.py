@@ -106,7 +106,7 @@ async def test_arcadedb_cached_lookup_spends_no_token(tmp_path: Path) -> None:
     from mame_curator.media.sources import ArcadeDBSource
 
     source = ArcadeDBSource(limiter=_spent_bucket(), cache_dir=tmp_path)
-    url = source._scraper_url(_pacman())
+    url = source.scraper_url(_pacman())
     cache_path_for(url, tmp_path).write_text('{"release":0,"result":[]}', encoding="utf-8")
     async with httpx.AsyncClient() as client:
         await source.prepare(_pacman(), client=client)  # no MediaRateLimited
