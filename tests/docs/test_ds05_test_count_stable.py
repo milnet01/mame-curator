@@ -472,7 +472,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 # Bumped 2026-12-23 (mame-curator-1291): the rest of the 2026-12-07 review. 1552 → 1662.
 # Bumped 2026-12-23 (mame-curator-1294): the setup and guide rough edges. 1662 → 1667.
 # Bumped 2026-12-24 (mame-curator-1297): an import keeps the RetroArch paths. 1667 → 1670.
-EXPECTED_PYTEST_DECLARATIONS = 1670
+# Bumped 2026-12-24 (mame-curator-1298): an OVERWRITE copy with no game. 1670 → 1674.
+EXPECTED_PYTEST_DECLARATIONS = 1674
 # Bumped 2026-05-17 (P14 chunk 7): +3 vitest declarations for the new
 # frontend/src/hooks/__tests__/useReviewState.test.tsx (optimistic
 # update + rollback + clear). 289 → 292.

@@ -168,6 +168,8 @@ def _cmd_copy(args: argparse.Namespace) -> int:
     console.print(f"  bytes copied: {report.bytes_copied}")
     if args.dry_run:
         console.print("  [yellow](dry-run — no files written)[/yellow]")
+    for warning in report.warnings:
+        err_console.print(f"[yellow]warning:[/yellow] {escape(warning)}")
 
     # FP05 B10: distinct exit codes per CopyReportStatus.
     # OK: 0 (clean run).
