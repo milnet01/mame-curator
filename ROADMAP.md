@@ -1,6 +1,6 @@
 <!-- ants-roadmap-format: 1 -->
 <!-- Generated from the Ants Terminal roadmap store. Edit it with roadmap_log; hand edits are discarded by the next write. -->
-<!-- ants-roadmap-id-high-water: mame-curator=1302 -->
+<!-- ants-roadmap-id-high-water: mame-curator=1307 -->
 
 <!-- mame-roadmap-format: 1 -->
 
@@ -5934,6 +5934,10 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
     the bundle's LD_LIBRARY_PATH and load the wrong libraries.
   - Settings says "Configuration looks ready." on a first start with no game
     list (seen in the 1.6.0 AppImage).
+  2026-12-24: the AppImage half is confirmed and fixed in 1.6.0. On openSUSE
+  Tumbleweed the bundle's libraries broke /bin/sh, so no browser opened; 1.5.1
+  has the same fault. Left: the Windows update, and "Configuration looks ready."
+  on a first start.
   **Layman:** Updating on Windows, and starting RetroArch from the Linux download, may not work; each needs one real try.
   Kind: investigate.
   Source: review-code-2026-12-23.
@@ -5964,6 +5968,9 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   not-reviewed.md. Keep that folder and the worktree wt-review until then, and
   do not move the review-code-last tag. Then review-tests and
   review-readability, as the user planned on 2026-12-23.
+  2026-12-24: all ten code lanes have run; no release blocker. Findings are in
+  mame-curator-1303 to 1307, the raw results in lane-*.brief.result beside the
+  briefs. Left: review-tests, then review-readability.
   **Layman:** The review stopped half-way to save the weekly allowance; the screens and the command line still need reading.
   Kind: review-fix.
   Source: review-code-2026-12-23.
@@ -5974,11 +5981,96 @@ Carried over from 1.3.0, which shipped 2026-09-28 without them.
   ListxmlBanner draws once /api/setup/check answers, above the grid. Seen when
   it broke a browser test in the 1.6.0 release gate, 2026-12-23. Reserve the
   place, or hold the grid until the check has answered.
+  2026-12-24, measured at 1280x800 with Largest text: the banner pushes every
+  game below the window, and a click aimed at the first game before it arrives is
+  lost. Commit 6d1430a says both test failures were reproduced; only this one
+  was. The other ("Response has been disposed") did not come back in a scratch
+  test, with or without the clean-up.
   **Layman:** On a slow computer a message appears late and moves the games, so a click can miss.
   Kind: ux.
   Source: review-code-2026-12-23.
   Priority: 3 — a click can land on the wrong thing.
   Lanes: frontend.
+
+- 📋 [mame-curator-1303] **Quick edits and late saves must not lose what the user just chose.**
+  High, from the code review; re-check each before fixing.
+  - ChipListEditor, LanguagesField, ArrowReorderList, MediaTab: each builds the
+    whole list from the last saved value, so a second quick edit drops the first.
+  - NotesEditor/WinnerDetails: opens on stale cached notes, so an edit can
+    overwrite newer ones (after a backup import). No length limit shown either.
+  - useVersionChoice: the cart follows the choice only in a per-call callback,
+    which is lost when the page changes or a second choice is made.
+  - useLibraryCopy: a copy in the cart is matched by name, not by version.
+  - PathField: clearing a required folder saves the app's own working folder.
+  **Layman:** Two quick changes in Settings can lose the first one, an old note can replace a newer one, and a chosen version can miss the cart.
+  Kind: fix.
+  Source: review-code-2026-12-24.
+  Priority: 1 — the app says saved, but a choice or note is lost.
+  Lanes: frontend.
+
+- 📋 [mame-curator-1304] **The Library must not skip games, or ask a stopped server for ever.**
+  - useGames: pages by offset while marks change what the filter matches, so the
+    Pending walkthrough skips games (High).
+  - LibraryGrid: a failed next page is retried about every second (High).
+  - useLibraryGames: scrolling cancels a refresh. useBulkAdd: says nothing past
+    10,000 games. useLibraryController: the drawer reopens unasked.
+  - useLibraryCopy, useCopySession: a copy started here counts as someone else's
+    after changing page; another job's events are taken as this one's.
+  - GuidePage: Start here does nothing while the guide is open; Copy more games
+    after a lost connection hides a running copy.
+  **Layman:** Marking games as reviewed can make the list jump over others, and a lost connection repeats its error every second.
+  Kind: fix.
+  Source: review-code-2026-12-24.
+  Priority: 2 — games are passed over unseen.
+  Lanes: frontend.
+
+- 📋 [mame-curator-1305] **Make every control readable and reachable: hover colours, tall windows, badges, focus.**
+  - ThemePreviewBar: Keep this theme is about 1.5:1 under the pointer (new in
+    1.6.0). AppShell search label vanishes in Neo Geo and Double Dragon.
+  - DryRunModal, CopyModal, SaveSessionDialog, AbortCopyDialog: no scrolling, so
+    the buttons can fall off the screen at Largest.
+  - GameCard: badges and review marks are not read out.
+  - Focus lost: cart removal, Clear filters, sessions, Look in more places,
+    Dry-run. Reorder buttons are under 24 px. No page titles. Card columns ignore
+    text size. The red error words are weak in four themes (wt-fe changes these).
+  **Layman:** Some buttons lose their words under the mouse, tall windows cut off their buttons at the largest text, and screen readers miss card warnings.
+  Kind: accessibility.
+  Source: review-code-2026-12-24.
+  Priority: 2 — the user is partially sighted; one fault is new in 1.6.0.
+  Lanes: frontend.
+
+- 📋 [mame-curator-1306] **Say what is true: wrong or missing messages the review found.**
+  - WhyPickedPanel gives the automatic reason after the user chose a version.
+  - IniRefreshPanel says up to date when all downloads failed.
+  - UpdatesTab hides why an update failed; a new channel is not checked.
+  - DownloadPackModal shows a command that does not run as written.
+  - Swap DAT promises a new library (mame-curator-1261 makes that true).
+  - New session names a button the simple view hides; the copy window's title
+    stays "in progress"; blank bars in Stats; the add-a-game hint is wrong;
+    saving a session over another asks nothing.
+  - P06 and design.md promise a session editor and copy history that do not exist.
+  **Layman:** Several messages are wrong, such as "already up to date" when every download failed.
+  Kind: fix.
+  Source: review-code-2026-12-24.
+  Priority: 3 — misleads, loses nothing.
+  Lanes: frontend.
+
+- 📋 [mame-curator-1307] **Prove the release downloads before they are published.**
+  - release.yml: run self-test on each built download; stop when the tag and
+    pyproject.toml versions differ.
+  - local-appimage.sh, local-exe.sh, local-macos.sh: install with the lockfile's
+    hashes, and pin uv.
+  - run.bat from PowerShell 7 may fail to load Get-FileHash.
+  - dependabot.yml has no cooldown.
+  - ini_check_on_startup in config.example.yaml does nothing.
+  - Command line: printing a tick can fail on Windows; an unreadable config path
+    gives a traceback; setup does not repeat its checks before writing;
+    refresh-snaps may write to a folder the app does not read.
+  **Layman:** Nothing starts the Windows and Mac downloads before they are published, and the parts they are built from are not checked.
+  Kind: fix.
+  Source: review-code-2026-12-24.
+  Priority: 2 — a broken Windows or Mac download would reach every user.
+  Lanes: ci.
 
 ## Considered / under research (no target date)
 
