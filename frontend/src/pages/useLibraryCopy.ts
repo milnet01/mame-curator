@@ -16,6 +16,9 @@ import { copyOutcome } from "@/lib/copyOutcome";
 import { copyRequest } from "@/lib/copyRequest";
 import { strings } from "@/strings";
 
+/** The name a cart entry is copied under: the version chosen for it. */
+const nameSent = (item: CartItem) => item.chosenVariant ?? item.shortName;
+
 export function useLibraryCopy(
   cart: UseCartResult,
   config: ReturnType<typeof useConfig>,
@@ -33,19 +36,18 @@ export function useLibraryCopy(
     copySession.isStarting ||
     copySession.state !== null;
 
-  // The cart entries the running copy was sent, by the name each was added
-  // under: its end takes out these, not games added meanwhile
-  // (mame-curator-1282).
-  const sent = useRef<string[]>([]);
+  // The cart entries the running copy was sent: its end takes out these, not
+  // games added meanwhile (mame-curator-1282), nor one whose version has been
+  // changed since, which was not copied (mame-curator-1303).
+  const sent = useRef<CartItem[]>([]);
 
   // What is checked is what is sent: the server refuses a whole copy or dry
   // run over a name it does not hold, so a stale variant is dropped and said
   // first. `then` gets the cart entries left and the names to send.
   const checkCart = (then: (entries: CartItem[], names: string[]) => void) => {
     if (cart.items.length === 0) return;
-    const nameOf = (i: CartItem) => i.chosenVariant ?? i.shortName;
     validateCart.mutate(
-      { short_names: cart.items.map(nameOf) },
+      { short_names: cart.items.map(nameSent) },
       {
         onSuccess: ({ existing, missing, setupRequired }) => {
           // With no game list, every name is "missing" and none of them has
@@ -60,13 +62,13 @@ export function useLibraryCopy(
             );
             const gone = new Set(missing);
             for (const item of cart.items) {
-              if (gone.has(nameOf(item))) cart.remove(item.shortName);
+              if (gone.has(nameSent(item))) cart.remove(item.shortName);
             }
           }
           if (existing.length === 0) return;
           const kept = new Set(existing);
           then(
-            cart.items.filter((i) => kept.has(nameOf(i))),
+            cart.items.filter((i) => kept.has(nameSent(i))),
             [...existing],
           );
         },
@@ -90,7 +92,7 @@ export function useLibraryCopy(
         // Not before: a refused start leaves an earlier copy running, and its
         // end takes out what that one was sent.
         onSuccess: () => {
-          sent.current = entries.map((i) => i.shortName);
+          sent.current = entries;
         },
         onError: toastApiError,
       });
@@ -122,7 +124,12 @@ export function useLibraryCopy(
       (clearPolicy === "always" ||
         (clearPolicy === "on_success" && copyEnd === "complete"))
     ) {
-      cart.removeAll(sent.current);
+      const now = new Map(cart.read().map((i) => [i.shortName, nameSent(i)]));
+      cart.removeAll(
+        sent.current
+          .filter((i) => (now.get(i.shortName) ?? nameSent(i)) === nameSent(i))
+          .map((i) => i.shortName),
+      );
     }
     // mame-curator-1164: warnings stay on screen until the user closes them.
     const reported = Boolean(copySession.state?.endWarnings?.warnings.length);

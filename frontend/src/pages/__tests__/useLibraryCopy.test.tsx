@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { toast } from "sonner";
 
+import type { CartItem } from "@/hooks/useCart";
 import { type useConfig } from "@/hooks/useConfig";
 import { http, HttpResponse, server } from "@/test/handlers";
 import { makeClientWrapper } from "@/test/renderWithClient";
@@ -56,7 +57,7 @@ async function startCopy(policy: "on_success" | "always") {
   const removeAll = vi.fn();
   const cart = {
     ...makeFakeCart(),
-    items: [{ shortName: "pacman" }],
+    items: [{ shortName: "pacman" }] as CartItem[],
     removeAll,
   };
   const config = {
@@ -149,6 +150,20 @@ describe("taking up a copy again after its status stream was lost (13.1)", () =>
     serveRunning("job-1");
     await retakeToTheEnd(started);
     expect(removeAll).toHaveBeenCalledExactlyOnceWith(["pacman"]);
+  });
+});
+
+// mame-curator-1303: the copy holds the version sent. A version chosen while it
+// ran was not copied, so its entry stays.
+describe("a version chosen while its game was being copied", () => {
+  it("stays in the cart", async () => {
+    const { removeAll, cart, rerender } = await startCopy("on_success");
+    cart.items = [{ shortName: "pacman", chosenVariant: "puckman" }];
+    rerender();
+    act(() =>
+      MockEventSource.instances[0]?.emit("job_finished", { status: "OK" }),
+    );
+    expect(removeAll).toHaveBeenCalledExactlyOnceWith([]);
   });
 });
 
