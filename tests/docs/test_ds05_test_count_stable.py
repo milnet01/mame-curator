@@ -729,7 +729,8 @@ EXPECTED_PYTEST_DECLARATIONS = 1705
 # Bumped 2026-12-24 (mame-curator-1303: notes open fresh, with their limit). 1064 → 1069.
 # Bumped 2026-12-24 (mame-curator-1303: the cart follows a version choice). 1069 → 1074.
 # Bumped 2026-12-24 (mame-curator-1303: a version changed during a copy stays). 1074 → 1075.
-EXPECTED_VITEST_DECLARATIONS = 1075
+# Bumped 2026-12-24 (mame-curator-1303: an emptied required path is refused). 1075 → 1076.
+EXPECTED_VITEST_DECLARATIONS = 1076
 
 # Match both ``def test_…`` and ``async def test_…`` so async tests can't
 # be silently dropped without firing this guard.

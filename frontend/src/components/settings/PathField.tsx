@@ -18,7 +18,8 @@ interface PathFieldCommon {
 }
 
 /** An optional setting shows null as an empty field and saves an emptied
- *  field as null; a required one only ever saves a path. */
+ *  field as null; a required one only ever saves a path, so an emptied one is
+ *  refused: the server reads "" as the app's own folder. */
 type PathFieldProps = PathFieldCommon &
   (
     | { optional?: false; value: string; onCommit: (value: string) => void }
@@ -36,13 +37,17 @@ export function PathField(props: PathFieldProps) {
   // Only while typing, so a path the server refused does not stay looking saved.
   const [draft, setDraft] = useState<string | null>(null);
   const [browseOpen, setBrowseOpen] = useState(false);
+  const [refused, setRefused] = useState(false);
 
   const commit = (next: string) => {
     if (props.optional) {
       const committed = next.trim() === "" ? null : next;
       if (committed !== value) props.onCommit(committed);
-    } else if (next !== value) {
-      props.onCommit(next);
+    } else if (next.trim() === "") {
+      setRefused(next !== value);
+    } else {
+      setRefused(false);
+      if (next !== value) props.onCommit(next);
     }
   };
 
@@ -53,7 +58,10 @@ export function PathField(props: PathFieldProps) {
         <Input
           id={id}
           value={draft ?? value ?? ""}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => {
+            setRefused(false);
+            setDraft(e.target.value);
+          }}
           onBlur={() => {
             if (draft !== null) commit(draft);
             setDraft(null);
@@ -67,6 +75,11 @@ export function PathField(props: PathFieldProps) {
           {strings.settings.fsBrowserBrowse}
         </Button>
       </div>
+      {refused && (
+        <p role="alert" className="text-sm text-destructive">
+          {strings.settings.pathNeeded}
+        </p>
+      )}
       {help && <p className="text-xs text-muted-foreground">{help}</p>}
       {browseOpen && (
         <FsBrowser

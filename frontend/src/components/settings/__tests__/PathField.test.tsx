@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import { PathField } from "../PathField";
+import { strings } from "@/strings";
 import { http, HttpResponse, server } from "@/test/handlers";
 
 function listed() {
@@ -106,6 +107,26 @@ describe("a save the server refuses (mame-curator-1145 review)", () => {
     expect(field).toHaveValue("/saved");
     fireEvent.blur(field);
     expect(onCommit).toHaveBeenCalledTimes(1);
+  });
+});
+
+// mame-curator-1303: an empty path is read as the app's own folder, which
+// copies would then fill.
+describe("an emptied required path", () => {
+  it("is refused with a message, and the old value comes back", () => {
+    const onCommit = vi.fn();
+    inClient(row({ value: "/saved", onCommit }));
+    const field = screen.getByRole("textbox");
+    for (const blank of ["", "   "]) {
+      fireEvent.change(field, { target: { value: blank } });
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      fireEvent.blur(field);
+      expect(field).toHaveValue("/saved");
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        strings.settings.pathNeeded,
+      );
+    }
+    expect(onCommit).not.toHaveBeenCalled();
   });
 });
 

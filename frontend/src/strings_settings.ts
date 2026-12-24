@@ -181,6 +181,7 @@ export const settingsStrings = {
   datSwapConfirm:
     "Switching the DAT replaces every machine in the library. Existing sessions, overrides, and notes that reference removed games stay on disk but are unreachable until you swap back.",
   datSwapActionLabel: (path: string) => `Swap DAT to ${path}`,
+  pathNeeded: "This can't be left empty. The old value is back.",
   mediaCacheLabel: "Media cache directory",
   mediaCacheBrowseLabel: "Browse for media cache directory",
   // mame-curator-1081 — progettoSnaps pack folder (the source reads <dir>/snap).
