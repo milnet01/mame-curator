@@ -138,14 +138,17 @@ export function AppShell({
             variant="outline"
             size="sm"
             onClick={onCmdK}
-            aria-label={strings.nav.commandPalette}
+            aria-keyshortcuts="Control+K Meta+K"
             className="h-auto min-h-8 min-w-0 shrink gap-2 whitespace-normal text-left"
           >
             <Search className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden text-xs text-muted-foreground sm:inline">
+            <span className="text-xs text-muted-foreground max-sm:sr-only">
               {strings.nav.commandPalette}
             </span>
-            <kbd className="ml-auto hidden rounded border bg-muted px-1 py-0.5 text-[0.625rem] font-mono sm:inline">
+            <kbd
+              aria-hidden="true"
+              className="ml-auto hidden rounded border bg-muted px-1 py-0.5 text-[0.625rem] font-mono sm:inline"
+            >
               {/* useKeyboard's `meta:true` takes Cmd or Ctrl on any
                   platform; the label shows the key this platform's
                   users expect. */}

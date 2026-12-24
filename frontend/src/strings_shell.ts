@@ -76,7 +76,9 @@ export const shellStrings = {
     settings: "Settings",
     help: "Help",
     commandPalette: "Go to a page or help topic",
-    cart: (n: number) => `Cart (${n})`,
+    // No brackets: a voice user says the number they see, and a checker skips
+    // words in brackets.
+    cart: (n: number) => `Cart: ${n}`,
     more: "More",
   },
 

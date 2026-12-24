@@ -70,7 +70,7 @@ The Rule of Three: **extract a helper on the third call-site, not the first or s
 - **State management:** local `useState` first, `useReducer` for complex local state, `zustand` only when state is shared across non-adjacent components. No Redux.
 - **Data fetching:** `@tanstack/react-query` for all backend calls. No raw `fetch` in components.
 - **Error boundaries** at major surface boundaries (route, modal, drawer).
-- **Accessibility:** every interactive element keyboard-reachable; ARIA labels on icon-only buttons. Checked by tests written per component and by review; no automatic accessibility scan runs.
+- **Accessibility:** every interactive element keyboard-reachable; ARIA labels on icon-only buttons. Checked by tests written per component, by review, and by an axe-core scan of the main pages for the WCAG A and AA rules, colour contrast in every theme included (`frontend/e2e/accessibility.spec.ts`; Playwright, so `local-CI.sh` only). `theme_css.test.ts` holds the theme colours to 4.5:1 in CI.
 - **No inline styles** beyond one-off positional tweaks. Tailwind classes via `className`. Reusable patterns extracted into shadcn primitives.
 - **No emojis as functional UI** (decorative only); use proper icons (`lucide-react`).
 - **Use shadcn `Switch` for binary preferences, not `Checkbox`.** Mac-style on/off switches are clearer for "this setting is on or off" semantics. Reserve `Checkbox` for cases where checkbox semantics genuinely fit — multi-selecting items in a list, "I have read the terms" affirmations.
